@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:34Z",
-  "last_updated": "2026-11-28T09:59:01Z",
-  "version": 21,
+  "last_updated": "2026-11-28T21:15:00Z",
+  "version": 22,
   "statements": [
     {
       "vulnerability": {
@@ -70,7 +70,9 @@
           "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "GHSA-8p3x-q3q3-q3v5: the build script (build.rs) of the Rust libz-sys crate 1.0.21 through 1.1.30 prints the compiler command it runs to probe for a system zlib, and when the crate is compiled with cc 1.6.0 or later on a Unix host that command carries every environment variable of the build, so Cargo saves the build's environment, including any secrets in it, under the target/ directory. It is fixed in libz-sys 1.1.31 by commit 9ba8d6a, which removes the print: https://github.com/rust-lang/libz-sys/security/advisories/GHSA-8p3x-q3q3-q3v5, https://github.com/rust-lang/libz-sys/pull/280, https://github.com/rust-lang/libz-sys/commit/9ba8d6a8fbb23c63a904b8817f54b2308be42283. The vulnerable code runs only while a crate graph containing libz-sys is being compiled, and writes only into that build's target directory. Scanned every package of this owner published in the DHI Alpine 3.23 repository on 2026-11-28, for x86_64 and aarch64: all 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file, including the .rlib archives and the .rmeta compiler metadata, was searched for the crate's source paths, which name the crate version it was built from, and every lockfile was read. No package of this owner contains libz-sys's build script, a compiled build script, or a Cargo target directory: libz-sys is only named as text in /usr/src/rustc/Cargo.lock, the lockfile the rust-src package ships with the Rust source code, which pins libz-sys 1.1.22 together with cc 1.2.16, a cc release before 1.6.0. No file contains a libz-sys source path. /usr/bin/cargo in every build, on both architectures, uses the system zlib through libz.so.1, which it lists as a needed library, and cargo's own lockfile for this release pins cc 1.2.35: https://github.com/rust-lang/cargo/blob/ea2d97820c16195b0ca3fadb4319fe512c199a43/Cargo.lock. The vulnerable build-script code is not present in any published build of this owner."
     },
     {
       "vulnerability": {
