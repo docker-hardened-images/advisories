@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:08:52Z",
-  "last_updated": "2026-11-26T04:55:33Z",
-  "version": 16,
+  "last_updated": "2026-11-29T00:32:29Z",
+  "version": 17,
   "statements": [
     {
       "vulnerability": {
@@ -5670,7 +5670,8 @@
           "@id": "pkg:apk/dhi/trivy-fips@0.74.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "GHSA-78h2-9frx-2jm8 (CVE-2026-34986, GO-2026-4945): decrypting a JSON Web Encryption (JWE) object with go-jose panics when the alg field names a key-wrapping algorithm and the encrypted_key field is empty, because cipher.KeyUnwrap allocates a slice from that length. The code path is ParseEncrypted, ParseEncryptedJSON or ParseEncryptedCompact followed by Decrypt, or a direct call to cipher.KeyUnwrap. Fixed in github.com/go-jose/go-jose/v4 4.1.4 and v3 3.0.5 (v4 commit https://github.com/go-jose/go-jose/commit/0e59876635f3dbf46d7b5e97b52bb75a3f96e7d9, which changes cipher/key_wrap.go, asymmetric.go and symmetric.go); see https://github.com/go-jose/go-jose/security/advisories/GHSA-78h2-9frx-2jm8. The trivy-fips packages for Alpine 3.23 are published in the DHI security repository, which requires authentication, and their builds have not been read for this advisory. Pending: reading /usr/bin/trivy in each published build of this package to confirm that, as in the non-FIPS trivy package, no build contains the go-jose JWE decryption code (the go-jose/v4/cipher subpackage, KeyUnwrap and JSONWebEncryption.Decrypt). In the non-FIPS trivy package for Alpine 3.23, no published build contains that code."
     },
     {
       "vulnerability": {
@@ -5795,7 +5796,9 @@
           "@id": "pkg:apk/dhi/trivy@0.74.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "GHSA-78h2-9frx-2jm8 (CVE-2026-34986, GO-2026-4945): decrypting a JSON Web Encryption (JWE) object with go-jose panics when the alg field names a key-wrapping algorithm and the encrypted_key field is empty, because cipher.KeyUnwrap allocates a slice from that length. The code path is ParseEncrypted, ParseEncryptedJSON or ParseEncryptedCompact followed by Decrypt, or a direct call to cipher.KeyUnwrap. Fixed in github.com/go-jose/go-jose/v4 4.1.4 and v3 3.0.5 (v4 commit https://github.com/go-jose/go-jose/commit/0e59876635f3dbf46d7b5e97b52bb75a3f96e7d9, which changes cipher/key_wrap.go, asymmetric.go and symmetric.go); see https://github.com/go-jose/go-jose/security/advisories/GHSA-78h2-9frx-2jm8. Debian has not fixed it in trixie (golang-github-go-jose-go-jose, no-dsa): https://security-tracker.debian.org/tracker/CVE-2026-34986 ; this decision rests on what the trivy programs contain. Each trivy package installs one file, /usr/bin/trivy, a Go program for Linux whose build information (go version -m) records CGO_ENABLED=0. We read every trivy build published for Alpine 3.23 in the DHI Alpine repository as of 2026-11-28: 38 builds, 0.69.1-r0 to 0.74.0-r12, each on x86_64 and aarch64 (76 packages), each matched to its index entry. We read the Go build information of every package; both architectures of each build report the same Go release and the same version of every module named in this note. We listed the program's function names from its symbol table (go tool nm); runtime.main is among them in every package. Every build embeds github.com/go-jose/go-jose/v4 (4.1.3 in 0.69.1-r0 to 0.69.3-r3, 4.1.4 from 0.69.3-r4, 4.1.6 from 0.74.0-r10), and none embeds go-jose v3. The go-jose code linked is its JSON Web Key code (31 to 39 functions of the go-jose/v4 package itself per package, all for JSONWebKey, JSONWebKeySet and their key and buffer helpers) and its json subpackage: no package's function names include any function of the go-jose/v4/cipher subpackage, cipher.KeyUnwrap, JSONWebEncryption.Decrypt, ParseEncrypted, ParseSigned or any decryptKey method. A byte search of the whole program in 29 trivy packages (26 of the 38 builds on x86_64, from 0.69.1-r0 to 0.74.0-r12, and 0.69.1-r0, 0.69.3-r0 and 0.74.0-r9 on aarch64) finds none of go-jose/go-jose/v4/cipher, KeyUnwrap or JSONWebEncryption. As a check, a test program built with Go 1.27.1 for linux/amd64 and linux/arm64 against go-jose v4.1.3 that calls ParseEncrypted with A128KW and then Decrypt has go-jose/v4/cipher.KeyUnwrap, JSONWebEncryption.Decrypt and (*symmetricKeyCipher).decryptKey in its symbol table and those names in its bytes, while one that calls only ParseSigned has none of them. The JWE decryption code the advisory names is not compiled into any build of this package."
     },
     {
       "vulnerability": {
