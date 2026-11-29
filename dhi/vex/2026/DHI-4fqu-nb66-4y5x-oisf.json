@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-26T12:50:47Z",
-  "last_updated": "2026-11-28T07:27:59Z",
-  "version": 2,
+  "last_updated": "2026-11-29T07:27:26Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -108,7 +108,9 @@
           "@id": "pkg:deb/dhi/valkey-9.1@9.1.4-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Valkey's advisory GHSA-jcj7-v34w-v9vv (CVE-2026-136157), https://github.com/valkey-io/valkey/security/advisories/GHSA-jcj7-v34w-v9vv, reports a use-after-free in the RDMA transport: rdmaProcessPendingData() in src/rdma.c walks its pending-connection list with an iterator that caches the next entry, so a command such as CLIENT KILL run from inside that loop can free another client's connection, and closing an RDMA connection freed it without removing it from the list. It lists 9.1.x up to 9.1.1 as affected, fixed in 9.1.2 by commit https://github.com/valkey-io/valkey/commit/83b0fc1b9a553424c756053119a429645bab4334 (upstream pull request https://github.com/valkey-io/valkey/pull/4534), and says only servers built with RDMA support (USE_RDMA) and configured with an RDMA listener are affected; builds without RDMA are not. In the 9.1 source (tags 9.1.1 to 9.1.4) the whole RDMA block of src/rdma.c, transport included, sits under '#if defined __linux__ && defined USE_RDMA', and src/Makefile defines USE_RDMA only for BUILD_RDMA=yes or BUILD_RDMA=module; without it the file compiles only to a stub RegisterConnectionTypeRdma() that logs that the RDMA connection type is supported on Linux only and returns an error. Every published valkey-server contains that stub's message, 'Connection type %s is supported on Linux only', and not 'Connection type %s not builtin', the message of the stub that builds when RDMA support is enabled as a module. Each DHI valkey-9.1 package for Debian 13 is built from the upstream release tag of the same version with BUILD_TLS=yes and no BUILD_RDMA setting, and with no patches to the valkey source. We checked every valkey-9.1 build published in the DHI Debian repository as of 2026-11-28 (9.1.1-0, 9.1.2-0, 9.1.3-0, 9.1.4-0 and 9.1.4-1), on amd64 and arm64, with checksums verified against the package index; each valkey-server reports the upstream version its package is named for (9.1.1, 9.1.2, 9.1.3, 9.1.4 and 9.1.4). In each build the valkey-9.1-server-dbgsym symbol table of valkey-server defines no rdmaProcessPendingData, connRdmaClose or any other connRdma function. Its only RDMA-named functions are the RegisterConnectionTypeRdma stub and the handlers for the rdma-bind and rdma-port settings in src/config.c, while the TLS transport's tlsProcessPendingData, our control, is defined in every build (as the link-time-optimised local symbol tlsProcessPendingData.lto_priv.0, the name an nm listing shows). No program imports any rdma_ or ibv_ function (each imports SSL_new, our control) or links librdmacm or libibverbs: valkey-server, valkey-cli and valkey-benchmark need only libssl, libcrypto, libm and libc, plus the dynamic loader ld-linux-aarch64.so.1 on arm64. The valkey-9.1-server package holds the valkey-server program and symbolic links to it (valkey-check-aof, valkey-check-rdb and the redis-* names); valkey-9.1-sentinel adds only the symbolic links valkey-sentinel and redis-sentinel, which resolve to it, and a changelog; valkey-9.1-tools holds the valkey-cli and valkey-benchmark client programs and the symbolic links redis-cli and redis-benchmark to them. Each of these three packages also carries a changelog. The -dbgsym packages hold only detached debug symbol files and a symbolic link to the base package's documentation directory. No package ships the valkey-rdma module or any other loadable module, shared library, static archive, PE or Mach-O file. The vulnerable handler is therefore absent from every published build, including 9.1.1-0, which predates the upstream fix. The Debian tracker, https://security-tracker.debian.org/tracker/CVE-2026-136157, records the fix in Debian's valkey 9.1.2-1 for unstable and no decision not to fix it."
     }
   ]
 }
