@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T01:00:47Z",
-  "last_updated": "2026-11-21T16:08:50Z",
-  "version": 4,
+  "last_updated": "2026-11-29T11:39:47Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,9 @@
           "@id": "pkg:apk/dhi/libxml2@2.13.9-r3?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-86141: in libxml2 before 2.15.4, xmlRegNewParserCtxt in xmlregexp.c computes strlen() of the copied regular expression before checking that xmlStrdup() succeeded, so an allocation failure leads to a NULL pointer dereference (https://www.cve.org/CVERecord?id=CVE-2026-86141). Upstream fixed it in libxml2 2.15.4 with https://github.com/GNOME/libxml2/commit/e89a8aae4c9b40cdafcf66b3f9e57c62db37bb55. The faulty ordering was introduced by the upstream fix for CVE-2026-86137 (https://github.com/GNOME/libxml2/commit/76fe08d97de88bfaef2f7d5cd27f11954cc5bee2), which added the strlen() call and the length field it fills; Debian records bookworm, which lacks that fix, as not affected (https://security-tracker.debian.org/tracker/CVE-2026-86141). The DHI Alpine libxml2 package for Alpine 3.23 is built from Alpine's aports 3.23-stable libxml2 recipe for libxml2 2.13.9. The builds published for Alpine 3.23 as of 2026-11-28 are 2.13.9-r0 to 2.13.9-r3, on x86_64 and aarch64: 2.13.9-r0 uses the recipe at aports commit 56c3dff2709503e52f64876440272098c07e8adb, which applies no patches, and 2.13.9-r1 to -r3 use the recipe at aports commit d7ba2f7929f49815296140d7d7a3e98bbcce535a, which applies only Alpine's CVE-2026-6732 fix (parser.c) and its test (testparser.c); DHI's own patches for this package change only xmlcatalog.c and debugXML.c (CVE-2026-11979, CVE-2026-1757). The DHI 2.13.9-r2 and -r3 builds are not Alpine's packages of the same version: on 2026-11-27 Alpine's 3.23-stable recipe moved to Alpine's own 2.13.9-r2, which carries Alpine's backports of several libxml2 fixes, including CVE-2026-86141 (https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.23-stable/main/libxml2/APKBUILD), and DHI has not built that recipe. None of the patches these builds carry touches xmlregexp.c. In the libxml2 2.13.9 source, xmlRegNewParserCtxt checks the result of xmlStrdup() and computes no string length, and the regexp parser context has no length field. Disassembly of libxml2.so.2.13.9 from every published aarch64 package, 2.13.9-r0 to -r3, shows xmlRegNewParserCtxt, called from xmlRegexpCompile, allocating the context, calling xmlStrdup() and testing its result, with no strlen() call. The vulnerable ordering is not present in any published build."
     },
     {
       "vulnerability": {
@@ -51,7 +53,9 @@
           "@id": "pkg:apk/dhi/libxml2@2.13.9-r5?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-86141: in libxml2 before 2.15.4, xmlRegNewParserCtxt in xmlregexp.c computes strlen() of the copied regular expression before checking that xmlStrdup() succeeded, so an allocation failure leads to a NULL pointer dereference (https://www.cve.org/CVERecord?id=CVE-2026-86141). Upstream fixed it in libxml2 2.15.4 with https://github.com/GNOME/libxml2/commit/e89a8aae4c9b40cdafcf66b3f9e57c62db37bb55. The faulty ordering was introduced by the upstream fix for CVE-2026-86137 (https://github.com/GNOME/libxml2/commit/76fe08d97de88bfaef2f7d5cd27f11954cc5bee2), which added the strlen() call and the length field it fills; Debian records bookworm, which lacks that fix, as not affected (https://security-tracker.debian.org/tracker/CVE-2026-86141). The DHI Alpine libxml2 package for Alpine 3.24 is built from Alpine's aports 3.24-stable libxml2 recipe for libxml2 2.13.9. The builds published for Alpine 3.24 as of 2026-11-28 are 2.13.9-r2 to 2.13.9-r5, on x86_64 and aarch64: 2.13.9-r2 and -r3 use the recipe at aports commit f1bd5b6767a0e7fdda380c95138a1c938eb6e102, which applies only Alpine's CVE-2026-6732 fix (parser.c) and its test (testparser.c), and 2.13.9-r4 and -r5 use the recipe at aports commit c7ab030c13f6ad20df0913a5f24c00734f214de8, which adds Alpine's CVE-2026-86144 fix (xinclude.c); DHI's own patches for this package change only xmlcatalog.c and debugXML.c (CVE-2026-11979, CVE-2026-1757). The DHI 2.13.9-r4 and -r5 builds are not Alpine's packages of the same version: the later Alpine 3.24-stable recipe, whose own 2.13.9-r4 carries Alpine's backport of CVE-2026-86141 (https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.24-stable/main/libxml2/APKBUILD), has not been built by DHI. None of the patches these builds carry touches xmlregexp.c. In the libxml2 2.13.9 source, xmlRegNewParserCtxt checks the result of xmlStrdup() and computes no string length, and the regexp parser context has no length field. Disassembly of libxml2.so.2.13.9 from every published aarch64 package, 2.13.9-r2 to -r5, shows xmlRegNewParserCtxt, called from xmlRegexpCompile, allocating the context, calling xmlStrdup() and testing its result, with no strlen() call. The vulnerable ordering is not present in any published build."
     },
     {
       "vulnerability": {
@@ -78,12 +82,26 @@
         },
         {
           "@id": "pkg:deb/dhi/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi2?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update libxml2 to 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 or later.",
+      "status_notes": "CVE-2026-86141: in libxml2 before 2.15.4, xmlRegNewParserCtxt in xmlregexp.c computes strlen() of the copied regular expression before checking that xmlStrdup() succeeded, so an allocation failure leads to a NULL pointer dereference (https://www.cve.org/CVERecord?id=CVE-2026-86141). Upstream fixed it in libxml2 2.15.4 with https://github.com/GNOME/libxml2/commit/e89a8aae4c9b40cdafcf66b3f9e57c62db37bb55. The faulty ordering was introduced by the upstream fix for CVE-2026-86137 (https://github.com/GNOME/libxml2/commit/76fe08d97de88bfaef2f7d5cd27f11954cc5bee2), which added the strlen() call and the length field it fills; Debian records bookworm, which lacks that fix, as not affected (https://security-tracker.debian.org/tracker/CVE-2026-86141). The DHI Debian libxml2 package is built from Debian's trixie source 2.12.7+dfsg+really2.9.14-2.1+deb13u3, which is libxml2 2.9.14 with Debian's patches. The DHI Debian repository currently publishes one libxml2 build, a DHI rebuild of that Debian version, for amd64 and arm64 (libxml2, libxml2-dev, libxml2-utils and python3-libxml2, plus -dbgsym packages for libxml2, libxml2-utils and python3-libxml2); earlier DHI builds are no longer published and sort below it. Debian's tracker lists trixie as vulnerable. The published build carries DHI backports of both the CVE-2026-86137 fix and this fix: disassembly of libxml2.so.2.9.14 from the amd64 package shows the inlined xmlRegNewParserCtxt in xmlRegexpCompile calling xmlStrdup(), testing the result and taking the error path before it calls strlen(), while Debian's own trixie build of the same source calls no strlen() there. The range ends at that build."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-mpkp-ferc-qwnz-4x6r",
+        "aliases": [
+          "CVE-2026-86141"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-86141: in libxml2 before 2.15.4, xmlRegNewParserCtxt in xmlregexp.c computes strlen() of the copied regular expression before checking that xmlStrdup() succeeded, so an allocation failure leads to a NULL pointer dereference (https://www.cve.org/CVERecord?id=CVE-2026-86141). Upstream fixed it in libxml2 2.15.4 with https://github.com/GNOME/libxml2/commit/e89a8aae4c9b40cdafcf66b3f9e57c62db37bb55. The faulty ordering was introduced by the upstream fix for CVE-2026-86137 (https://github.com/GNOME/libxml2/commit/76fe08d97de88bfaef2f7d5cd27f11954cc5bee2), which added the strlen() call and the length field it fills; Debian records bookworm, which lacks that fix, as not affected (https://security-tracker.debian.org/tracker/CVE-2026-86141). The DHI Debian libxml2 package is built from Debian's trixie source 2.12.7+dfsg+really2.9.14-2.1+deb13u3, which is libxml2 2.9.14 with Debian's patches. The DHI Debian repository currently publishes one libxml2 build, a DHI rebuild of that Debian version, for amd64 and arm64 (libxml2, libxml2-dev, libxml2-utils and python3-libxml2, plus -dbgsym packages for libxml2, libxml2-utils and python3-libxml2); earlier DHI builds are no longer published and sort below it. Debian's tracker lists trixie as vulnerable. The published build carries DHI backports of both the CVE-2026-86137 fix and this fix: disassembly of libxml2.so.2.9.14 from the amd64 package shows the inlined xmlRegNewParserCtxt in xmlRegexpCompile calling xmlStrdup(), testing the result and taking the error path before it calls strlen(), while Debian's own trixie build of the same source calls no strlen() there. The range ends at that build."
     }
   ]
 }
