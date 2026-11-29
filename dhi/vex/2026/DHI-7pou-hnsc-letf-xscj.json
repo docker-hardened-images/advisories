@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T16:52:19Z",
-  "last_updated": "2026-11-27T23:27:51Z",
-  "version": 7,
+  "last_updated": "2026-11-29T10:49:51Z",
+  "version": 8,
   "statements": [
     {
       "vulnerability": {
@@ -67,6 +67,28 @@
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u2%2Bfips%2Bdhi0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi1?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-54872 ('Timing Side-Channel in Scalar Multiplication for Non-NIST EC Curves', Low): the generic elliptic-curve scalar multiplication (ossl_ec_scalar_mul_ladder), used for ECDSA and SM2 signing on curves without a dedicated constant-time implementation, pads the secret nonce with non-constant-time BIGNUM operations, so signing time leaks information about the nonce, which over many signatures can lead to recovery of the private key. OpenSSL fixed it in 3.5.9 (https://openssl-library.org/news/secadv/20260929.txt) with https://github.com/openssl/openssl/commit/3f7e1363dccec6f7732bb9e9fa471bb6e4aa68cb, which adds bn_set_top_fixed() and calls it twice in that function. Debian fixed it for trixie in openssl 3.5.7-1~deb13u3 (DSA-6531-1): https://security-tracker.debian.org/tracker/CVE-2026-54872. In short: the standard (non-FIPS) DHI Debian 13 openssl builds are fixed from the first rebuild of Debian 3.5.7-1~deb13u3 on. The FIPS builds remain affected, the newest included, because their FIPS provider is the OpenSSL 3.1.2 module, which does not carry the fix. Standard builds, checked on 2026-11-28: all 18 builds in the DHI Debian repository, amd64 and arm64, packages verified against the index checksums. With the published debug symbols (libssl3t64-dbgsym), libcrypto.so.3 contains ossl_ec_scalar_mul_ladder and no bn_set_top_fixed in every rebuild of Debian 3.5.5-1~deb13u2, 3.5.6-1~deb13u1, 3.5.6-1~deb13u2 and 3.5.7-1~deb13u2, and contains both in every rebuild of 3.5.7-1~deb13u3 and 3.5.9-1~deb13u1. The static libcrypto.a in libssl-dev follows the same boundary: from the rebuilds of 3.5.7-1~deb13u3 on it defines bn_set_top_fixed and references it from two objects, and before that it has neither. The changelog in libssl3t64 records the fix from the same build on. FIPS builds: these are published in the DHI security repository and were not unpacked for this review. They are built from the same Debian release as the standard build of the same name, with its libcrypto, but replace the FIPS provider (fips.so) with one built from OpenSSL 3.1.2 in OpenSSL's default configuration, and set default_properties = fips=yes in openssl.cnf, so that algorithms are fetched from that provider unless an application asks otherwise. In the openssl-3.1.2 source, crypto/ec/ec_mult.c has ossl_ec_scalar_mul_ladder with the two unfixed BN_add padding calls and no bn_set_top_fixed, and the FIPS curve list in crypto/ec/ec_curve.c gives a dedicated implementation to P-256 only: P-384 gets one only on s390x, and P-224 and P-521 only when the optional ec_nistp_64_gcc_128 code is built, which OpenSSL 3.1.2 leaves disabled by default. Every other case uses the generic method, whose secret-scalar multiplication is ossl_ec_scalar_mul_ladder. The advisory states that the FIPS modules are not affected because the approved NIST curves have dedicated constant-time implementations; that holds for the 3.5 FIPS provider but not for this 3.1.2 build, so in the FIPS builds ECDSA signing with P-224, P-384 or P-521 keys runs the unfixed code, and P-256 does not. Each FIPS build sorts directly above the standard rebuilds of the same Debian release, so the range closes at the first rebuild of Debian 3.5.7-1~deb13u3, reopens at its FIPS build, closes again at the first rebuild of Debian 3.5.9-1~deb13u1 and reopens at its FIPS build. The status is AFFECTED because the newest FIPS build is still affected."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-7pou-hnsc-letf-xscj",
+        "aliases": [
+          "CVE-2026-54872"
+        ]
+      },
+      "products": [
+        {
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bdhi0?distro=dhi-13"
         },
         {
@@ -79,9 +101,6 @@
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bdhi3?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bfips%2Bdhi0?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi0?distro=dhi-13"
         },
         {
@@ -89,15 +108,10 @@
         },
         {
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-54872 ('Timing Side-Channel in Scalar Multiplication for Non-NIST EC Curves', Low): the generic elliptic-curve scalar multiplication (ossl_ec_scalar_mul_ladder), used for ECDSA and SM2 signing on curves without a dedicated constant-time implementation, pads the secret nonce with non-constant-time BIGNUM operations, so signing time leaks information about the nonce, which over many signatures can lead to recovery of the private key. OpenSSL fixed it in 3.5.9 (https://openssl-library.org/news/secadv/20260929.txt) with https://github.com/openssl/openssl/commit/3f7e1363dccec6f7732bb9e9fa471bb6e4aa68cb, which adds bn_set_top_fixed() and calls it twice in that function. Debian fixed it for trixie in openssl 3.5.7-1~deb13u3 (DSA-6531-1): https://security-tracker.debian.org/tracker/CVE-2026-54872. In short: the standard (non-FIPS) DHI Debian 13 openssl builds are fixed from the first rebuild of Debian 3.5.7-1~deb13u3 on. The FIPS builds remain affected, the newest included, because their FIPS provider is the OpenSSL 3.1.2 module, which does not carry the fix. Standard builds, checked on 2026-11-28: all 18 builds in the DHI Debian repository, amd64 and arm64, packages verified against the index checksums. With the published debug symbols (libssl3t64-dbgsym), libcrypto.so.3 contains ossl_ec_scalar_mul_ladder and no bn_set_top_fixed in every rebuild of Debian 3.5.5-1~deb13u2, 3.5.6-1~deb13u1, 3.5.6-1~deb13u2 and 3.5.7-1~deb13u2, and contains both in every rebuild of 3.5.7-1~deb13u3 and 3.5.9-1~deb13u1. The static libcrypto.a in libssl-dev follows the same boundary: from the rebuilds of 3.5.7-1~deb13u3 on it defines bn_set_top_fixed and references it from two objects, and before that it has neither. The changelog in libssl3t64 records the fix from the same build on. FIPS builds: these are published in the DHI security repository and were not unpacked for this review. They are built from the same Debian release as the standard build of the same name, with its libcrypto, but replace the FIPS provider (fips.so) with one built from OpenSSL 3.1.2 in OpenSSL's default configuration, and set default_properties = fips=yes in openssl.cnf, so that algorithms are fetched from that provider unless an application asks otherwise. In the openssl-3.1.2 source, crypto/ec/ec_mult.c has ossl_ec_scalar_mul_ladder with the two unfixed BN_add padding calls and no bn_set_top_fixed, and the FIPS curve list in crypto/ec/ec_curve.c gives a dedicated implementation to P-256 only: P-384 gets one only on s390x, and P-224 and P-521 only when the optional ec_nistp_64_gcc_128 code is built, which OpenSSL 3.1.2 leaves disabled by default. Every other case uses the generic method, whose secret-scalar multiplication is ossl_ec_scalar_mul_ladder. The advisory states that the FIPS modules are not affected because the approved NIST curves have dedicated constant-time implementations; that holds for the 3.5 FIPS provider but not for this 3.1.2 build, so in the FIPS builds ECDSA signing with P-224, P-384 or P-521 keys runs the unfixed code, and P-256 does not. Each FIPS build sorts directly above the standard rebuilds of the same Debian release, so the range closes at the first rebuild of Debian 3.5.7-1~deb13u3, reopens at its FIPS build, closes again at the first rebuild of Debian 3.5.9-1~deb13u1 and reopens at its FIPS build. The status is AFFECTED because the newest FIPS build is still affected."
     }
   ]
 }
