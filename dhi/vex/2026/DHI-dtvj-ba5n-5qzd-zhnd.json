@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-26T12:39:30Z",
-  "version": 1,
+  "last_updated": "2026-11-29T12:41:29Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -36,7 +37,9 @@
           "@id": "pkg:deb/dhi/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-137069: libxml2 2.13.0 through 2.15.4 has a denial of service because xmlTextReaderSetup does not reset reader->state when a reader is reused, so one malformed document leaves the reader in its error state and every later document given to the same reader is rejected until the reader is recreated (https://gitlab.gnome.org/GNOME/libxml2/-/issues/1163, proposed fix https://gitlab.gnome.org/GNOME/libxml2/-/merge_requests/503; no fixed release yet). The DHI Debian libxml2 package is built from Debian's trixie source 2.12.7+dfsg+really2.9.14-2.1+deb13u3, which is libxml2 2.9.14 with Debian's patches. Debian's tracker lists the libxml2 2.9.14 code in bookworm and trixie as unfixed (https://security-tracker.debian.org/tracker/CVE-2026-137069), but the CVE record itself starts the affected range at 2.13.0. The DHI Debian repository currently publishes one libxml2 build, a DHI rebuild of that Debian version, for amd64 and arm64 (libxml2, libxml2-dev, libxml2-utils and python3-libxml2, plus -dbgsym packages for libxml2, libxml2-utils and python3-libxml2); earlier DHI builds are no longer published and sort below it. The rejection comes from a check libxml2 2.13.0 added at the start of xmlTextReaderRead, which returns -1 whenever reader->state is XML_TEXTREADER_ERROR. The libxml2 2.9.14 source has no such check: nothing in xmlreader.c compares reader->state with XML_TEXTREADER_ERROR, xmlTextReaderSetup resets reader->mode to XML_TEXTREADER_MODE_INITIAL, and in that mode xmlTextReaderRead parses the new input and then sets reader->state to XML_TEXTREADER_ELEMENT; on that path the old value is compared only with XML_TEXTREADER_DONE and, when reading the input itself fails, with XML_TEXTREADER_START, never with XML_TEXTREADER_ERROR. Debian's patches to xmlreader.c (for CVE-2024-25062 and CVE-2025-7425) do not add it, and no DHI patch for this package changes xmlreader.c. Disassembly of libxml2.so.2.9.14 from the published amd64 and arm64 libxml2 packages shows xmlTextReaderRead starting with the reader->doc and reader->ctxt checks and containing no comparison with XML_TEXTREADER_ERROR (6) anywhere, while the same function in a libxml2 2.13.9 build compares reader->state with 6 at entry and returns. The vulnerable code is therefore not present in the published build."
     }
   ]
 }

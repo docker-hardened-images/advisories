@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-28T10:50:10Z",
-  "version": 1,
+  "last_updated": "2026-11-29T12:41:27Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -24,7 +25,9 @@
           "@id": "pkg:deb/dhi/pam@1.7.0-5%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-137898: when Linux-PAM is built with libeconf support and no vendor configuration directory is set, pam_econf_readconfig() in libpam_internal/pam_econf.c builds the libeconf search path as '(null):/etc', so libeconf also reads configuration files from a directory named '(null)' under the current working directory; a local attacker who plants files there can inject environment variables into a privileged process started from that directory. The proposed upstream fix, https://github.com/linux-pam/linux-pam/pull/1070 (open and not yet merged on 2026-11-28), leaves the vendor directory out of the search path when it is unset (see also https://bugzilla.redhat.com/show_bug.cgi?id=2585412). Debian lists it as unimportant and unfixed because Debian does not build pam with libeconf (https://security-tracker.debian.org/tracker/CVE-2026-137898); that classification is not our proof. Our proof is in the packages: the DHI pam package for Debian 13 is built from Debian's pam 1.7.0-5 source, whose meson build compiles the libeconf code only when the libeconf development files are found, and neither Debian's build dependencies nor the DHI build environment install them. We checked the only pam build the DHI Debian repository publishes, built from Debian's 1.7.0-5: libpam0g, libpam0g-dev, libpam-modules, libpam-modules-bin, libpam-runtime and the debug-symbol packages for libpam0g, libpam-modules and libpam-modules-bin, for amd64 and arm64, each verified against its index checksum. None of the 53 ELF programs and libraries per architecture lists libeconf in its NEEDED entries; the symbol table in the detached debug file for libpam.so.0 has no pam_econf_readconfig and no other econf symbol, while the same search finds pam_start; and no file in any of these packages, including the static libpam.a in libpam0g-dev, contains the strings econf_ or PARSING_DIRS. The code this CVE is in is therefore not compiled into this owner."
     }
   ]
 }
