@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:03:43Z",
-  "last_updated": "2026-11-24T23:54:34Z",
-  "version": 3,
+  "last_updated": "2026-11-29T12:29:17Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,9 @@
           "@id": "pkg:apk/dhi/openssh@10.2_p1-r3?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "OpenSSH fixed CVE-2026-35387 in OpenSSH 10.3p1: before 10.3, listing any ECDSA signature algorithm in PubkeyAcceptedAlgorithms or HostbasedAcceptedAlgorithms in sshd_config let a client authenticate with a key of a different ECDSA type that the list does not name. Release notes: https://www.openssh.org/releasenotes.html#10.3p1 and Debian bug https://bugs.debian.org/1132574. The fix is upstream commit https://github.com/openssh/openssh-portable/commit/fd1c7e131f331942d20f42f31e79912d570081fa ('upstream: correctly match ECDSA signature algorithms against algorithm allowlists'), which is in the V_10_3_P1 release tag and not in V_10_2_P1. It makes sshd's userauth_pubkey (auth2-pubkey.c) and userauth_hostbased (auth2-hostbased.c) reject a key whose ECDSA curve differs from the signature algorithm the client named, replacing the error message 'type mismatch for decoded key (received %d, expected %d)' with 'key type mismatch for decoded key (received %s, expected %s)', and makes ssh check the server's host key against HostKeyAlgorithms in the same way, adding the message 'Server host key %s not in HostKeyAlgorithms'. Alpine's 3.23 openssh package is still OpenSSH 10.2p1 and does not apply this commit, and the other upstream 10.3 fixes DHI backports onto it for Alpine 3.23 do not include it. We checked every openssh build published for Alpine 3.23 in the DHI package repository as of 2026-11-27 (10.2_p1-r0, 10.2_p1-r1, 10.2_p1-r2 and 10.2_p1-r3), all 16 packages built from the openssh source in each build, including openssh-dbg, on x86_64 and aarch64, each package checked against the index checksum. In every one of these builds, sshd-auth and sshd-session (openssh-server) and their .pam and .krb5 variants (openssh-server-pam and openssh-server-krb5) contain the older 'type mismatch for decoded key (received %d, expected %d)' message and not the message the fix adds, and ssh (openssh-client-default and openssh-client-krb5) does not contain 'Server host key %s not in HostKeyAlgorithms', while the 'OpenSSH_10.' version string, our control, is present in each of those binaries. No file in any of these packages contains either message the fix adds. Every published Alpine 3.23 build is therefore affected, and no fixed openssh build has been published for Alpine 3.23 yet."
     },
     {
       "vulnerability": {
@@ -40,7 +42,20 @@
       "products": [
         {
           "@id": "pkg:apk/dhi/openssh@10.2_p1-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update openssh to 10.3_p1-r0 or later.",
+      "status_notes": "OpenSSH fixed CVE-2026-35387 in OpenSSH 10.3p1: before 10.3, listing any ECDSA signature algorithm in PubkeyAcceptedAlgorithms or HostbasedAcceptedAlgorithms in sshd_config let a client authenticate with a key of a different ECDSA type that the list does not name. Release notes: https://www.openssh.org/releasenotes.html#10.3p1 and Debian bug https://bugs.debian.org/1132574. The fix is upstream commit https://github.com/openssh/openssh-portable/commit/fd1c7e131f331942d20f42f31e79912d570081fa ('upstream: correctly match ECDSA signature algorithms against algorithm allowlists'), which is in the V_10_3_P1 release tag and not in V_10_2_P1. It makes sshd's userauth_pubkey (auth2-pubkey.c) and userauth_hostbased (auth2-hostbased.c) reject a key whose ECDSA curve differs from the signature algorithm the client named, replacing the error message 'type mismatch for decoded key (received %d, expected %d)' with 'key type mismatch for decoded key (received %s, expected %s)', and makes ssh check the server's host key against HostKeyAlgorithms in the same way, adding the message 'Server host key %s not in HostKeyAlgorithms'. DHI's Alpine 3.24 openssh is built from Alpine's 3.24 openssh package: 10.2_p1-r0 is OpenSSH 10.2p1, and 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2 build the upstream OpenSSH 10.3p1 release, which contains the fix. We checked every openssh build published for Alpine 3.24 in the DHI package repository as of 2026-11-27 (10.2_p1-r0, 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2), every package built from the openssh source in each build, including openssh-dbg, on x86_64 and aarch64, each package checked against the index checksum (10.3_p1-r0 publishes no openssh-server-pam, openssh-server-krb5, openssh-sftp-server or openssh-sk-helper for x86_64). In 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2, sshd-auth and sshd-session (openssh-server) and their .pam and .krb5 variants (openssh-server-pam and openssh-server-krb5, where published) contain 'key type mismatch for decoded key (received %s, expected %s)' and no longer contain the older 'type mismatch for decoded key (received %d, expected %d)', and ssh (openssh-client-default and openssh-client-krb5) contains 'Server host key %s not in HostKeyAlgorithms'. In 10.2_p1-r0 the same server binaries contain only the older message and ssh lacks the new one, while the 'OpenSSH_10.' version string, our control, is present in each of those binaries. No other file in these packages contains either message the fix adds. 10.3_p1-r0 is the first published build for Alpine 3.24 that carries the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-ukmt-5xrg-k3fh-djhn",
+        "aliases": [
+          "CVE-2026-35387"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/openssh@10.3_p1-r0?distro=dhi-3.24"
         },
@@ -51,7 +66,8 @@
           "@id": "pkg:apk/dhi/openssh@10.3_p1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "OpenSSH fixed CVE-2026-35387 in OpenSSH 10.3p1: before 10.3, listing any ECDSA signature algorithm in PubkeyAcceptedAlgorithms or HostbasedAcceptedAlgorithms in sshd_config let a client authenticate with a key of a different ECDSA type that the list does not name. Release notes: https://www.openssh.org/releasenotes.html#10.3p1 and Debian bug https://bugs.debian.org/1132574. The fix is upstream commit https://github.com/openssh/openssh-portable/commit/fd1c7e131f331942d20f42f31e79912d570081fa ('upstream: correctly match ECDSA signature algorithms against algorithm allowlists'), which is in the V_10_3_P1 release tag and not in V_10_2_P1. It makes sshd's userauth_pubkey (auth2-pubkey.c) and userauth_hostbased (auth2-hostbased.c) reject a key whose ECDSA curve differs from the signature algorithm the client named, replacing the error message 'type mismatch for decoded key (received %d, expected %d)' with 'key type mismatch for decoded key (received %s, expected %s)', and makes ssh check the server's host key against HostKeyAlgorithms in the same way, adding the message 'Server host key %s not in HostKeyAlgorithms'. DHI's Alpine 3.24 openssh is built from Alpine's 3.24 openssh package: 10.2_p1-r0 is OpenSSH 10.2p1, and 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2 build the upstream OpenSSH 10.3p1 release, which contains the fix. We checked every openssh build published for Alpine 3.24 in the DHI package repository as of 2026-11-27 (10.2_p1-r0, 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2), every package built from the openssh source in each build, including openssh-dbg, on x86_64 and aarch64, each package checked against the index checksum (10.3_p1-r0 publishes no openssh-server-pam, openssh-server-krb5, openssh-sftp-server or openssh-sk-helper for x86_64). In 10.3_p1-r0, 10.3_p1-r1 and 10.3_p1-r2, sshd-auth and sshd-session (openssh-server) and their .pam and .krb5 variants (openssh-server-pam and openssh-server-krb5, where published) contain 'key type mismatch for decoded key (received %s, expected %s)' and no longer contain the older 'type mismatch for decoded key (received %d, expected %d)', and ssh (openssh-client-default and openssh-client-krb5) contains 'Server host key %s not in HostKeyAlgorithms'. In 10.2_p1-r0 the same server binaries contain only the older message and ssh lacks the new one, while the 'OpenSSH_10.' version string, our control, is present in each of those binaries. No other file in these packages contains either message the fix adds. 10.3_p1-r0 is the first published build for Alpine 3.24 that carries the fix."
     },
     {
       "vulnerability": {
@@ -68,6 +84,22 @@
           "@id": "pkg:deb/dhi/openssh@1:10.0p1-7%2Bdeb13u4%2Bdhi0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/openssh@1:10.0p1-7%2Bdeb13u4dhi0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update openssh to 1:10.0p1-7+deb13u4+dhi1 or later.",
+      "status_notes": "OpenSSH fixed CVE-2026-35387 in OpenSSH 10.3p1: before 10.3, listing any ECDSA signature algorithm in PubkeyAcceptedAlgorithms or HostbasedAcceptedAlgorithms in sshd_config let a client authenticate with a key of a different ECDSA type that the list does not name. Release notes: https://www.openssh.org/releasenotes.html#10.3p1 and Debian bug https://bugs.debian.org/1132574. The fix is upstream commit https://github.com/openssh/openssh-portable/commit/fd1c7e131f331942d20f42f31e79912d570081fa ('upstream: correctly match ECDSA signature algorithms against algorithm allowlists'), which is in the V_10_3_P1 release tag and not in V_10_2_P1. It makes sshd's userauth_pubkey (auth2-pubkey.c) and userauth_hostbased (auth2-hostbased.c) reject a key whose ECDSA curve differs from the signature algorithm the client named, replacing the error message 'type mismatch for decoded key (received %d, expected %d)' with 'key type mismatch for decoded key (received %s, expected %s)', and makes ssh check the server's host key against HostKeyAlgorithms in the same way, adding the message 'Server host key %s not in HostKeyAlgorithms'. Debian fixed it in trixie in 1:10.0p1-7+deb13u3, which adds this upstream commit as its own patch (the changelog lists CVE-2026-35387 under 'Backport minor security fixes from 10.3p1'): https://security-tracker.debian.org/tracker/CVE-2026-35387 The DHI Debian repository publishes three openssh builds for Debian 13, all rebuilds of Debian's later 1:10.0p1-7+deb13u4, which keeps that patch. We checked all three as published on 2026-11-27, all eight packages built from the openssh source in each build (openssh-client, openssh-server, openssh-sftp-server, openssh-tests and their -dbgsym packages), for amd64 and arm64, each package verified against the index SHA256. In every one of these builds, sshd-auth and sshd-session (openssh-server) contain 'key type mismatch for decoded key (received %s, expected %s)' and not the older 'type mismatch for decoded key (received %d, expected %d)', and ssh (openssh-client) contains 'Server host key %s not in HostKeyAlgorithms'; no other file in these packages contains either message the fix adds. Every published Debian 13 build carries the fix, so the range closes at the oldest of the three."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-ukmt-5xrg-k3fh-djhn",
+        "aliases": [
+          "CVE-2026-35387"
+        ]
+      },
+      "products": [
+        {
           "@id": "pkg:deb/dhi/openssh@1:10.0p1-7%2Bdeb13u4%2Bdhi1?distro=dhi-13"
         },
         {
@@ -75,12 +107,10 @@
         },
         {
           "@id": "pkg:deb/dhi/openssh@1:10.0p1-7%2Bdeb13u4%2Bdhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssh@1:10.0p1-7%2Bdeb13u4dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "OpenSSH fixed CVE-2026-35387 in OpenSSH 10.3p1: before 10.3, listing any ECDSA signature algorithm in PubkeyAcceptedAlgorithms or HostbasedAcceptedAlgorithms in sshd_config let a client authenticate with a key of a different ECDSA type that the list does not name. Release notes: https://www.openssh.org/releasenotes.html#10.3p1 and Debian bug https://bugs.debian.org/1132574. The fix is upstream commit https://github.com/openssh/openssh-portable/commit/fd1c7e131f331942d20f42f31e79912d570081fa ('upstream: correctly match ECDSA signature algorithms against algorithm allowlists'), which is in the V_10_3_P1 release tag and not in V_10_2_P1. It makes sshd's userauth_pubkey (auth2-pubkey.c) and userauth_hostbased (auth2-hostbased.c) reject a key whose ECDSA curve differs from the signature algorithm the client named, replacing the error message 'type mismatch for decoded key (received %d, expected %d)' with 'key type mismatch for decoded key (received %s, expected %s)', and makes ssh check the server's host key against HostKeyAlgorithms in the same way, adding the message 'Server host key %s not in HostKeyAlgorithms'. Debian fixed it in trixie in 1:10.0p1-7+deb13u3, which adds this upstream commit as its own patch (the changelog lists CVE-2026-35387 under 'Backport minor security fixes from 10.3p1'): https://security-tracker.debian.org/tracker/CVE-2026-35387 The DHI Debian repository publishes three openssh builds for Debian 13, all rebuilds of Debian's later 1:10.0p1-7+deb13u4, which keeps that patch. We checked all three as published on 2026-11-27, all eight packages built from the openssh source in each build (openssh-client, openssh-server, openssh-sftp-server, openssh-tests and their -dbgsym packages), for amd64 and arm64, each package verified against the index SHA256. In every one of these builds, sshd-auth and sshd-session (openssh-server) contain 'key type mismatch for decoded key (received %s, expected %s)' and not the older 'type mismatch for decoded key (received %d, expected %d)', and ssh (openssh-client) contains 'Server host key %s not in HostKeyAlgorithms'; no other file in these packages contains either message the fix adds. Every published Debian 13 build carries the fix, so the range closes at the oldest of the three."
     }
   ]
 }
