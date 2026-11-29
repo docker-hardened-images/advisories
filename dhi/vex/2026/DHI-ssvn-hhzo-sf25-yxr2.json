@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:09:05Z",
-  "last_updated": "2026-11-28T14:06:03Z",
-  "version": 26,
+  "last_updated": "2026-11-29T00:17:06Z",
+  "version": 27,
   "statements": [
     {
       "vulnerability": {
@@ -7468,7 +7468,8 @@
           "@id": "pkg:apk/dhi/trivy-fips@0.74.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-32282 (GO-2026-4864): on Linux, Root.Chmod in the Go os package could change the mode of a file outside the root when its target was replaced with a symlink between the check and the change, because the fchmodat system call ignores AT_SYMLINK_NOFOLLOW. Fixed in Go 1.25.9 and 1.26.2 (Go 1.26.2 commit https://github.com/golang/go/commit/b6176f459ad7b84ea7fb8daab983f4cef644a119, which changes only internal/syscall/unix and a build tool list); see https://pkg.go.dev/vuln/GO-2026-4864, https://go.dev/issue/78293 and https://groups.google.com/g/golang-announce/c/0uYbvbPZRWU. The trivy-fips packages for Alpine 3.23 are published in the DHI security repository, which requires authentication, and their builds have not been read for this advisory. Pending: reading /usr/bin/trivy in each published build of this package to confirm that, as in the non-FIPS trivy package, no build contains internal/syscall/unix.Fchmodat or os.rootChmod, or else find the first build made with Go 1.26.2 or newer. In the non-FIPS trivy package for Alpine 3.23, no published build contains that code."
     },
     {
       "vulnerability": {
@@ -7593,7 +7594,9 @@
           "@id": "pkg:apk/dhi/trivy@0.74.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-32282 (GO-2026-4864): on Linux, Root.Chmod in the Go os package could change the mode of a file outside the root when its target was replaced with a symlink between the check and the change, because the fchmodat system call ignores AT_SYMLINK_NOFOLLOW. Fixed in Go 1.25.9 and 1.26.2 (Go 1.26.2 commit https://github.com/golang/go/commit/b6176f459ad7b84ea7fb8daab983f4cef644a119, which changes only internal/syscall/unix and a build tool list); see https://pkg.go.dev/vuln/GO-2026-4864, https://go.dev/issue/78293 and https://groups.google.com/g/golang-announce/c/0uYbvbPZRWU. Debian has not fixed it in trixie (golang-1.24, no-dsa): https://security-tracker.debian.org/tracker/CVE-2026-32282 ; this decision rests on what the trivy programs contain. Each trivy package installs one file, /usr/bin/trivy, a Go program for Linux whose build information (go version -m) records CGO_ENABLED=0. We read every trivy build published for Alpine 3.23 in the DHI Alpine repository as of 2026-11-28: 38 builds, 0.69.1-r0 to 0.74.0-r12, each on x86_64 and aarch64 (76 packages), each matched to its index entry. We read the Go build information of every package; both architectures of each build report the same Go release and the same version of every module named in this note. We listed the program's function names from its symbol table (go tool nm); runtime.main is among them in every package. Builds 0.69.1-r0 to 0.69.3-r0 use Go 1.25.7 and 0.69.3-r1 to 0.69.3-r4 Go 1.26.1, both inside the affected range; 0.69.3-r5 and later use Go 1.26.2 or newer. The vulnerable code is internal/syscall/unix.Fchmodat, which Root.Chmod reaches through os.rootChmod. No package's function names include internal/syscall/unix.Fchmodat, os.rootChmod or os.chmodat; the only Fchmodat function present is syscall.Fchmodat, a different function in the syscall package that the fix does not change. os.OpenRoot is linked from 0.71.2-r0 on, but the code Root.Chmod runs is not. A byte search of the whole program in 29 trivy packages (26 of the 38 builds on x86_64, from 0.69.1-r0 to 0.74.0-r12, and 0.69.1-r0, 0.69.3-r0 and 0.74.0-r9 on aarch64) finds neither internal/syscall/unix.Fchmodat nor os.rootChmod. As a check, a test program that calls os.OpenRoot and Root.Chmod, built with Go 1.27.1 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, has internal/syscall/unix.Fchmodat, os.rootChmod and os.chmodat.1 in its symbol table and those names in its bytes. The vulnerable code is not compiled into any build of this package."
     },
     {
       "vulnerability": {
