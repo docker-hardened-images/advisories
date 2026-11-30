@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T05:31:24Z",
-  "last_updated": "2026-11-28T09:59:01Z",
-  "version": 50,
+  "last_updated": "2026-11-30T23:07:57Z",
+  "version": 51,
   "statements": [
     {
       "vulnerability": {
@@ -2931,7 +2931,9 @@
           "@id": "pkg:deb/dhi/nifi@2.12.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "RUSTSEC-2026-0372: the zvariant_derive crate is no longer maintained as a separate crate; its derive macros are provided by zbus from 6.0.0. RustSec marks every zvariant_derive release as affected, reports no vulnerability in it and lists no patched version: https://rustsec.org/advisories/RUSTSEC-2026-0372.html , https://github.com/z-galaxy/zbus/issues/2043 . Every nifi package bundles uv, Astral's Python package manager, as /usr/lib/nifi/.local/bin/uv. We read the MD5 manifest (the md5sums control file) of every nifi package the DHI Debian repository lists for Debian 13 as of 2026-11-30: ten builds, 2.12.0-1 to the current 2.12.0-10, for amd64 and arm64, with no debug-symbol packages. In each, uv has the same MD5 sum as the uv program in Astral's release archive for that architecture (https://github.com/astral-sh/uv/releases, each archive checked against its published SHA-256 sum): uv 0.13.7 in 2.12.0-1 and 2.12.0-2, 0.13.8 in 2.12.0-3, 0.13.9 in 2.12.0-4 to 2.12.0-9, and 0.13.10 in 2.12.0-10. We decoded the crate list that cargo-auditable embeds, zlib-compressed, in each of those eight programs (four releases, two architectures). In all eight it names zvariant_derive 5.11.0, used only by zvariant 5.11.0. zvariant_derive is a procedural-macro crate (proc-macro = true in its Cargo.toml: https://docs.rs/crate/zvariant_derive/5.11.0/source/Cargo.toml ); the Rust compiler runs it while uv is built, and it is not linked into the uv program. None of the eight programs contains the name zvariant_derive or zvariant-derive, while the same byte search finds zvariant-5.11.0/src/ source paths 10 times and zbus-5.15.0/src/ source paths 92 times in each. We also downloaded all 20 nifi packages, each checked against the repository index checksum, opened every file in them, including every file inside their NAR, JAR and ZIP archives (5,813 archives and 1,822,937 files per package), and searched each ELF file (4,491 per package), Mach-O file (1,027) and file with a DOS/PE header (900) for Rust build markers: rustc source paths, a cargo-auditable crate list and Rust crate source paths. In every package only /usr/lib/nifi/.local/bin/uv carries any, so uv is the only Rust program nifi ships. The zvariant_derive code is not present in any published nifi build."
     },
     {
       "vulnerability": {
