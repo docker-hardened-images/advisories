@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-29T22:03:17Z",
-  "version": 1,
+  "last_updated": "2026-11-30T11:57:59Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -24,7 +25,9 @@
           "@id": "pkg:deb/dhi/m4@1.4.19-8dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-107189: reload_frozen_state() in GNU m4's src/freeze.c, which reads the frozen-state file named by the -R (--reload-state) option, kept string lengths and buffer sizes as int. A frozen file that declares a string of length INT_MAX makes the signed buffer-size computation (length plus one) overflow, which is undefined behaviour in C. The CVE record describes the result as an oversized allocation request that crashes m4. In the DHI builds for amd64 and arm64 the compiled check in reload_frozen_state (disassembled from the shipped /usr/bin/m4, located with the m4-dbgsym symbols) adds one to the length in 32 bits and compares the wrapped, negative sum with the buffer size as a signed value, so m4 skips the reallocation and asks fread for INT_MAX bytes into the existing string buffer (100 bytes unless an earlier string in the file enlarged it). That can write the file's bytes past the end of that heap buffer before m4 stops with 'premature end of frozen file'; the oversized allocation is never requested. Upstream fixed it on 2026-07-07 in commit 69aef802fb25ab600d37210f44e5128633cbc432 ('m4: fix undefined behavior for frozen INT_MAX', https://cgit.git.savannah.gnu.org/cgit/m4.git/commit/?id=69aef802fb25ab600d37210f44e5128633cbc432), which stores the allocation sizes as idx_t (the string lengths stay int), reallocates when the buffer size is not greater than the length, and checks the addition with ckd_add. This package is the DHI rebuild of Debian m4 1.4.19-8 with no source change beyond Debian's own and a changelog entry. Debian's three patches touch only doc/m4.texi, lib/sigsegv.c, two m4/*.m4 build macros and tests/gnulib.mk, so the shipped src/freeze.c is upstream 1.4.19's, which still declares int allocated[2] and sets the buffer size to number + 1 without an overflow check (https://sources.debian.org/src/m4/1.4.19-8/src/freeze.c/). The only build in the DHI Debian repository on 2026-11-30, for amd64 and arm64, ships /usr/bin/m4 with the --reload-state option, and its debug-symbols package lists reload_frozen_state from freeze.c, so every published build is affected. Debian rates the issue unimportant (crash in a command-line tool) and has no fixed version in any release (https://security-tracker.debian.org/tracker/CVE-2026-107189); that is a decision not to ship a fix, not evidence that the code is absent. Exploitation needs the attacker to supply the frozen-state file that m4 is told to reload."
     }
   ]
 }
