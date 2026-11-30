@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-11-30T15:27:09Z",
-  "version": 65,
+  "last_updated": "2026-11-30T23:26:00Z",
+  "version": 66,
   "statements": [
     {
       "vulnerability": {
@@ -2809,7 +2809,9 @@
           "@id": "pkg:deb/dhi/nifi@2.12.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0399: in the Rust zstd-safe crate 3.0.0 to before 7.4.0 and 8.0.0 to before 8.2.0, the deprecated CCtx::init_using_cdict and DCtx::init_using_ddict functions (experimental feature) did not tie the dictionary borrow to the context, so safe code could drop the dictionary while the context still pointed at it. zstd-safe 7.4.0 and 8.2.0 bind the borrow to the context (https://github.com/gyscos/zstd-rs/commit/e00e7928e3e98953fc43418af6d73f6aae2378fb): https://rustsec.org/advisories/RUSTSEC-2026-0399.html . Every nifi package bundles uv, Astral's Python package manager, as /usr/lib/nifi/.local/bin/uv. We read the MD5 manifest (the md5sums control file) of every nifi package the DHI Debian repository lists for Debian 13 as of 2026-11-30: ten builds, 2.12.0-1 to the current 2.12.0-10, for amd64 and arm64, with no debug-symbol packages. In each, uv has the same MD5 sum as the uv program in Astral's release archive for that architecture (https://github.com/astral-sh/uv/releases, each archive checked against its published SHA-256 sum): uv 0.13.7 in 2.12.0-1 and 2.12.0-2, 0.13.8 in 2.12.0-3, 0.13.9 in 2.12.0-4 to 2.12.0-9, and 0.13.10 in 2.12.0-10. We decoded the crate list that cargo-auditable embeds, zlib-compressed, in each of those eight programs (four releases, two architectures). In all eight it names zstd-safe 7.2.4, used only by zstd 0.13.3, and zstd-safe 8.0.0, used only by zstd 0.14.0 and compression-codecs 0.4.45; zstd 0.13.3 is used only by uv's uv-python-managed crate and zstd 0.14.0 only by compression-codecs 0.4.45 (through async-compression 0.4.50). Both zstd-safe versions are inside the affected ranges. In both zstd-safe versions init_using_cdict and init_using_ddict are compiled only when the experimental feature is on (src/lib.rs in the crates published on crates.io). No crate in uv enables that feature: uv's workspace takes zstd 0.13.3 with default features off and no other features (https://github.com/astral-sh/uv/blob/0.13.10/Cargo.toml, the same at the tags 0.13.7 to 0.13.9); compression-codecs 0.4.45 takes zstd 0.14.0 and zstd-safe 8 with default features off and enables at most zstd-safe's zstdmt feature; zstd 0.13.3 and 0.14.0 depend on zstd-safe with only its std feature and pass further zstd-safe features on only when their own same-named features are enabled, which no crate in uv does. These are the only crates in uv's crate list that depend on zstd or zstd-safe, so the experimental feature is off in every uv program and the vulnerable code is not compiled into any published nifi build. We also downloaded all 20 nifi packages, each checked against the repository index checksum, opened every file in them, including every file inside their NAR, JAR and ZIP archives (5,813 archives and 1,822,937 files per package), and searched each ELF file (4,491 per package), Mach-O file (1,027) and file with a DOS/PE header (900) for Rust build markers: rustc source paths, a cargo-auditable crate list and Rust crate source paths. In every package only /usr/lib/nifi/.local/bin/uv carries any, so uv is the only Rust program nifi ships."
     },
     {
       "vulnerability": {
