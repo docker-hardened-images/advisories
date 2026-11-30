@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:00:00Z",
-  "last_updated": "2026-11-28T00:41:24Z",
-  "version": 4,
+  "last_updated": "2026-11-30T03:37:54Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -35,7 +35,20 @@
         },
         {
           "@id": "pkg:apk/dhi/nodejs-22@22.23.1-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update nodejs-22 to 22.23.2-r0 or later.",
+      "status_notes": "CVE-2026-58042 is a denial of service in Node.js: the parser for ANY DNS replies used a fixed 256-entry array for A record addresses and TTLs, so a reply to dns.resolveAny() with more than 256 A records failed an internal consistency check and aborted the process. Node.js fixed it for 22.x in 22.23.2, released 2026-07-29: the July 2026 security release, https://nodejs.org/en/blog/vulnerability/july-2026-security-releases, lists 22.x among the affected release lines, and the 22.23.2 release notes, https://nodejs.org/en/blog/release/v22.23.2, list this CVE. The fix is commit https://github.com/nodejs/node/commit/22efc051a3 ('dns: handle large resolveAny address replies'), which carries CVE-ID: CVE-2026-58042 and is in the v22.23.2 tag and not in v22.23.1. Outside its test it changes src/cares_wrap.cc: in AnyTraits::Parse, ATraits::Parse and AaaaTraits::Parse it replaces the fixed 256-entry ares_addrttl and ares_addr6ttl arrays with buffers sized from the reply's answer count, using two helpers it adds, GetAnswerCountForTTLBuffer and MakeAddrTTLBuffer. The CVE record, https://www.cve.org/CVERecord?id=CVE-2026-58042, lists Node.js 22 releases up to 22.23.1 as affected. The DHI nodejs-22 packages for Alpine 3.23 are built from the upstream Node.js release tarball for their version. Each published nodejs-22 package holds one file, /usr/bin/node, a dynamically linked musl program (its ELF NEEDED entries are libstdc++.so.6, libgcc_s.so.1 and the musl C library) that carries the Node.js JavaScript library and the C++ runtime where this code lives; the nodejs-22-dev subpackages hold C and C++ header files and two .gypi build configuration files under /usr/include/node, and the nodejs-22-doc subpackages hold the node man page and two debugger helper files, gdbinit and lldb_commands.py, with no ELF, PE or Mach-O file in either. We checked /usr/bin/node in every nodejs-22 package for Alpine 3.23 published by 2026-11-29, on x86_64 and aarch64 (sizes and checksums verified against the package index): 22.23.2-r0, 22.23.3-r0, 22.23.4-r0, 22.23.4-r1, 22.23.4-r2 and 22.23.5-r0 report v22.23.2 through v22.23.5 and carry the fix, while the earlier builds 22.22.0-r0, 22.22.1-r0, 22.22.2-r0, 22.22.2-r1, 22.22.3-r0, 22.23.0-r0 and 22.23.1-r0 report v22.22.0 through v22.23.1 and are affected. This fix is C++ code that adds no string to the binary, so we tested behaviour: we ran a standalone port of the regression test that ships with the fix, test/parallel/test-dns-resolveany-ttl-overflow.js, in which a local UDP DNS server answers a dns.promises.Resolver resolveAny() query with 257 A records, as a standalone script against /usr/bin/node from every one of these builds, three runs each, on aarch64 (native) and x86_64 (under emulation) in an Alpine 3.23 container. In 22.22.0-r0 through 22.23.1-r0 the process aborted in every run (exit status 134) with 'Assertion failed: (static_cast<uint32_t>(naddrttls)) == (a_count)' in node::cares_wrap::AnyTraits::Parse. In 22.23.2-r0 and every later build resolveAny() returned all 257 records, the last with TTL 316, in every run. As a control, the same server with 256 A records returned all 256 records in every build. 22.23.2-r0 is the first published build that carries the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-q7w6-62dy-aqw2-pjd2",
+        "aliases": [
+          "CVE-2026-58042"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/nodejs-22@22.23.2-r0?distro=dhi-3.23"
         },
@@ -55,7 +68,8 @@
           "@id": "pkg:apk/dhi/nodejs-22@22.23.5-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-58042 is a denial of service in Node.js: the parser for ANY DNS replies used a fixed 256-entry array for A record addresses and TTLs, so a reply to dns.resolveAny() with more than 256 A records failed an internal consistency check and aborted the process. Node.js fixed it for 22.x in 22.23.2, released 2026-07-29: the July 2026 security release, https://nodejs.org/en/blog/vulnerability/july-2026-security-releases, lists 22.x among the affected release lines, and the 22.23.2 release notes, https://nodejs.org/en/blog/release/v22.23.2, list this CVE. The fix is commit https://github.com/nodejs/node/commit/22efc051a3 ('dns: handle large resolveAny address replies'), which carries CVE-ID: CVE-2026-58042 and is in the v22.23.2 tag and not in v22.23.1. Outside its test it changes src/cares_wrap.cc: in AnyTraits::Parse, ATraits::Parse and AaaaTraits::Parse it replaces the fixed 256-entry ares_addrttl and ares_addr6ttl arrays with buffers sized from the reply's answer count, using two helpers it adds, GetAnswerCountForTTLBuffer and MakeAddrTTLBuffer. The CVE record, https://www.cve.org/CVERecord?id=CVE-2026-58042, lists Node.js 22 releases up to 22.23.1 as affected. The DHI nodejs-22 packages for Alpine 3.23 are built from the upstream Node.js release tarball for their version. Each published nodejs-22 package holds one file, /usr/bin/node, a dynamically linked musl program (its ELF NEEDED entries are libstdc++.so.6, libgcc_s.so.1 and the musl C library) that carries the Node.js JavaScript library and the C++ runtime where this code lives; the nodejs-22-dev subpackages hold C and C++ header files and two .gypi build configuration files under /usr/include/node, and the nodejs-22-doc subpackages hold the node man page and two debugger helper files, gdbinit and lldb_commands.py, with no ELF, PE or Mach-O file in either. We checked /usr/bin/node in every nodejs-22 package for Alpine 3.23 published by 2026-11-29, on x86_64 and aarch64 (sizes and checksums verified against the package index): 22.23.2-r0, 22.23.3-r0, 22.23.4-r0, 22.23.4-r1, 22.23.4-r2 and 22.23.5-r0 report v22.23.2 through v22.23.5 and carry the fix, while the earlier builds 22.22.0-r0, 22.22.1-r0, 22.22.2-r0, 22.22.2-r1, 22.22.3-r0, 22.23.0-r0 and 22.23.1-r0 report v22.22.0 through v22.23.1 and are affected. This fix is C++ code that adds no string to the binary, so we tested behaviour: we ran a standalone port of the regression test that ships with the fix, test/parallel/test-dns-resolveany-ttl-overflow.js, in which a local UDP DNS server answers a dns.promises.Resolver resolveAny() query with 257 A records, as a standalone script against /usr/bin/node from every one of these builds, three runs each, on aarch64 (native) and x86_64 (under emulation) in an Alpine 3.23 container. In 22.22.0-r0 through 22.23.1-r0 the process aborted in every run (exit status 134) with 'Assertion failed: (static_cast<uint32_t>(naddrttls)) == (a_count)' in node::cares_wrap::AnyTraits::Parse. In 22.23.2-r0 and every later build resolveAny() returned all 257 records, the last with TTL 316, in every run. As a control, the same server with 256 A records returned all 256 records in every build. 22.23.2-r0 is the first published build that carries the fix."
     },
     {
       "vulnerability": {
