@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-26T12:50:47Z",
-  "last_updated": "2026-11-29T07:27:26Z",
-  "version": 3,
+  "last_updated": "2026-11-30T07:04:13Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,9 @@
           "@id": "pkg:deb/dhi/valkey-7.2@7.2.16-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Valkey's advisory GHSA-jcj7-v34w-v9vv (CVE-2026-136157), https://github.com/valkey-io/valkey/security/advisories/GHSA-jcj7-v34w-v9vv, reports a use-after-free in the RDMA transport's pending-data handler, fixed in upstream pull request https://github.com/valkey-io/valkey/pull/4534. The CVE record lists 8.0.x before 8.0.11, 8.1.x before 8.1.10, 9.0.x before 9.0.6 and 9.1.x before 9.1.2 as affected; the advisory's affected-version fields are bare upper bounds (up to 8.0.10, 8.1.9, 9.0.5 and 9.1.1), which is why the 7.2 builds were matched, and its text states that the RDMA transport does not exist before 8.0 and that only servers built with RDMA support (USE_RDMA) and configured with an RDMA listener are affected. This owner is the Valkey 7.2 line. The DHI valkey-7.2 packages for Debian 13 are built from the upstream valkey release tag of the same version, and the DHI packaging applies no patches to the valkey source. The upstream 7.2.14, 7.2.15 and 7.2.16 tags contain no RDMA transport source (src/rdma.c, which first appears in the 8.0 release line, at the 8.0.0-rc1 tag) and no USE_RDMA build option in src/Makefile. We unpacked every valkey-7.2 package published in the DHI Debian repository by 2026-11-28 on amd64 and arm64 (versions 7.2.14-0, 7.2.15-0, 7.2.16-0 and 7.2.16-1 of valkey-7.2-server, valkey-7.2-tools, valkey-7.2-sentinel, valkey-7.2-server-dbgsym and valkey-7.2-tools-dbgsym, 40 packages, checksums verified against the package index). The server code ships in valkey-7.2-server as /usr/bin/valkey-server, where valkey-check-aof, valkey-check-rdb and the redis-* names are symbolic links that resolve to it; valkey-7.2-sentinel contains only the valkey-sentinel and redis-sentinel symbolic links, which resolve to valkey-server, and a changelog; valkey-7.2-tools ships the separate valkey-cli and valkey-benchmark programs, with redis-cli and redis-benchmark symbolic links to them; the -dbgsym packages hold only detached debug files and a symbolic link to the base package's documentation directory. These three programs are the only ELF programs in the packages (the other ELF files are those debug files), each dynamically linked against libc.so.6, libm.so.6, libssl.so.3 and libcrypto.so.3 (the arm64 programs also list the dynamic loader, ld-linux-aarch64.so.1, as a needed library), and the scan found no static archive, PE, Mach-O or bundled archive file in any of them. No ELF program or debug file in any of these packages contains the text 'rdma' in any letter case, none of the programs links librdmacm or libibverbs, and the valkey-server debug symbol table, which names the TLS connection functions (connTLS...) as our control, contains no RDMA symbol. The vulnerable code is not present in any build of this owner."
     },
     {
       "vulnerability": {
