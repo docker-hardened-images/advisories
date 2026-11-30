@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-26T12:39:30Z",
-  "version": 1,
+  "last_updated": "2026-11-30T08:55:42Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -36,7 +37,9 @@
           "@id": "pkg:deb/dhi/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-137067: libxml2 2.9.10 through 2.15.4 has a use-after-free in xmlValidatePopElement. When an application reuses a DTD-validating xmlTextReader for a new document (xmlReaderNewMemory, xmlReaderNewFile, xmlReaderNewFd and xmlReaderNewIO call xmlTextReaderSetup, which resets the parser context), xmlCtxtReset frees the previous document and its DTD but leaves that document's DTD validation states on the context's validation stack. When the reader is freed, xmlFreeTextReader pops those stale states with xmlValidatePopElement, which reads the freed element declarations, so a document that ends inside an element can crash the application or disclose heap contents through validation error messages (https://gitlab.gnome.org/GNOME/libxml2/-/issues/1163). No upstream release fixes it: the proposed fix, https://gitlab.gnome.org/GNOME/libxml2/-/merge_requests/503, which frees the per-document state before the context is reset, was open and not merged on 2026-11-29. Debian's tracker lists trixie as vulnerable with no fixed version (https://security-tracker.debian.org/tracker/CVE-2026-137067). The DHI Debian libxml2 package is built from Debian's trixie source 2.12.7+dfsg+really2.9.14-2.1+deb13u3, which is libxml2 2.9.14 with Debian's patches. On 2026-11-29 the DHI Debian repository publishes one libxml2 build, a DHI rebuild of that Debian version, for amd64 and arm64 (libxml2, libxml2-dev, libxml2-utils and python3-libxml2, plus -dbgsym packages for libxml2, libxml2-utils and python3-libxml2). In that source with Debian's and DHI's patches applied, xmlTextReaderSetup and xmlReaderNewWalker call xmlCtxtReset, which frees the document and does not touch the validation stack, and xmlFreeTextReader pops every state still on the stack with xmlValidatePopElement; DHI's patches for this package do not change xmlreader.c, xmlCtxtReset or xmlValidatePopElement. Disassembly of libxml2.so.2.9.14 from the published amd64 and arm64 libxml2 packages agrees: xmlTextReaderSetup and xmlReaderNewWalker each call xmlCtxtReset and never call xmlValidatePopElement, while xmlFreeTextReader calls xmlValidatePopElement. Every build of this owner is a libxml2 2.9.14 build without a fix, so the range starts at 0."
     }
   ]
 }
