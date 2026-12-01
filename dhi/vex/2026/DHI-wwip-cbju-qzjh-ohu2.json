@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-01T23:38:10Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-1181 is a crash in ld's ELF section garbage collection (_bfd_elf_gc_mark_rsec in bfd/elflink.c) when it links a corrupt input file with --gc-sections and -w. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=32643. The fix, commit 931494c9a89558acb36a03a340c01726545eef24 (in binutils 2.45), adds checks for corrupt input across the ELF relocation code, among them a check that the input file's sym_hashes array exists before it is indexed. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-1181, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. 2.44-3+deb13u0+dhi10 carries a partial backport of that commit: it adds a NULL check on the hash entry that get_ext_sym_hash looks up and makes _bfd_elf_gc_mark_rsec return early when the symbol index is past the local symbols, but it does not add the check on the sym_hashes array itself, nor the commit's checks in set_symbol_value and elf_link_input_bfd; 2.44-3+deb13u0+dhi9 carries none of it. The report's proof-of-concept file (attachment 15918), linked with --gc-sections --no-print-gc-sections -w by x86_64-linux-gnu-ld.bfd, still crashes both DHI builds with a segmentation fault on amd64 and on arm64, as it crashes Debian's binutils 2.44-3. With the debug symbols from binutils-x86-64-linux-gnu-dbg, the backtrace on arm64 places the crash in both builds in get_ext_sym_hash called from _bfd_elf_gc_mark_rsec, at bfd/elflink.c line 109 of the shipped source, which indexes cookie->sym_hashes; for this file sym_hashes is NULL and the symbol index (34) is past the 32 local symbols. Without -w, ld rejects the file with an error before garbage collection. Every published build is affected and no fixed build exists."
     }
   ]
 }
