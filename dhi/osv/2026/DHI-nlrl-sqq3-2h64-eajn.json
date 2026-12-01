@@ -1,0 +1,7409 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-nlrl-sqq3-2h64-eajn",
+  "modified": "2026-12-01T03:04:04Z",
+  "published": "2026-12-01T03:04:04Z",
+  "upstream": [
+    "GHSA-cx3c-rmcx-ff35"
+  ],
+  "summary": "## Summary",
+  "details": "## Summary\n\nThe exporter queue-batching code builds its per-tenant partition key without clear boundaries between values. Two different sets of client metadata can therefore produce the same key. Their telemetry is then batched together and exported under the first request's metadata. This can misattribute telemetry data across tenants.\n\nUsers are only affected if their collector config has **all** of the following:\n\n- An exporter with `sending_queue` enabled and `sending_queue::batch::partition::metadata_keys` set to **two or more** keys (batching and `metadata_keys` are both off by default).\n- A receiver with `include_metadata: true`, so client metadata reaches the exporter.\n- Clients that can send multi-valued headers or metadata for those keys.\n\n## Details\n\n`metadataKeysPartitioner.GetKey()` in `exporter/exporterhelper/internal/queuebatch/metadata_partitioner.go` built the partition key by joining metadata key names and values with a single `\\x00` byte, with no length prefixes or value counts. Different metadata layouts could therefore produce identical keys.\n\nFor example, with `metadata_keys: [x-shard, x-tenant]`, these two requests produce the same key `x-shard\\x00s\\x00x-tenant\\x00tenant-victim`:\n\n- Request A: `x-shard: [\"s\", \"x-tenant\", \"tenant-victim\"]`, no `x-tenant`\n- Request B: `x-shard: [\"s\"]`, `x-tenant: [\"tenant-victim\"]`\n\nBoth are routed to the same partition batcher. When the batch is flushed, the merge function keeps only the first request's context, so all data in the batch is exported with that context's metadata (which downstream exporters use for tenant routing and headers).\n\nThe partitioner was introduced in v0.147.0. The fix encodes each key's value count and each value's length with `binary.AppendUvarint`, so boundaries are unambiguous.\n\n## Impact\n\n- **Integrity (high):** telemetry from one tenant, customer or shard can be exported as another's, poisoning their data.\n- **Confidentiality (low):** the reverse also occurs, so a victim's data can be exported under the attacker's metadata and routed to the attacker's tenant or storage.\n- Exploitation requires a client that controls its own metadata values, knowledge of the victim's key values, and landing in the same batch window.\n- This breaks the tenant isolation that `metadata_keys` is meant to provide in multi-tenant pipelines.\n\n## Mitigation\n\nUpgrade to `go.opentelemetry.io/collector/exporter/exporterhelper` v0.164.0 or later (collector release v0.164.0 or later).\n\nAffected versions: `>= 0.147.0, < 0.164.0`.\n\n## Workarounds\n\nIf users cannot upgrade immediately, implementing any of the following removes the exposure:\n\n- Remove `metadata_keys` from `sending_queue::batch::partition`. \n  - Note: This will avoid this particular configured partitioner, but can deliberately co-batch tenants. Preference is for disabling batching or trusted metadata rewriting when isolation remains required.\n- Disable `sending_queue::batch` on the affected exporters.\n- Set `include_metadata: false` on receivers if the exporters do not need client metadata.\n- Authenticate clients and have an auth extension or a proxy set the tenant and shard values.\n- Have a proxy reject requests that carry repeated (multi-valued) headers for the configured metadata keys.\n\n## Credits\n\n**Reported by:** ARSB",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:H/A:N"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3-dev",
+        "purl": "pkg:apk/dhi/beyla-3-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3-dev",
+        "purl": "pkg:apk/dhi/beyla-3-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3-fips",
+        "purl": "pkg:apk/dhi/beyla-3-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3-fips",
+        "purl": "pkg:apk/dhi/beyla-3-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.28-dev",
+        "purl": "pkg:apk/dhi/beyla-3.28-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.28-dev",
+        "purl": "pkg:apk/dhi/beyla-3.28-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.28-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.28-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.28-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.28-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.28-fips",
+        "purl": "pkg:apk/dhi/beyla-3.28-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.28-fips",
+        "purl": "pkg:apk/dhi/beyla-3.28-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.28",
+        "purl": "pkg:apk/dhi/beyla-3.28"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.28",
+        "purl": "pkg:apk/dhi/beyla-3.28"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.30-dev",
+        "purl": "pkg:apk/dhi/beyla-3.30-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.30-dev",
+        "purl": "pkg:apk/dhi/beyla-3.30-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.30-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.30-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.30-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.30-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.30-fips",
+        "purl": "pkg:apk/dhi/beyla-3.30-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.30-fips",
+        "purl": "pkg:apk/dhi/beyla-3.30-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.30",
+        "purl": "pkg:apk/dhi/beyla-3.30"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.30",
+        "purl": "pkg:apk/dhi/beyla-3.30"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-r0",
+        "3.30.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.31-dev",
+        "purl": "pkg:apk/dhi/beyla-3.31-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.31-dev",
+        "purl": "pkg:apk/dhi/beyla-3.31-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.31-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.31-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.31-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.31-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.31-fips",
+        "purl": "pkg:apk/dhi/beyla-3.31-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.31-fips",
+        "purl": "pkg:apk/dhi/beyla-3.31-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.31",
+        "purl": "pkg:apk/dhi/beyla-3.31"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.31",
+        "purl": "pkg:apk/dhi/beyla-3.31"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.32-dev",
+        "purl": "pkg:apk/dhi/beyla-3.32-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.32-dev",
+        "purl": "pkg:apk/dhi/beyla-3.32-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.32-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.32-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.32-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.32-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.32-fips",
+        "purl": "pkg:apk/dhi/beyla-3.32-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.32-fips",
+        "purl": "pkg:apk/dhi/beyla-3.32-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.32",
+        "purl": "pkg:apk/dhi/beyla-3.32"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.32",
+        "purl": "pkg:apk/dhi/beyla-3.32"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-r0",
+        "3.32.0-r1",
+        "3.32.0-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.33-dev",
+        "purl": "pkg:apk/dhi/beyla-3.33-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.33-dev",
+        "purl": "pkg:apk/dhi/beyla-3.33-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.33-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.33-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.33-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.33-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.33-fips",
+        "purl": "pkg:apk/dhi/beyla-3.33-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.33-fips",
+        "purl": "pkg:apk/dhi/beyla-3.33-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.33",
+        "purl": "pkg:apk/dhi/beyla-3.33"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.33",
+        "purl": "pkg:apk/dhi/beyla-3.33"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.34-dev",
+        "purl": "pkg:apk/dhi/beyla-3.34-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.34-dev",
+        "purl": "pkg:apk/dhi/beyla-3.34-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.34-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.34-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.34-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.34-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.34-fips",
+        "purl": "pkg:apk/dhi/beyla-3.34-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.34-fips",
+        "purl": "pkg:apk/dhi/beyla-3.34-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.34",
+        "purl": "pkg:apk/dhi/beyla-3.34"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.34",
+        "purl": "pkg:apk/dhi/beyla-3.34"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-r0",
+        "3.34.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.35-dev",
+        "purl": "pkg:apk/dhi/beyla-3.35-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.35-dev",
+        "purl": "pkg:apk/dhi/beyla-3.35-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.35-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.35-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.35-fips-dev",
+        "purl": "pkg:apk/dhi/beyla-3.35-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.35-fips",
+        "purl": "pkg:apk/dhi/beyla-3.35-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.35-fips",
+        "purl": "pkg:apk/dhi/beyla-3.35-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3.35",
+        "purl": "pkg:apk/dhi/beyla-3.35"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3.35",
+        "purl": "pkg:apk/dhi/beyla-3.35"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r0",
+        "3.35.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "beyla-3",
+        "purl": "pkg:apk/dhi/beyla-3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "beyla-3",
+        "purl": "pkg:apk/dhi/beyla-3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-r1",
+        "3.36.0-r0",
+        "3.37.0-r0",
+        "3.37.0-r1",
+        "3.38.0-r0",
+        "3.38.0-r1",
+        "3.38.0-r2",
+        "3.39.0-r0",
+        "3.39.0-r1",
+        "3.39.1-r0",
+        "3.40.0-r0",
+        "3.40.0-r1",
+        "3.41.0-r0",
+        "3.41.0-r1",
+        "3.42.0-r0",
+        "3.43.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "datadog-agent-jmxfetch-7",
+        "purl": "pkg:apk/dhi/datadog-agent-jmxfetch-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.52.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.52.0-r0",
+        "0.52.0-r1",
+        "0.52.0-r2",
+        "0.52.0-r3",
+        "0.52.0-r4",
+        "0.52.0-r5",
+        "0.52.0-r6",
+        "0.52.0-r7",
+        "0.52.0-r8"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "datadog-agent-jmxfetch-7",
+        "purl": "pkg:apk/dhi/datadog-agent-jmxfetch-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.52.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.52.0-r0",
+        "0.52.0-r1",
+        "0.52.0-r2",
+        "0.52.0-r3",
+        "0.52.0-r4",
+        "0.52.0-r5",
+        "0.52.0-r6",
+        "0.52.0-r7",
+        "0.52.0-r8"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-8.19-dev",
+        "purl": "pkg:apk/dhi/filebeat-8.19-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-8.19-dev",
+        "purl": "pkg:apk/dhi/filebeat-8.19-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-8.19-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-8.19-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-8.19-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-8.19-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-8.19-fips",
+        "purl": "pkg:apk/dhi/filebeat-8.19-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-8.19-fips",
+        "purl": "pkg:apk/dhi/filebeat-8.19-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-8.19",
+        "purl": "pkg:apk/dhi/filebeat-8.19"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-8.19",
+        "purl": "pkg:apk/dhi/filebeat-8.19"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-r1",
+        "8.19.20-r2",
+        "8.19.20-r4",
+        "8.19.20-r5",
+        "8.19.21-r0",
+        "8.19.21-r1",
+        "8.19.22-r0",
+        "8.19.22-r1",
+        "8.19.23-r0",
+        "8.19.23-r1",
+        "8.19.23-r2",
+        "8.19.23-r3",
+        "8.19.24-r0",
+        "8.19.24-r1",
+        "8.19.25-r0",
+        "8.19.25-r1",
+        "8.19.25-r2",
+        "8.19.26-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.4-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.4-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.4-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.4-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.4-fips",
+        "purl": "pkg:apk/dhi/filebeat-9.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.4-fips",
+        "purl": "pkg:apk/dhi/filebeat-9.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.4",
+        "purl": "pkg:apk/dhi/filebeat-9.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.4",
+        "purl": "pkg:apk/dhi/filebeat-9.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-r0",
+        "9.4.5-r1",
+        "9.4.5-r2",
+        "9.4.5-r3",
+        "9.4.5-r5",
+        "9.4.6-r0",
+        "9.4.6-r1",
+        "9.4.7-r0",
+        "9.4.7-r1",
+        "9.4.8-r0",
+        "9.4.8-r1",
+        "9.4.8-r2",
+        "9.4.8-r3",
+        "9.4.9-r0",
+        "9.4.9-r1",
+        "9.4.9-r2",
+        "9.4.9-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.5-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.5-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.5-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.5-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.5-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.5-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.5-fips-dev",
+        "purl": "pkg:apk/dhi/filebeat-9.5-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.5-fips",
+        "purl": "pkg:apk/dhi/filebeat-9.5-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.5-fips",
+        "purl": "pkg:apk/dhi/filebeat-9.5-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "filebeat-9.5",
+        "purl": "pkg:apk/dhi/filebeat-9.5"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "filebeat-9.5",
+        "purl": "pkg:apk/dhi/filebeat-9.5"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-r1",
+        "9.5.1-r2",
+        "9.5.2-r0",
+        "9.5.2-r1",
+        "9.5.2-r3",
+        "9.5.3-r0",
+        "9.5.3-r1",
+        "9.5.3-r2",
+        "9.5.4-r0",
+        "9.5.4-r1",
+        "9.5.5-r0",
+        "9.5.5-r1",
+        "9.5.5-r2",
+        "9.5.5-r3",
+        "9.5.6-r0",
+        "9.5.6-r1",
+        "9.5.6-r2",
+        "9.5.6-r3",
+        "9.5.7-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-dev",
+        "purl": "pkg:apk/dhi/jaeger-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-dev",
+        "purl": "pkg:apk/dhi/jaeger-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-index-cleaner-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-index-cleaner-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-index-cleaner-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-index-cleaner-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-index-cleaner-fips",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-index-cleaner-fips",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-index-cleaner",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-index-cleaner",
+        "purl": "pkg:apk/dhi/jaeger-es-index-cleaner"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-rollover-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-rollover-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-rollover-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-rollover-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-rollover-fips",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-rollover-fips",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-es-rollover",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-es-rollover",
+        "purl": "pkg:apk/dhi/jaeger-es-rollover"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-r5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-fips-dev",
+        "purl": "pkg:apk/dhi/jaeger-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger-fips",
+        "purl": "pkg:apk/dhi/jaeger-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger-fips",
+        "purl": "pkg:apk/dhi/jaeger-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jaeger",
+        "purl": "pkg:apk/dhi/jaeger"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jaeger",
+        "purl": "pkg:apk/dhi/jaeger"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-r1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-r1",
+        "2.19.0-r2",
+        "2.19.0-r3",
+        "2.19.0-r4",
+        "2.20.0-r0",
+        "2.20.0-r1",
+        "2.20.0-r2",
+        "2.20.0-r3",
+        "2.20.0-r4",
+        "2.20.0-r5",
+        "2.21.0-r0",
+        "2.21.0-r1",
+        "2.22.0-r0",
+        "2.22.0-r1",
+        "2.22.0-r2",
+        "2.22.0-r3",
+        "2.23.0-r0",
+        "2.23.0-r1",
+        "2.23.0-r2",
+        "2.23.0-r3",
+        "2.23.0-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-contrib-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-contrib-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-contrib-fips-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-contrib-fips-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-contrib-fips",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-contrib-fips",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-contrib",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-contrib",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-contrib"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-fips-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-fips-dev",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector-fips",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector-fips",
+        "purl": "pkg:apk/dhi/opentelemetry-collector-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opentelemetry-collector",
+        "purl": "pkg:apk/dhi/opentelemetry-collector"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opentelemetry-collector",
+        "purl": "pkg:apk/dhi/opentelemetry-collector"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-r0",
+        "0.157.0-r0",
+        "0.158.0-r0",
+        "0.158.0-r2",
+        "0.159.0-r0",
+        "0.159.0-r1",
+        "0.159.0-r2",
+        "0.159.0-r3",
+        "0.160.0-r0",
+        "0.160.0-r1",
+        "0.161.0-r0",
+        "0.162.0-r0",
+        "0.162.0-r1",
+        "0.162.0-r2",
+        "0.162.0-r3",
+        "0.163.2-r0",
+        "0.164.0-r0",
+        "0.164.0-r1",
+        "0.164.0-r2",
+        "0.165.0-r0",
+        "0.165.0-r1",
+        "0.165.0-r2",
+        "0.166.0-r0",
+        "0.166.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "alloy-dev",
+        "purl": "pkg:deb/dhi/alloy-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.1-0",
+        "1.18.1-1",
+        "1.18.1-2",
+        "1.18.1-3",
+        "1.19.0-0",
+        "1.19.2-0",
+        "1.19.2-1",
+        "1.19.2-2",
+        "1.19.2-3",
+        "1.19.2-4",
+        "1.19.2-5",
+        "1.19.2-6",
+        "1.19.2-7",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.1-2",
+        "1.20.1-3",
+        "1.21.0-0",
+        "1.21.0-1",
+        "1.21.2-0",
+        "1.21.2-1",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.3-2",
+        "1.21.3-3",
+        "1.21.3-4",
+        "1.21.3-5",
+        "1.22.0-0",
+        "1.22.0-1",
+        "1.22.0-10",
+        "1.22.0-11",
+        "1.22.0-12",
+        "1.22.0-13",
+        "1.22.0-14",
+        "1.22.0-15",
+        "1.22.0-16",
+        "1.22.0-2",
+        "1.22.0-3",
+        "1.22.0-4",
+        "1.22.0-5",
+        "1.22.0-6",
+        "1.22.0-7",
+        "1.22.0-8",
+        "1.22.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "alloy-fips-dev",
+        "purl": "pkg:deb/dhi/alloy-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.1-0",
+        "1.18.1-1",
+        "1.18.1-2",
+        "1.18.1-3",
+        "1.19.0-0",
+        "1.19.2-0",
+        "1.19.2-1",
+        "1.19.2-2",
+        "1.19.2-3",
+        "1.19.2-4",
+        "1.19.2-5",
+        "1.19.2-6",
+        "1.19.2-7",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.1-2",
+        "1.20.1-3",
+        "1.21.0-0",
+        "1.21.0-1",
+        "1.21.2-0",
+        "1.21.2-1",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.3-2",
+        "1.21.3-3",
+        "1.21.3-4",
+        "1.21.3-5",
+        "1.22.0-0",
+        "1.22.0-1",
+        "1.22.0-10",
+        "1.22.0-11",
+        "1.22.0-12",
+        "1.22.0-13",
+        "1.22.0-14",
+        "1.22.0-15",
+        "1.22.0-16",
+        "1.22.0-2",
+        "1.22.0-3",
+        "1.22.0-4",
+        "1.22.0-5",
+        "1.22.0-6",
+        "1.22.0-7",
+        "1.22.0-8",
+        "1.22.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "alloy-fips",
+        "purl": "pkg:deb/dhi/alloy-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.1-0",
+        "1.18.1-1",
+        "1.18.1-2",
+        "1.18.1-3",
+        "1.19.0-0",
+        "1.19.2-0",
+        "1.19.2-1",
+        "1.19.2-2",
+        "1.19.2-3",
+        "1.19.2-4",
+        "1.19.2-5",
+        "1.19.2-6",
+        "1.19.2-7",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.1-2",
+        "1.20.1-3",
+        "1.21.0-0",
+        "1.21.0-1",
+        "1.21.2-0",
+        "1.21.2-1",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.3-2",
+        "1.21.3-3",
+        "1.21.3-4",
+        "1.21.3-5",
+        "1.22.0-0",
+        "1.22.0-1",
+        "1.22.0-10",
+        "1.22.0-11",
+        "1.22.0-12",
+        "1.22.0-13",
+        "1.22.0-14",
+        "1.22.0-15",
+        "1.22.0-16",
+        "1.22.0-2",
+        "1.22.0-3",
+        "1.22.0-4",
+        "1.22.0-5",
+        "1.22.0-6",
+        "1.22.0-7",
+        "1.22.0-8",
+        "1.22.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "alloy",
+        "purl": "pkg:deb/dhi/alloy"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.1-0",
+        "1.18.1-1",
+        "1.18.1-2",
+        "1.18.1-3",
+        "1.19.0-0",
+        "1.19.2-0",
+        "1.19.2-1",
+        "1.19.2-2",
+        "1.19.2-3",
+        "1.19.2-4",
+        "1.19.2-5",
+        "1.19.2-6",
+        "1.19.2-7",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.1-2",
+        "1.20.1-3",
+        "1.21.0-0",
+        "1.21.0-1",
+        "1.21.2-0",
+        "1.21.2-1",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.3-2",
+        "1.21.3-3",
+        "1.21.3-4",
+        "1.21.3-5",
+        "1.22.0-0",
+        "1.22.0-1",
+        "1.22.0-10",
+        "1.22.0-11",
+        "1.22.0-12",
+        "1.22.0-13",
+        "1.22.0-14",
+        "1.22.0-15",
+        "1.22.0-16",
+        "1.22.0-2",
+        "1.22.0-3",
+        "1.22.0-4",
+        "1.22.0-5",
+        "1.22.0-6",
+        "1.22.0-7",
+        "1.22.0-8",
+        "1.22.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3-dev",
+        "purl": "pkg:deb/dhi/beyla-3-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-1",
+        "3.36.0-0",
+        "3.37.0-0",
+        "3.37.0-1",
+        "3.38.0-0",
+        "3.38.0-1",
+        "3.38.0-2",
+        "3.39.0-0",
+        "3.39.0-1",
+        "3.39.1-0",
+        "3.40.0-0",
+        "3.40.0-1",
+        "3.41.0-0",
+        "3.41.0-1",
+        "3.42.0-0",
+        "3.43.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-1",
+        "3.36.0-0",
+        "3.37.0-0",
+        "3.37.0-1",
+        "3.38.0-0",
+        "3.38.0-1",
+        "3.38.0-2",
+        "3.39.0-0",
+        "3.39.0-1",
+        "3.39.1-0",
+        "3.40.0-0",
+        "3.40.0-1",
+        "3.41.0-0",
+        "3.41.0-1",
+        "3.42.0-0",
+        "3.43.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3-fips",
+        "purl": "pkg:deb/dhi/beyla-3-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-1",
+        "3.36.0-0",
+        "3.37.0-0",
+        "3.37.0-1",
+        "3.38.0-0",
+        "3.38.0-1",
+        "3.38.0-2",
+        "3.39.0-0",
+        "3.39.0-1",
+        "3.39.1-0",
+        "3.40.0-0",
+        "3.40.0-1",
+        "3.41.0-0",
+        "3.41.0-1",
+        "3.42.0-0",
+        "3.43.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.28-dev",
+        "purl": "pkg:deb/dhi/beyla-3.28-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.28-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.28-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.28-fips",
+        "purl": "pkg:deb/dhi/beyla-3.28-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.28",
+        "purl": "pkg:deb/dhi/beyla-3.28"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.28.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.28.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.30-dev",
+        "purl": "pkg:deb/dhi/beyla-3.30-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-0",
+        "3.30.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.30-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.30-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-0",
+        "3.30.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.30-fips",
+        "purl": "pkg:deb/dhi/beyla-3.30-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-0",
+        "3.30.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.30",
+        "purl": "pkg:deb/dhi/beyla-3.30"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.30.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.30.0-0",
+        "3.30.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.31-dev",
+        "purl": "pkg:deb/dhi/beyla-3.31-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.31-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.31-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.31-fips",
+        "purl": "pkg:deb/dhi/beyla-3.31-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.31",
+        "purl": "pkg:deb/dhi/beyla-3.31"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.31.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.31.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.32-dev",
+        "purl": "pkg:deb/dhi/beyla-3.32-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-0",
+        "3.32.0-1",
+        "3.32.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.32-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.32-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-0",
+        "3.32.0-1",
+        "3.32.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.32-fips",
+        "purl": "pkg:deb/dhi/beyla-3.32-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-0",
+        "3.32.0-1",
+        "3.32.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.32",
+        "purl": "pkg:deb/dhi/beyla-3.32"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.32.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.32.0-0",
+        "3.32.0-1",
+        "3.32.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.33-dev",
+        "purl": "pkg:deb/dhi/beyla-3.33-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.33-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.33-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.33-fips",
+        "purl": "pkg:deb/dhi/beyla-3.33-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.33",
+        "purl": "pkg:deb/dhi/beyla-3.33"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.33.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.34-dev",
+        "purl": "pkg:deb/dhi/beyla-3.34-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-0",
+        "3.34.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.34-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.34-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-0",
+        "3.34.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.34-fips",
+        "purl": "pkg:deb/dhi/beyla-3.34-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-0",
+        "3.34.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.34",
+        "purl": "pkg:deb/dhi/beyla-3.34"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.34.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.34.0-0",
+        "3.34.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.35-dev",
+        "purl": "pkg:deb/dhi/beyla-3.35-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-0",
+        "3.35.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.35-fips-dev",
+        "purl": "pkg:deb/dhi/beyla-3.35-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-0",
+        "3.35.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.35-fips",
+        "purl": "pkg:deb/dhi/beyla-3.35-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-0",
+        "3.35.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3.35",
+        "purl": "pkg:deb/dhi/beyla-3.35"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-0",
+        "3.35.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "beyla-3",
+        "purl": "pkg:deb/dhi/beyla-3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.35.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.35.0-1",
+        "3.36.0-0",
+        "3.37.0-0",
+        "3.37.0-1",
+        "3.38.0-0",
+        "3.38.0-1",
+        "3.38.0-2",
+        "3.39.0-0",
+        "3.39.0-1",
+        "3.39.1-0",
+        "3.40.0-0",
+        "3.40.0-1",
+        "3.41.0-0",
+        "3.41.0-1",
+        "3.42.0-0",
+        "3.43.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-core-7-fips",
+        "purl": "pkg:deb/dhi/datadog-agent-core-7-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-core-7",
+        "purl": "pkg:deb/dhi/datadog-agent-core-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-dev",
+        "purl": "pkg:deb/dhi/datadog-agent-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.80.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.80.2-0",
+        "7.80.2-1",
+        "7.80.2-10",
+        "7.80.2-11",
+        "7.80.2-12",
+        "7.80.2-13",
+        "7.80.2-14",
+        "7.80.2-15",
+        "7.80.2-2",
+        "7.80.2-3",
+        "7.80.2-4",
+        "7.80.2-5",
+        "7.80.2-6",
+        "7.80.2-7",
+        "7.80.2-8",
+        "7.80.2-9",
+        "7.84.4-0",
+        "7.84.6-0",
+        "7.84.6-1",
+        "7.84.6-2",
+        "7.85.0-0",
+        "7.85.1-0",
+        "7.85.1-1",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.2-2",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-12",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2",
+        "7.86.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-fips-dev",
+        "purl": "pkg:deb/dhi/datadog-agent-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.80.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.80.2-0",
+        "7.80.2-1",
+        "7.80.2-10",
+        "7.80.2-11",
+        "7.80.2-12",
+        "7.80.2-13",
+        "7.80.2-14",
+        "7.80.2-2",
+        "7.80.2-3",
+        "7.80.2-4",
+        "7.80.2-5",
+        "7.80.2-6",
+        "7.80.2-7",
+        "7.80.2-8",
+        "7.80.2-9",
+        "7.84.4-0",
+        "7.84.6-0",
+        "7.84.6-1",
+        "7.84.6-2",
+        "7.85.0-0",
+        "7.85.1-0",
+        "7.85.1-1",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.2-2",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-12",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2",
+        "7.86.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-fips",
+        "purl": "pkg:deb/dhi/datadog-agent-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.80.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.80.2-0",
+        "7.80.2-1",
+        "7.80.2-10",
+        "7.80.2-11",
+        "7.80.2-12",
+        "7.80.2-13",
+        "7.80.2-14",
+        "7.80.2-2",
+        "7.80.2-3",
+        "7.80.2-4",
+        "7.80.2-5",
+        "7.80.2-6",
+        "7.80.2-7",
+        "7.80.2-8",
+        "7.80.2-9",
+        "7.84.4-0",
+        "7.84.6-0",
+        "7.84.6-1",
+        "7.84.6-2",
+        "7.85.0-0",
+        "7.85.1-0",
+        "7.85.1-1",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.2-2",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-12",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2",
+        "7.86.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-integrations-7",
+        "purl": "pkg:deb/dhi/datadog-agent-integrations-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.1-1",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2",
+        "7.86.0-3",
+        "7.86.0-4",
+        "7.86.0-5",
+        "7.86.0-6",
+        "7.86.0-7"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-jmxfetch-7",
+        "purl": "pkg:deb/dhi/datadog-agent-jmxfetch-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.52.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.52.0-0",
+        "0.52.0-1",
+        "0.52.0-2",
+        "0.52.0-3",
+        "0.52.0-4",
+        "0.52.0-5",
+        "0.52.0-6",
+        "0.52.0-7",
+        "0.52.0-8"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-process-7-fips",
+        "purl": "pkg:deb/dhi/datadog-agent-process-7-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-process-7",
+        "purl": "pkg:deb/dhi/datadog-agent-process-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-security-7-fips",
+        "purl": "pkg:deb/dhi/datadog-agent-security-7-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-security-7",
+        "purl": "pkg:deb/dhi/datadog-agent-security-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-trace-7-fips",
+        "purl": "pkg:deb/dhi/datadog-agent-trace-7-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent-trace-7",
+        "purl": "pkg:deb/dhi/datadog-agent-trace-7"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.85.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.85.1-0",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datadog-agent",
+        "purl": "pkg:deb/dhi/datadog-agent"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "7.80.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "7.80.2-0",
+        "7.80.2-1",
+        "7.80.2-10",
+        "7.80.2-11",
+        "7.80.2-12",
+        "7.80.2-13",
+        "7.80.2-14",
+        "7.80.2-15",
+        "7.80.2-2",
+        "7.80.2-3",
+        "7.80.2-4",
+        "7.80.2-5",
+        "7.80.2-6",
+        "7.80.2-7",
+        "7.80.2-8",
+        "7.80.2-9",
+        "7.84.4-0",
+        "7.84.6-0",
+        "7.84.6-1",
+        "7.84.6-2",
+        "7.85.0-0",
+        "7.85.1-0",
+        "7.85.1-1",
+        "7.85.2-0",
+        "7.85.2-1",
+        "7.85.2-2",
+        "7.85.3-0",
+        "7.85.4-0",
+        "7.85.4-1",
+        "7.85.4-10",
+        "7.85.4-11",
+        "7.85.4-12",
+        "7.85.4-2",
+        "7.85.4-3",
+        "7.85.4-4",
+        "7.85.4-5",
+        "7.85.4-6",
+        "7.85.4-7",
+        "7.85.4-8",
+        "7.85.4-9",
+        "7.85.5-0",
+        "7.86.0-0",
+        "7.86.0-1",
+        "7.86.0-2",
+        "7.86.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-8.19-dev",
+        "purl": "pkg:deb/dhi/filebeat-8.19-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-1",
+        "8.19.20-2",
+        "8.19.20-4",
+        "8.19.20-5",
+        "8.19.21-0",
+        "8.19.21-1",
+        "8.19.22-0",
+        "8.19.22-1",
+        "8.19.23-0",
+        "8.19.23-1",
+        "8.19.23-2",
+        "8.19.23-3",
+        "8.19.24-0",
+        "8.19.24-1",
+        "8.19.25-0",
+        "8.19.25-1",
+        "8.19.25-2",
+        "8.19.26-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-8.19-fips-dev",
+        "purl": "pkg:deb/dhi/filebeat-8.19-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-1",
+        "8.19.20-2",
+        "8.19.20-4",
+        "8.19.20-5",
+        "8.19.21-0",
+        "8.19.21-1",
+        "8.19.22-0",
+        "8.19.22-1",
+        "8.19.23-0",
+        "8.19.23-1",
+        "8.19.23-2",
+        "8.19.23-3",
+        "8.19.24-0",
+        "8.19.24-1",
+        "8.19.25-0",
+        "8.19.25-1",
+        "8.19.25-2",
+        "8.19.26-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-8.19-fips",
+        "purl": "pkg:deb/dhi/filebeat-8.19-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-1",
+        "8.19.20-2",
+        "8.19.20-4",
+        "8.19.20-5",
+        "8.19.21-0",
+        "8.19.21-1",
+        "8.19.22-0",
+        "8.19.22-1",
+        "8.19.23-0",
+        "8.19.23-1",
+        "8.19.23-2",
+        "8.19.23-3",
+        "8.19.24-0",
+        "8.19.24-1",
+        "8.19.25-0",
+        "8.19.25-1",
+        "8.19.25-2",
+        "8.19.26-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-8.19",
+        "purl": "pkg:deb/dhi/filebeat-8.19"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "8.19.20-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "8.19.20-1",
+        "8.19.20-2",
+        "8.19.20-4",
+        "8.19.20-5",
+        "8.19.21-0",
+        "8.19.21-1",
+        "8.19.22-0",
+        "8.19.22-1",
+        "8.19.23-0",
+        "8.19.23-1",
+        "8.19.23-2",
+        "8.19.23-3",
+        "8.19.24-0",
+        "8.19.24-1",
+        "8.19.25-0",
+        "8.19.25-1",
+        "8.19.25-2",
+        "8.19.26-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.4-dev",
+        "purl": "pkg:deb/dhi/filebeat-9.4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-0",
+        "9.4.5-1",
+        "9.4.5-2",
+        "9.4.5-3",
+        "9.4.5-5",
+        "9.4.6-0",
+        "9.4.6-1",
+        "9.4.7-0",
+        "9.4.7-1",
+        "9.4.8-0",
+        "9.4.8-1",
+        "9.4.8-2",
+        "9.4.8-3",
+        "9.4.9-0",
+        "9.4.9-1",
+        "9.4.9-2",
+        "9.4.9-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.4-fips-dev",
+        "purl": "pkg:deb/dhi/filebeat-9.4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-0",
+        "9.4.5-1",
+        "9.4.5-2",
+        "9.4.5-3",
+        "9.4.5-5",
+        "9.4.6-0",
+        "9.4.6-1",
+        "9.4.7-0",
+        "9.4.7-1",
+        "9.4.8-0",
+        "9.4.8-1",
+        "9.4.8-2",
+        "9.4.8-3",
+        "9.4.9-0",
+        "9.4.9-1",
+        "9.4.9-2",
+        "9.4.9-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.4-fips",
+        "purl": "pkg:deb/dhi/filebeat-9.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-0",
+        "9.4.5-1",
+        "9.4.5-2",
+        "9.4.5-3",
+        "9.4.5-5",
+        "9.4.6-0",
+        "9.4.6-1",
+        "9.4.7-0",
+        "9.4.7-1",
+        "9.4.8-0",
+        "9.4.8-1",
+        "9.4.8-2",
+        "9.4.8-3",
+        "9.4.9-0",
+        "9.4.9-1",
+        "9.4.9-2",
+        "9.4.9-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.4",
+        "purl": "pkg:deb/dhi/filebeat-9.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.5-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-0",
+        "9.4.5-1",
+        "9.4.5-2",
+        "9.4.5-3",
+        "9.4.5-5",
+        "9.4.6-0",
+        "9.4.6-1",
+        "9.4.7-0",
+        "9.4.7-1",
+        "9.4.8-0",
+        "9.4.8-1",
+        "9.4.8-2",
+        "9.4.8-3",
+        "9.4.9-0",
+        "9.4.9-1",
+        "9.4.9-2",
+        "9.4.9-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.5-dev",
+        "purl": "pkg:deb/dhi/filebeat-9.5-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-1",
+        "9.5.1-2",
+        "9.5.2-0",
+        "9.5.2-1",
+        "9.5.2-3",
+        "9.5.3-0",
+        "9.5.3-1",
+        "9.5.3-2",
+        "9.5.4-0",
+        "9.5.4-1",
+        "9.5.5-0",
+        "9.5.5-1",
+        "9.5.5-2",
+        "9.5.5-3",
+        "9.5.6-0",
+        "9.5.6-1",
+        "9.5.6-2",
+        "9.5.6-3",
+        "9.5.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.5-fips-dev",
+        "purl": "pkg:deb/dhi/filebeat-9.5-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-1",
+        "9.5.1-2",
+        "9.5.2-0",
+        "9.5.2-1",
+        "9.5.2-3",
+        "9.5.3-0",
+        "9.5.3-1",
+        "9.5.3-2",
+        "9.5.4-0",
+        "9.5.4-1",
+        "9.5.5-0",
+        "9.5.5-1",
+        "9.5.5-2",
+        "9.5.5-3",
+        "9.5.6-0",
+        "9.5.6-1",
+        "9.5.6-2",
+        "9.5.6-3",
+        "9.5.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.5-fips",
+        "purl": "pkg:deb/dhi/filebeat-9.5-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-1",
+        "9.5.1-2",
+        "9.5.2-0",
+        "9.5.2-1",
+        "9.5.2-3",
+        "9.5.3-0",
+        "9.5.3-1",
+        "9.5.3-2",
+        "9.5.4-0",
+        "9.5.4-1",
+        "9.5.5-0",
+        "9.5.5-1",
+        "9.5.5-2",
+        "9.5.5-3",
+        "9.5.6-0",
+        "9.5.6-1",
+        "9.5.6-2",
+        "9.5.6-3",
+        "9.5.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "filebeat-9.5",
+        "purl": "pkg:deb/dhi/filebeat-9.5"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.5.1-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.5.1-1",
+        "9.5.1-2",
+        "9.5.2-0",
+        "9.5.2-1",
+        "9.5.2-3",
+        "9.5.3-0",
+        "9.5.3-1",
+        "9.5.3-2",
+        "9.5.4-0",
+        "9.5.4-1",
+        "9.5.5-0",
+        "9.5.5-1",
+        "9.5.5-2",
+        "9.5.5-3",
+        "9.5.6-0",
+        "9.5.6-1",
+        "9.5.6-2",
+        "9.5.6-3",
+        "9.5.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-dev",
+        "purl": "pkg:deb/dhi/jaeger-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-1",
+        "2.19.0-2",
+        "2.19.0-3",
+        "2.19.0-4",
+        "2.20.0-0",
+        "2.20.0-1",
+        "2.20.0-2",
+        "2.20.0-3",
+        "2.20.0-4",
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-index-cleaner-dev",
+        "purl": "pkg:deb/dhi/jaeger-es-index-cleaner-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-index-cleaner-fips-dev",
+        "purl": "pkg:deb/dhi/jaeger-es-index-cleaner-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-index-cleaner-fips",
+        "purl": "pkg:deb/dhi/jaeger-es-index-cleaner-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-index-cleaner",
+        "purl": "pkg:deb/dhi/jaeger-es-index-cleaner"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-rollover-dev",
+        "purl": "pkg:deb/dhi/jaeger-es-rollover-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-rollover-fips-dev",
+        "purl": "pkg:deb/dhi/jaeger-es-rollover-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-rollover-fips",
+        "purl": "pkg:deb/dhi/jaeger-es-rollover-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-es-rollover",
+        "purl": "pkg:deb/dhi/jaeger-es-rollover"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.20.0-5"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-fips-dev",
+        "purl": "pkg:deb/dhi/jaeger-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-1",
+        "2.19.0-2",
+        "2.19.0-3",
+        "2.19.0-4",
+        "2.20.0-0",
+        "2.20.0-1",
+        "2.20.0-2",
+        "2.20.0-3",
+        "2.20.0-4",
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger-fips",
+        "purl": "pkg:deb/dhi/jaeger-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-1",
+        "2.19.0-2",
+        "2.19.0-3",
+        "2.19.0-4",
+        "2.20.0-0",
+        "2.20.0-1",
+        "2.20.0-2",
+        "2.20.0-3",
+        "2.20.0-4",
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jaeger",
+        "purl": "pkg:deb/dhi/jaeger"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.19.0-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.19.0-1",
+        "2.19.0-2",
+        "2.19.0-3",
+        "2.19.0-4",
+        "2.20.0-0",
+        "2.20.0-1",
+        "2.20.0-2",
+        "2.20.0-3",
+        "2.20.0-4",
+        "2.20.0-5",
+        "2.21.0-0",
+        "2.21.0-1",
+        "2.22.0-0",
+        "2.22.0-1",
+        "2.22.0-2",
+        "2.22.0-3",
+        "2.23.0-0",
+        "2.23.0-1",
+        "2.23.0-2",
+        "2.23.0-3",
+        "2.23.0-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-contrib-dev",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-contrib-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-contrib-fips-dev",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-contrib-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-contrib-fips",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-contrib-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-contrib",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-contrib"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-dev",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-fips-dev",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector-fips",
+        "purl": "pkg:deb/dhi/opentelemetry-collector-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opentelemetry-collector",
+        "purl": "pkg:deb/dhi/opentelemetry-collector"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.156.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.156.0-0",
+        "0.157.0-0",
+        "0.158.0-0",
+        "0.158.0-2",
+        "0.159.0-0",
+        "0.159.0-1",
+        "0.159.0-2",
+        "0.159.0-3",
+        "0.160.0-0",
+        "0.160.0-1",
+        "0.161.0-0",
+        "0.162.0-0",
+        "0.162.0-1",
+        "0.162.0-2",
+        "0.162.0-3",
+        "0.163.2-0",
+        "0.164.0-0",
+        "0.164.0-1",
+        "0.164.0-2",
+        "0.165.0-0",
+        "0.165.0-1",
+        "0.165.0-2",
+        "0.166.0-0",
+        "0.166.0-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-nlrl-sqq3-2h64-eajn"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/advisories/GHSA-cx3c-rmcx-ff35"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/security/advisories/GHSA-cx3c-rmcx-ff35"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/pull/14139"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/commit/fd8963df2ad6d95afdad68b96f3f17db94d5fa6d"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/commit/24210a76696065012d05a501262c9d91ca19eb48"
+    },
+    {
+      "type": "WEB",
+      "url": "https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.164.0"
+    }
+  ]
+}
