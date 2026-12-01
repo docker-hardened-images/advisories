@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T22:53:27Z",
-  "last_updated": "2026-11-30T22:56:08Z",
-  "version": 2,
+  "last_updated": "2026-12-01T04:08:45Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,75 +17,22 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/shadow@1:4.17.4-2%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-56433"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-fvt6-w34y-gict-d4bv",
-        "aliases": [
-          "CVE-2024-56433"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/shadow@1:4.17.4-2%2Bdeb13u1%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-56433"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-fvt6-w34y-gict-d4bv",
-        "aliases": [
-          "CVE-2024-56433"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/shadow@1:4.17.4-2%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-56433"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-fvt6-w34y-gict-d4bv",
-        "aliases": [
-          "CVE-2024-56433"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/shadow@1:4.17.4-2%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-56433"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-fvt6-w34y-gict-d4bv",
-        "aliases": [
-          "CVE-2024-56433"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/shadow@1:4.17.4-2dhi0?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-56433"
+      "status": "under_investigation",
+      "status_notes": "CVE-2024-56433 reports that shadow 4.4 through 4.17.0 gives each new local account a default subordinate ID range (100000 to 165535 for the first account) that can overlap the UIDs of users managed on a local network, so that account can use newuidmap to act as those users, for example on an NFS home directory: https://www.cve.org/CVERecord?id=CVE-2024-56433. No fix exists. Debian lists shadow as vulnerable in every release, marks trixie no-dsa (minor issue) and tracks it as bug 1103832: https://security-tracker.debian.org/tracker/CVE-2024-56433. The upstream issue https://github.com/shadow-maint/shadow/issues/1157 is still open; on 2026-06-18 a shadow maintainer wrote that upstream will not change the defaults because suitable ranges depend on the site, and that distributions and sites should override them: https://github.com/shadow-maint/shadow/issues/1157#issuecomment-4736680582. The behaviour is present in this owner. Unpacked all 45 binary packages published from the shadow source in the DHI Debian repository, each checked against the index SHA256: the three published builds of shadow 4.17.4, two made from Debian's 1:4.17.4-2 source and one from Debian's trixie security update 1:4.17.4-2+deb13u1, for amd64 and arm64, namely passwd, uidmap, libsubid5, libsubid-dev, the architecture-independent login.defs, and the debug-symbol packages passwd-dbgsym, uidmap-dbgsym and libsubid5-dbgsym. The /etc/login.defs in every build sets SUB_UID_MIN to 100000, SUB_UID_MAX to 600100000 and SUB_UID_COUNT to 65536, and SUB_GID_MIN, SUB_GID_MAX and SUB_GID_COUNT to the same values, which are upstream's own defaults. The useradd and newusers programs in passwd are built from upstream shadow 4.17.4. Its src/useradd.c gives a new account a subordinate UID range taken from those settings when /etc/subuid exists, and a GID range when /etc/subgid exists, unless the account is a system account created without -F or is given a UID outside UID_MIN to UID_MAX with -u; its src/newusers.c does the same for non-system accounts unless subordinate IDs come from a name service module. Debian's changes to that source leave this allocation code and the SUB_UID and SUB_GID values unchanged; the 1:4.17.4-2+deb13u1 update fixes a separate newuidmap and newgidmap issue by removing their fd:<pidfd> argument form, which named the target process by an open /proc/<pid> directory descriptor. The newuidmap and newgidmap programs in uidmap are setuid root in every build. No package ships /etc/subuid or /etc/subgid and no maintainer script creates them, so ranges are allocated only on a system where an administrator, another package or the image creates those files. Pending: a maintainer decision on whether upstream's position, that the default ranges are intended and each site must set its own, supports a not-affected statement for every image built on this owner. The user who would exploit an overlap is an authenticated but unprivileged local user, so that decision has to be made and recorded by a maintainer; until then this owner stays under investigation."
     }
   ]
 }
