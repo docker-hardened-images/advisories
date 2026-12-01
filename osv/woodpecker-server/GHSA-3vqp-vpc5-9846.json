@@ -1,0 +1,63 @@
+{
+  "modified": "2026-11-30T16:12:39Z",
+  "published": "2026-11-30T16:12:38Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-3vqp-vpc5-9846",
+  "details": "### Summary\n\nA user with push access could restart an existing deployment pipeline of a repository even after deployments were disabled for it. The restarted pipeline ran as a deployment, with the secrets limited to deployments.\n\n### Details\n\nThe \"Allow deployments\" repository setting was only checked when a pipeline was restarted with the event changed to deployment. Restarting a pipeline whose event already was deployment skipped that check, so a disabled deployment could still run.\r\n\r\nFixed in 3.21.0 by #7621: every deployment pipeline, also on restart, is now checked against the setting.\n\n### Proof of concept\n\n1. Enable \"Allow deployments\" for a repository and run a deployment pipeline.\r\n2. Disable \"Allow deployments\".\r\n3. As a user with push access, restart that deployment pipeline (UI or POST /api/repos/{repo_id}/pipelines/{number}).\r\n4. Before 3.21.0 the pipeline runs as a deployment with the deployment secrets. With 3.21.0 the request is rejected with 403.\n\n### Impact\n\nA user with push access could run deployments and reach secrets limited to the deployment event, after the repository admin disabled deployments. A deployment pipeline must have existed before.\r\n\r\nUpgrade to 3.21.0 or later.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "woodpecker-server",
+        "purl": "pkg:dhi/woodpecker-server"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.21.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "go.woodpecker-ci.org/woodpecker/v3"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "woodpecker-server",
+        "purl": "pkg:dhi/woodpecker-server"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "3.21.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "go.woodpecker-ci.org/woodpecker/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/woodpecker-ci/woodpecker/security/advisories/GHSA-3vqp-vpc5-9846"
+    }
+  ]
+}

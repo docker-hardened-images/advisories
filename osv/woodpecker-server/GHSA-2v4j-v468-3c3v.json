@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-30T16:15:37Z",
+  "published": "2026-11-30T16:15:37Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-2v4j-v468-3c3v",
+  "details": "### Summary\n\nThe unauthenticated event stream (/api/stream/events) received the pipeline events of every project whose forge repository is public, also when the project was set to private or internal in Woodpecker. Anyone could read these events without logging in.\n\n### Details\n\nPipeline events go to a public topic that every client of /api/stream/events receives, logged in or not. Whether an event went to that topic was decided by the privacy flag of the forge repository, not by the project visibility in Woodpecker. A project set to private or internal in Woodpecker with a public forge repository therefore streamed its events to everybody. The REST API used the Woodpecker visibility correctly.\r\n\r\nThe events contain pipeline data such as commit messages, authors, branches, changed files and the variables of manual and cron pipelines.\r\n\r\nFixed in 3.21.0 by #7559: only projects with visibility public publish to the public topic.\n\n### Proof of concept\n\n1. Take a project whose forge repository is public and set its visibility in Woodpecker to private (or internal).\r\n2. Without logging in, open GET /api/stream/events (for example with curl -N).\r\n3. Run a pipeline in that project, e.g. a manual pipeline with a variable.\r\n4. Before 3.21.0 the anonymous stream receives the pipeline events including the variables. With 3.21.0 it receives nothing for that project.\n\n### Impact\n\nUnauthenticated disclosure of pipeline data of projects that were set to private or internal in Woodpecker, including values passed as manual or cron pipeline variables. Projects whose forge repository is private were not affected.\r\n\r\nUpgrade to 3.21.0 or later. If secrets were passed as manual or cron variables in such projects, rotate them.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "woodpecker-server",
+        "purl": "pkg:dhi/woodpecker-server"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.21.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "go.woodpecker-ci.org/woodpecker/v3"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/woodpecker-ci/woodpecker/security/advisories/GHSA-2v4j-v468-3c3v"
+    }
+  ]
+}
