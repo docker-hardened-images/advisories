@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-01T00:42:51Z",
-  "version": 244,
+  "last_updated": "2026-12-01T02:55:37Z",
+  "version": 245,
   "statements": [
     {
       "vulnerability": {
@@ -37970,7 +37970,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.0-mongosh@8.0.38-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 is a report that the GNU C Library (glibc) lets an attacker guess the heap address of a thread created with pthread_create, because the malloc heaps glibc maps for new threads are aligned (https://sourceware.org/bugzilla/show_bug.cgi?id=22853); the CVE record notes the glibc maintainers' position that an ASLR bypass by itself is not a vulnerability. Debian has not fixed it in any release and rates it unimportant (https://security-tracker.debian.org/tracker/CVE-2019-1010025). The code that places those heaps is glibc's malloc and thread creation inside libc.so.6, and this package does not contain that code. Checked every package published as mongodb-8.0-mongosh for Debian 13 in the DHI Debian repository on 2026-11-30: 39 builds, 8.0.29-0 to 8.0.38-20, published for amd64 only, with no debug-symbol packages. Each package holds one file, /usr/bin/mongosh; the packages' md5sums lists show six distinct versions of that file across the 39 builds, and one package for each of the six was unpacked. Each is an x86-64 ELF executable, not stripped, dynamically linked (its NEEDED entries include libc.so.6, libm.so.6, libpthread.so.0, libdl.so.2 and libresolv.so.2, with the interpreter /lib64/ld-linux-x86-64.so.2), and the newest glibc symbol version it imports is GLIBC_2.17. The program's own symbol table defines these small glibc startup and wrapper symbols: the functions _start, _init, _fini, __libc_csu_init, __libc_csu_fini, atexit, stat64, fstat64, lstat64, pthread_atfork and __pthread_atfork, and the data symbols _IO_stdin_used, data_start and __data_start; none of them is malloc or thread-creation code. Its symbol table also lists the glibc variables stdin, stdout, stderr, __environ and environ, __tzname and tzname, __timezone and in6addr_any, and the dynamic loader's __libc_stack_end, as copy-relocated data: the program reserves space for them and, at run time, the dynamic linker copies their values from libc.so.6 and ld-linux-x86-64.so.2. The program imports malloc, calloc, realloc, free, posix_memalign and mmap64 from libc.so.6 and pthread_create from libpthread.so.0 (in Debian 13's glibc 2.41, libpthread.so.0 is a compatibility stub that defines only version placeholders, and pthread_create is defined in libc.so.6), and neither its dynamic symbol table nor its full symbol table has any of glibc's malloc or thread-creation internals (__libc_malloc, _int_malloc, arena_get2, _int_new_arena, new_heap, sysmalloc, allocate_stack or __pthread_create_2_1), so the heap placement this report describes happens in the system C library, not in code this package ships. The binaries contain no 'GNU C Library' version string, and none of the packages contains a copy of libc.so.6, the dynamic loader or libc.a. glibc's own packages, such as libc6, are not part of this owner and are assessed on their own."
     },
     {
       "vulnerability": {
@@ -38098,7 +38100,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.0-tools@8.0.38-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 is a report that an attacker can guess the heap addresses of threads created with pthread_create in the GNU C Library (glibc), because glibc aligns each thread's heap: https://sourceware.org/bugzilla/show_bug.cgi?id=22853, https://security-tracker.debian.org/tracker/CVE-2019-1010025 (glibc unfixed in Debian, urgency unimportant; the glibc position recorded in the CVE is that an ASLR bypass on its own is not a vulnerability). This package does not contain glibc, its thread implementation or its malloc. Checked the contents of every package published as mongodb-8.0-tools for Debian 13 in the DHI Debian repository on 2026-11-30: 39 builds, 8.0.29-0 to 8.0.38-20, published for amd64 only, with no debug-symbol package. Each package holds eight files, the MongoDB Database Tools programs bsondump, mongodump, mongoexport, mongofiles, mongoimport, mongorestore, mongostat and mongotop in /usr/bin; the packages' md5sums lists show 13 distinct sets of those files across the 39 builds, and one package for each set was unpacked (104 programs). Every one of the 104 is an x86-64 Go program (Database Tools 100.18.0 to 100.20.1, built with Go 1.26.7 to 1.26.11) whose Go build information records CGO_ENABLED=0: it is statically linked, with no program interpreter and no NEEDED entries, and its symbol table has no undefined symbols, so it neither contains nor loads the GNU C Library. A byte search of every program finds none of the strings 'GNU C Library', 'GLIBC_2.', 'libc.so', 'ld-linux', 'pthread_create', '__libc_start_main', '__libc_malloc', 'allocate_stack', 'regcomp' or 'regexec'; the same search finds each of them in libc.so.6 from the DHI rebuild of Debian's libc6 2.41-12+deb13u5, and finds 'runtime.main' in every program. Threads and memory in these programs are created and managed by the Go runtime (runtime.newosproc and runtime.mallocgc are in every program), not by glibc's pthread_create or malloc. glibc reaches an image only through the separate libc6 package, which is not part of this owner and is assessed on its own."
     },
     {
       "vulnerability": {
