@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T22:27:58Z",
-  "version": 1,
+  "last_updated": "2026-12-01T13:10:34Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -69,7 +70,9 @@
           "@id": "pkg:deb/dhi/expat@2.9.0-1~deb13u1%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-139881: when libexpat 2.2.3 to 2.11.0 takes its hash-table salt from /dev/urandom, writeRandomBytes_dev_urandom gives up after a short read instead of reading again, and the parser then falls back to a predictable, time-based salt; an attacker who can predict the salt can craft an XML document whose names collide in the parser's hash tables and make parsing use excessive CPU. The fix, https://github.com/libexpat/libexpat/pull/1542 (merged on 2026-12-01 and not yet in a release), keeps reading after a short read (expat/lib/random_dev_urandom.c). Debian lists the CVE as open in trixie: https://security-tracker.debian.org/tracker/CVE-2026-139881. That function runs only in libexpat builds without arc4random_buf: in generate_hash_secret_salt (expat/lib/xmlparse.c, with the same order in 2.7.1, 2.8.2, 2.8.3 and 2.9.0; https://github.com/libexpat/libexpat/blob/R_2_9_0/expat/lib/xmlparse.c#L1123-L1172), a build that defines HAVE_ARC4RANDOM_BUF takes the salt from arc4random_buf and returns, and the calls to the getrandom, /dev/urandom and time-based fallbacks are compiled only in the other branch. We inspected every expat package for Debian 13 published in the DHI Debian repository: 18 builds (DHI rebuilds of Debian 2.7.1-2, 2.8.2-1~deb13u1, 2.8.3-1~deb13u1 and 2.9.0-1~deb13u1) on amd64 and arm64, 180 packages (expat, libexpat1, libexpat1-dev and their -dbgsym packages), each matched to the repository's SHA-256 checksum. Their native code is 72 shared libraries (libexpat.so.1 and libexpatw.so.1) and 36 xmlwf programs, all dynamically linked against libc.so.6, with xmlwf also linking libexpat.so.1; 72 static archives (libexpat.a and libexpatw.a) in libexpat1-dev; and debug information in the -dbgsym packages. There are no PE or Mach-O files. Every one of the 72 shared libraries imports arc4random_buf from glibc (GLIBC_2.36). In the seven builds of expat 2.7.1, writeRandomBytes_dev_urandom is not compiled at all: their debug symbols have no such function, their libraries and archives contain no /dev/urandom string, and their libraries do not import open. In the eleven builds of 2.8.2, 2.8.3 and 2.9.0, the function is compiled from its own source file, random_dev_urandom.c, but nothing calls it. In each of their 44 shared libraries it is a local symbol that the library does not export, no instruction branches to it or loads its address, and no relocation holds its address, while the same disassembly check finds the two calls each library makes to writeRandomBytes_arc4random_buf. In each of their 44 static archives, the only object that refers to any of expat's writeRandomBytes functions, xmlparse.o, refers only to writeRandomBytes_arc4random_buf, and no object refers to writeRandomBytes_dev_urandom, so a program that links the archive does not pull that object in through expat. In every published build the hash salt therefore comes from arc4random_buf, and the short-read code never runs."
     }
   ]
 }
