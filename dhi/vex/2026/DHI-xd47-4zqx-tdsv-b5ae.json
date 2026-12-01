@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T20:48:54Z",
-  "last_updated": "2026-11-30T23:18:09Z",
-  "version": 3,
+  "last_updated": "2026-12-01T05:03:23Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -22,7 +22,9 @@
           "@id": "pkg:apk/dhi/avahi@0.8-r24?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-59529: the simple protocol server in avahi-daemon, the Unix socket /run/avahi-daemon/socket that the nss-mdns name-service module uses to resolve .local names, does not enforce its own CLIENTS_MAX limit of 50 connections. server_work() in avahi-daemon/simple-protocol.c accepts every connection and logs an error for each one it fails to accept, so an unprivileged local user can open connections until avahi-daemon runs out of memory or file descriptors, which stops mDNS name resolution for everyone on the host (https://github.com/avahi/avahi/security/advisories/GHSA-73wf-3xmj-x82q). Upstream has not released a fix: the first proposed fix (https://github.com/avahi/avahi/pull/808) was closed without being merged, and its successor (https://github.com/avahi/avahi/pull/975), which also limits connections per user so that one user cannot take every slot, was open and not merged on 2026-12-01. Debian has postponed it for trixie, bookworm and bullseye until it is fixed upstream, and it is unfixed in forky and sid (Debian bug 1123671): https://security-tracker.debian.org/tracker/CVE-2025-59529. Alpine's own avahi packages carry no fix for it. We checked both avahi builds published for Alpine 3.23 in the DHI repository on 2026-12-01, 0.8-r23 and 0.8-r24, on x86_64 and aarch64, with every package matching the repository index checksum. Of the 30 packages built from avahi for each architecture, only /usr/sbin/avahi-daemon (package avahi) contains the simple protocol server. In 0.8-r23 the code after accept() goes straight to creating the client, with no limit check. 0.8-r24 adds a DHI patch: its disassembly shows that server_work() now closes a new connection once 50 clients are connected, and no longer logs accept() failures caused by EMFILE or ENFILE. That stops the memory and file-descriptor exhaustion and the log flood. But the simple protocol server in avahi 0.8 has no idle timeout and no per-user limit, so one unprivileged local user can still hold all 50 connections open, and every later client, nss-mdns lookups included, is then refused. Both published builds are therefore still affected by the denial of service."
     },
     {
       "vulnerability": {
@@ -45,7 +47,9 @@
           "@id": "pkg:apk/dhi/avahi@0.9_rc5-r1?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-59529: the simple protocol server in avahi-daemon, the Unix socket avahi-daemon/socket in the daemon's runtime directory (/var/run/avahi-daemon/ in 0.9_rc4-r0, 0.9_rc4-r1 and 0.9_rc5-r0, /run/avahi-daemon/ in 0.9_rc5-r1) that the nss-mdns name-service module uses to resolve .local names, does not enforce its own CLIENTS_MAX limit of 50 connections. server_work() in avahi-daemon/simple-protocol.c accepts every connection and logs an error for each one it fails to accept, so an unprivileged local user can open connections until avahi-daemon runs out of memory or file descriptors, which stops mDNS name resolution for everyone on the host (https://github.com/avahi/avahi/security/advisories/GHSA-73wf-3xmj-x82q). Upstream has not released a fix: the first proposed fix (https://github.com/avahi/avahi/pull/808) was closed without being merged, and its successor (https://github.com/avahi/avahi/pull/975), which also limits connections per user so that one user cannot take every slot, was open and not merged on 2026-12-01. Debian has postponed it for trixie, bookworm and bullseye until it is fixed upstream, and it is unfixed in forky and sid (Debian bug 1123671): https://security-tracker.debian.org/tracker/CVE-2025-59529. Alpine's own avahi packages carry no fix for it. We checked all four avahi builds published for Alpine 3.24 in the DHI repository on 2026-12-01, 0.9_rc4-r0, 0.9_rc4-r1, 0.9_rc5-r0 and 0.9_rc5-r1, on x86_64 and aarch64, with every package matching the repository index checksum. Of the 63 packages built from avahi for each architecture, only /usr/sbin/avahi-daemon (package avahi) contains the simple protocol server. Its disassembly in every build shows the upstream 0.9-rc4 and 0.9-rc5 code: after accept() it goes straight to creating the client, with no check against the 50-client limit, and it logs every failed accept(). Every published build is affected."
     },
     {
       "vulnerability": {
@@ -57,91 +61,26 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16%2Bdeb13u0%2Bdhi3?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-xd47-4zqx-tdsv-b5ae",
-        "aliases": [
-          "CVE-2025-59529"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-xd47-4zqx-tdsv-b5ae",
-        "aliases": [
-          "CVE-2025-59529"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16%2Bdhi3?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-xd47-4zqx-tdsv-b5ae",
-        "aliases": [
-          "CVE-2025-59529"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16dhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-xd47-4zqx-tdsv-b5ae",
-        "aliases": [
-          "CVE-2025-59529"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16dhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-xd47-4zqx-tdsv-b5ae",
-        "aliases": [
-          "CVE-2025-59529"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/avahi@0.8-16dhi2?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2025-59529"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-59529: the simple protocol server in avahi-daemon, the Unix socket /run/avahi-daemon/socket that the nss-mdns name-service module uses to resolve .local names, does not enforce its own CLIENTS_MAX limit of 50 connections. server_work() in avahi-daemon/simple-protocol.c accepts every connection and logs an error for each one it fails to accept, so an unprivileged local user can open connections until avahi-daemon runs out of memory or file descriptors, which stops mDNS name resolution for everyone on the host (https://github.com/avahi/avahi/security/advisories/GHSA-73wf-3xmj-x82q). Upstream has not released a fix: the first proposed fix (https://github.com/avahi/avahi/pull/808) was closed without being merged, and its successor (https://github.com/avahi/avahi/pull/975), which also limits connections per user so that one user cannot take every slot, was open and not merged on 2026-12-01. Debian has postponed it for trixie, bookworm and bullseye until it is fixed upstream, and it is unfixed in forky and sid (Debian bug 1123671): https://security-tracker.debian.org/tracker/CVE-2025-59529. We checked all four avahi builds published in the DHI Debian repository on 2026-12-01, which are DHI rebuilds of Debian's avahi 0.8-16, on amd64 and arm64, with every package matching the repository index checksum. The simple protocol server is built only into /usr/sbin/avahi-daemon (avahi_daemon_SOURCES in upstream's avahi-daemon/Makefile.am), which ships in the avahi-daemon package. Its disassembly in every build shows the upstream avahi 0.8 code: after accept() it goes straight to creating the client, with no check against the 50-client limit, and it logs every failed accept(). Every published build is affected."
     }
   ]
 }

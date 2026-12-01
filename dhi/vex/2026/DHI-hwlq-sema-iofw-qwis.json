@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T01:29:02Z",
-  "version": 1,
+  "last_updated": "2026-12-01T05:03:26Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -18,9 +19,9 @@
           "@id": "pkg:deb/dhi/llvm-toolchain-19@1:19.1.7-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2024-7883"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Affected. With the Arm Cortex-M Security Extensions (CMSE), code that LLVM generates for a call from Secure to Non-secure state can leak Secure stack contents to Non-secure state through the floating-point registers when the callee returns a floating-point value and no floating-point instruction has run since entering Secure state: the VLSTM instruction then executes as a no-op, and the later VLLDM loads uninitialised stack memory into the floating-point registers (Arm security bulletin: https://developer.arm.com/Arm%20Security%20Center/Cortex-M%20Security%20Extensions%20Vulnerability). The fix, https://github.com/llvm/llvm-project/commit/33411d520783189c31e9936a67371198d6da5f25, makes CMSESaveClearFPRegsV8 in llvm/lib/Target/ARM/ARMExpandPseudoInsts.cpp emit a 'vmov s0, s0' before the VLSTM; it first shipped in LLVM 20.1.0, and the LLVM 19.1.7 source does not have it. This package is built from Debian llvm-toolchain-19 1:19.1.7-3, whose Debian patches do not change that code, and nothing else is applied to it. The only build published in the DHI Debian repository, the DHI rebuild of Debian 1:19.1.7-3 (amd64 and arm64), includes the ARM code generator: libLLVM.so.19.1 in libllvm19 exports LLVMInitializeARMTarget and contains the ARM pseudo instruction expansion pass, the clang program in clang-19 lists libLLVM.so.19.1 among its NEEDED libraries, and llvm-19-dev ships the static libLLVMARMCodeGen.a. Exposure is in programs this compiler builds for Armv8-M Mainline with -mcmse and floating-point return values in floating-point registers, not in the compiler running on amd64 or arm64. Debian marks trixie as ignored (minor issue, no backport planned) and fixed it in unstable in 1:19.1.7-16 (Debian bug 1104015): https://security-tracker.debian.org/tracker/CVE-2024-7883"
     }
   ]
 }
