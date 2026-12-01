@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:16:26Z",
-  "last_updated": "2026-11-30T23:18:48Z",
-  "version": 2,
+  "last_updated": "2026-12-01T17:33:00Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,75 +17,35 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.11%2Bds-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.11%2Bds-0%2Bdeb13u1%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.11%2Bds-0%2Bdeb13u1%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
+      "status": "affected",
+      "action_statement": "Update qemu to 1:10.0.13+ds-0+deb13u1+dhi4 or later.",
+      "status_notes": "In QEMU 5.0, fdctrl_write_data in hw/block/fdc.c passed the current floppy drive's block pointer to blk_pwrite without checking it, so a guest that selected a drive with no block backend crashed QEMU with a NULL pointer dereference (Debian bug 970939, https://security-tracker.debian.org/tracker/CVE-2020-25741; the proposed patch https://lists.nongnu.org/archive/html/qemu-devel/2020-09/msg07779.html added a NULL check there and was not merged). Upstream instead changed get_cur_drv, which fdctrl_write_data calls immediately before blk_pwrite, to attach an empty block backend to a selected drive that has none, so blk_pwrite now fails with an error (no medium) instead of dereferencing NULL: https://github.com/qemu/qemu/commit/1ab95af033a419e7a64e2d58e67dd96b20af5233, first released in QEMU 6.2.0. That commit is labelled for CVE-2021-20196, not for this CVE, but it removes the NULL block pointer this CVE describes. Every qemu build published in the DHI Debian repository on 2026-12-01 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13, whose hw/block/fdc.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/block/fdc.c/), carries that change, and the qemu-system-x86_64 and qemu-system-i386 programs in those builds contain the isa-fdc device model (its type name is present in each binary). The status is FIXED rather than not affected because the code was vulnerable in earlier QEMU releases and every DHI build of this package that the scanner recorded (made from QEMU 10.0.8, 10.0.11 and 10.0.13) is built from a release that carries the change, so the boundary is the lowest build still published; earlier DHI builds that are no longer in the repository also carry it but read as affected. The Debian tracker still lists the CVE as open for trixie ('revisit when fixed upstream')."
     },
     {
       "vulnerability": {
@@ -97,107 +57,16 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi4?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi5?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi3?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-bzzo-5s5z-4k56-ytk6",
-        "aliases": [
-          "CVE-2020-25741"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2020-25741"
+      "status": "fixed",
+      "status_notes": "In QEMU 5.0, fdctrl_write_data in hw/block/fdc.c passed the current floppy drive's block pointer to blk_pwrite without checking it, so a guest that selected a drive with no block backend crashed QEMU with a NULL pointer dereference (Debian bug 970939, https://security-tracker.debian.org/tracker/CVE-2020-25741; the proposed patch https://lists.nongnu.org/archive/html/qemu-devel/2020-09/msg07779.html added a NULL check there and was not merged). Upstream instead changed get_cur_drv, which fdctrl_write_data calls immediately before blk_pwrite, to attach an empty block backend to a selected drive that has none, so blk_pwrite now fails with an error (no medium) instead of dereferencing NULL: https://github.com/qemu/qemu/commit/1ab95af033a419e7a64e2d58e67dd96b20af5233, first released in QEMU 6.2.0. That commit is labelled for CVE-2021-20196, not for this CVE, but it removes the NULL block pointer this CVE describes. Every qemu build published in the DHI Debian repository on 2026-12-01 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13, whose hw/block/fdc.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/block/fdc.c/), carries that change, and the qemu-system-x86_64 and qemu-system-i386 programs in those builds contain the isa-fdc device model (its type name is present in each binary). The status is FIXED rather than not affected because the code was vulnerable in earlier QEMU releases and every DHI build of this package that the scanner recorded (made from QEMU 10.0.8, 10.0.11 and 10.0.13) is built from a release that carries the change, so the boundary is the lowest build still published; earlier DHI builds that are no longer in the repository also carry it but read as affected. The Debian tracker still lists the CVE as open for trixie ('revisit when fixed upstream')."
     }
   ]
 }
