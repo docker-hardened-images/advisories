@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T00:26:14Z",
-  "last_updated": "2026-11-18T18:15:13Z",
-  "version": 2,
+  "last_updated": "2026-12-01T16:18:58Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -31,7 +31,8 @@
           "@id": "pkg:deb/dhi/iptables@1.8.11-2%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2012-2663: the iptables tcp match option --syn does not match a TCP segment that has both SYN and FIN set, so a ruleset that blocks new connections by dropping --syn packets can be bypassed by a crafted SYN+FIN segment sent to a TCP stack that accepts it as a connection request (https://security-tracker.debian.org/tracker/CVE-2012-2663, https://bugzilla.redhat.com/show_bug.cgi?id=826702, https://www.spinics.net/lists/netfilter-devel/msg21248.html). The behaviour is present in this owner. In the iptables package published in the DHI Debian repository (the rebuild of Debian iptables 1.8.11-2, the only build of this source in the repository, for amd64 and arm64), the tcp extension /usr/lib/<multiarch>/xtables/libxt_tcp.so holds the --syn flag mask SYN,RST,ACK,FIN, and its help text says --syn is equivalent to --tcp-flags SYN,RST,ACK,FIN SYN. That matches upstream extensions/libxt_tcp.c in 1.8.11, which upstream iptables has not changed, and the shipped iptables-extensions(8) page, which documents --syn as matching only packets with SYN set and ACK, RST and FIN cleared. Debian lists the CVE as unfixed with urgency unimportant and closed Debian bug 675445 as a false alarm because --syn does what the manual says (https://bugs.debian.org/675445); Red Hat states that it affects Red Hat Enterprise Linux 5 and 6 and will not fix it. Pending: a maintainer decision on whether DHI accepts the documented-behaviour reading as not affected, since another distribution rates the same behaviour as affected. Until then, a ruleset that must also catch SYN+FIN segments can use --tcp-flags SYN,RST,ACK SYN instead of --syn, as Red Hat advises. The Linux kernel fix for CVE-2012-6638, which makes the kernel TCP stack stop treating SYN+FIN segments as connection requests, lives in the kernel, outside this package."
     }
   ]
 }
