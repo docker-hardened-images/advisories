@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T18:54:50Z",
-  "last_updated": "2026-11-28T09:34:37Z",
-  "version": 13,
+  "last_updated": "2026-12-01T02:21:38Z",
+  "version": 14,
   "statements": [
     {
       "vulnerability": {
@@ -70,7 +70,9 @@
           "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "RUSTSEC-2026-0344: in the Rust ruzstd crate before 0.9.1, the zstd decoder does not check a compressed block's decompressed size against the format's maximum block size, so execute_sequences can expand a crafted input of under 128 KB into gigabytes of output and exhaust memory (denial of service only). It is fixed in ruzstd 0.9.1 by commit d3907c9, which bounds the output per block in block_decoder.rs and sequence_execution.rs: https://rustsec.org/advisories/RUSTSEC-2026-0344.html, https://github.com/KillingSpark/zstd-rs/commit/d3907c960ca4a1aa44cc38340137c5679dd98f5a . We scanned all 106 package files built from the rust source in the DHI Alpine 3.23 repository, for x86_64 and aarch64, each matching its repository index checksum on 2026-11-30: the 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file, including the .rlib archives and the .rmeta compiler metadata, was searched for the crate source paths that name the version a crate was built from. We also searched the cargo program of all eight cargo package files, the rust packages of 1.91.1-r2 (x86_64) and 1.91.1-r4 (aarch64), rustc-dev 1.91.1-r0 (aarch64) and rust-clippy 1.91.1-r0 (x86_64), with compressed ELF sections decompressed, and the published debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) for the crate's name as it appears in symbols. The same searches find the crates these programs are built with, for example git2 0.20.2 in /usr/bin/cargo and ruzstd 0.7.3 in the compiler library (librustc_driver). The compiler library (librustc_driver, in the rust package) of every build, 1.91.1-r0, -r2, -r3 and -r4 on both architectures, is compiled with ruzstd 0.7.3, which the object crate uses to decompress zstd-compressed sections; rustc-dev ships the matching libruzstd .rmeta metadata. The compiler library's published debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) contain ruzstd::decoding::sequence_execution::execute_sequences, and the compiler libraries of 1.91.1-r2 (x86_64) and 1.91.1-r4 (aarch64) lack both error messages the fix adds ('more decoded bytes than allowed for one block' and 'of decompressed content, maximun is', as spelled in the fix) while carrying ruzstd 0.7.3's existing message 'Bytes in literalsbuffer'. No other program or library contains ruzstd code. The standard library these packages ship does not depend on it: /usr/src/rust/library/Cargo.lock does not list it, and the copy of the backtrace crate built into the standard library supports zstd only behind an optional ruzstd feature that the standard library does not enable, so its compiler metadata names the feature but its debug symbols have no ruzstd function. Programs built with this toolchain therefore do not inherit it. In rust-src, ruzstd is named in /usr/src/rustc/Cargo.lock (0.7.3 and 0.8.1) and in that backtrace crate's Cargo.toml, Cargo.lock, CI workflow and src/symbolize/gimli/elf.rs. Alpine's rust 1.91.1 recipe applies no ruzstd patch. No published build of this owner carries ruzstd 0.9.1 or later, so every published build is affected."
     },
     {
       "vulnerability": {
