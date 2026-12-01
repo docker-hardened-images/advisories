@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T15:57:36Z",
-  "last_updated": "2026-11-30T22:50:18Z",
-  "version": 28,
+  "last_updated": "2026-12-01T05:56:29Z",
+  "version": 29,
   "statements": [
     {
       "vulnerability": {
@@ -6477,7 +6477,8 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1-fips@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2025-54410 (GHSA-4vq8-7jfc-9cvp, GO-2025-3829): in the Docker Engine daemon (dockerd, github.com/moby/moby, published as the Go module github.com/docker/docker), when firewalld reloads, the daemon re-creates its iptables rules but not the rules that isolate containers in different bridge networks from each other, so a container can reach any port of containers in other non-internal bridge networks on the same host. The advisory says Moby 28.0.0 and later are not affected and that 25.0.13 carries a fix: pull request 49443 (Restore new iptables rules on firewalld reload) was released in 28.0.0, the advisory also cites the follow-up pull request 49728, released in 28.1.0, and the 25.0 branch fix is commit 651b2feb27316cf907173c2a76cc6eb85f763663, released in 25.0.13. Sources: https://github.com/moby/moby/security/advisories/GHSA-4vq8-7jfc-9cvp, https://pkg.go.dev/vuln/GO-2025-3829, https://github.com/moby/moby/pull/49443, https://github.com/moby/moby/pull/49728, https://github.com/moby/moby/commit/651b2feb27316cf907173c2a76cc6eb85f763663. Pending: a per-build read of every published kapacitor-cli-1-fips package, which is published in the DHI Debian security repository, to establish whether its /usr/bin/kapacitor program contains any github.com/docker/docker code. The result for the kapacitor-cli-1 packages is not carried over to the FIPS packages, which are built separately."
     },
     {
       "vulnerability": {
@@ -6503,7 +6504,9 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2025-54410 (GHSA-4vq8-7jfc-9cvp, GO-2025-3829): in the Docker Engine daemon (dockerd, github.com/moby/moby, published as the Go module github.com/docker/docker), when firewalld reloads, the daemon re-creates its iptables rules but not the rules that isolate containers in different bridge networks from each other, so a container can reach any port of containers in other non-internal bridge networks on the same host. The advisory says Moby 28.0.0 and later are not affected and that 25.0.13 carries a fix: pull request 49443 (Restore new iptables rules on firewalld reload) was released in 28.0.0, the advisory also cites the follow-up pull request 49728, released in 28.1.0, and the 25.0 branch fix is commit 651b2feb27316cf907173c2a76cc6eb85f763663, released in 25.0.13. Sources: https://github.com/moby/moby/security/advisories/GHSA-4vq8-7jfc-9cvp, https://pkg.go.dev/vuln/GO-2025-3829, https://github.com/moby/moby/pull/49443, https://github.com/moby/moby/pull/49728, https://github.com/moby/moby/commit/651b2feb27316cf907173c2a76cc6eb85f763663. The request matched github.com/docker/docker v27.1.1+incompatible, which Kapacitor's go.mod lists at v1.8.9 (https://github.com/influxdata/kapacitor/blob/v1.8.9/go.mod); the command line client does not use it. We read every kapacitor-cli-1 package published for Debian 13 in the DHI Debian repository by 2026-11-30: builds 1.8.9-0, 1.8.9-1, 1.8.9-2, 1.8.9-3 and 1.8.9-4, each for amd64 and arm64 (10 packages), downloading each whole package and checking it against its index checksum; no debug-symbol package is published for this source. Each package installs one file, /usr/bin/kapacitor, the Kapacitor command line client built from the v1.8.9 tag (commit acdeb951399e424437df095eea22d71422df8dd0, which its Go build information records with vcs.modified=true, meaning the source tree carried local changes when it was built; main package github.com/influxdata/kapacitor/cmd/kapacitor). It is a dynamically linked Go program built with go1.26.11 and CGO_ENABLED=1, whose ELF interpreter is the glibc dynamic loader and whose NEEDED entries are libgcc_s.so.1, libc.so.6 and that loader; it is built without the -s and -w linker flags, so its symbol table is present. Its Go build information has no replace directives and the same Go release and module versions in all five builds of each architecture; the amd64 programs also list github.com/klauspost/cpuid/v2, and the GOARCH, GOAMD64, GOARM64 and -tags build settings differ between architectures. In all 10 programs the Go build information lists no module under github.com/docker or github.com/moby; the Go function table (go tool nm) has no symbol containing github.com/docker/docker, moby, libnetwork or firewalld (the last matched without regard to case); and a byte search of the whole program finds none of the strings github.com/docker/docker, github.com/moby or firewalld (without regard to case). The same function-table and byte searches find runtime.main and github.com/influxdata/flux (1654 symbols and 3131 byte occurrences in every program), which the client does link. No Docker Engine code, and in particular none of the daemon's firewalld and iptables network code this advisory concerns, is in any published kapacitor-cli-1 build. Debian marks its docker.io package <ignored> for trixie (https://security-tracker.debian.org/tracker/CVE-2025-54410); that is a decision not to fix that package and is not the basis of this decision, which rests on the absence of the code shown above."
     },
     {
       "vulnerability": {
