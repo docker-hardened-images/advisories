@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T22:43:53Z",
-  "last_updated": "2026-11-30T22:48:16Z",
-  "version": 2,
+  "last_updated": "2026-12-01T14:01:19Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,43 +17,17 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/p11-kit@0.25.5-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-18938"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-eghw-6woy-o6na-gjcm",
-        "aliases": [
-          "CVE-2026-18938"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/p11-kit@0.25.5-3%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-18938"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-eghw-6woy-o6na-gjcm",
-        "aliases": [
-          "CVE-2026-18938"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/p11-kit@0.25.5-3dhi0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-18938"
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-18938: when p11-kit's RPC code decodes an attribute array, p11_rpc_message_get_attribute_array_value() in p11-kit/rpc-message.c computes the array's size as the 32-bit element count read from the message times sizeof (CK_ATTRIBUTE), and p11_rpc_buffer_get_mechanism_type_array_value() does the same for mechanism lists. Where size_t and CK_ULONG are 32 bits wide that product can wrap, p11_rpc_message_get_attribute() then accepts an attribute buffer smaller than the array, and decoding the array writes past the heap allocation. The upstream fix, https://github.com/p11-glue/p11-kit/commit/3e64244e538550c6a7fcf826fa8c50a4604416dc (released in p11-kit 0.26.5), adds a SIZE_MAX overflow check to both functions; its commit message and the CVE record (https://www.cve.org/CVERecord?id=CVE-2026-18938) state that the flaw is only exploitable on 32-bit systems, and Red Hat, which assigned the CVE, lists each of its p11-kit products as not affected (https://access.redhat.com/security/cve/CVE-2026-18938). Debian has not fixed it in trixie (no-DSA, minor issue: https://security-tracker.debian.org/tracker/CVE-2026-18938); that is not the basis of this decision. The DHI Debian repository publishes this owner only for amd64 and arm64 (its trixie Release file lists no other architecture), and the only build there on 2026-12-01 is the DHI rebuild of Debian p11-kit 0.25.5-3, whose source does not have the 0.26.5 check. On both of these 64-bit ABIs size_t and CK_ULONG are 64 bits wide, so the 32-bit count is widened before it is multiplied and the largest possible size, 4294967295 times 24 bytes, cannot wrap; p11_rpc_message_get_attribute() then compares that size with the attribute's 32-bit buffer length in 64 bits and rejects any array that does not fit. We checked the compiled code of both copies of these functions, in libp11-kit.so.0.4.1 (libp11-kit0) and in the p11-kit-client.so module (p11-kit-modules), on both architectures, locating them through the symbol tables in the matching -dbgsym packages: on amd64 the count is loaded with a 32-bit move, which zero-extends it, and multiplied with 64-bit lea and shl instructions; on arm64 it is multiplied with umull (32 by 32 bits into a 64-bit result) or shifted with ubfiz into a 64-bit register; and the length comparison is a 64-bit compare on both. The wrapping size computation the advisory describes is therefore not present in any build of this owner. Earlier builds of the same Debian source for the same two architectures are no longer downloadable and were not re-read; the type argument above holds for them as for any build for these ABIs."
     }
   ]
 }
