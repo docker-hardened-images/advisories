@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-01T05:12:16Z",
-  "version": 87,
+  "last_updated": "2026-12-01T05:56:38Z",
+  "version": 88,
   "statements": [
     {
       "vulnerability": {
@@ -52307,7 +52307,8 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1-fips@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646): the V1 Amazon S3 encryption client in github.com/aws/aws-sdk-go (package service/s3/s3crypto) lets callers encrypt objects with AES-CBC without a message authentication code, so an attacker with write access to the bucket who can observe whether a client holding the key fails to decrypt an object can recover its plaintext through a padding oracle. AWS addressed it in V2 of the S3 encryption client API: EncryptionClientV2 and DecryptionClientV2 were added by pull request 3403, and the GitHub advisory gives 1.34.0 as the first patched version. The V1 clients remain in the module, and the Go vulnerability entry lists every aws-sdk-go version, with no fixed version, and the functions s3crypto.NewDecryptionClient and s3crypto.NewEncryptionClient. Sources: https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://pkg.go.dev/vuln/GO-2022-0646, https://github.com/aws/aws-sdk-go/pull/3403. Pending: a per-build read of every published kapacitor-cli-1-fips package, which is published in the DHI Debian security repository, to establish whether its /usr/bin/kapacitor program contains github.com/aws/aws-sdk-go or its service/s3/s3crypto package. The result for the kapacitor-cli-1 packages is not carried over to the FIPS packages, which are built separately."
     },
     {
       "vulnerability": {
@@ -52333,7 +52334,9 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646): the V1 Amazon S3 encryption client in github.com/aws/aws-sdk-go (package service/s3/s3crypto) lets callers encrypt objects with AES-CBC without a message authentication code, so an attacker with write access to the bucket who can observe whether a client holding the key fails to decrypt an object can recover its plaintext through a padding oracle. AWS addressed it in V2 of the S3 encryption client API: EncryptionClientV2 and DecryptionClientV2 were added by pull request 3403, and the GitHub advisory gives 1.34.0 as the first patched version. The V1 clients remain in the module, and the Go vulnerability entry lists every aws-sdk-go version, with no fixed version, and the functions s3crypto.NewDecryptionClient and s3crypto.NewEncryptionClient. Sources: https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://pkg.go.dev/vuln/GO-2022-0646, https://github.com/aws/aws-sdk-go/pull/3403. The request matched github.com/aws/aws-sdk-go v1.51.25, which Kapacitor's go.mod lists at v1.8.9 (https://github.com/influxdata/kapacitor/blob/v1.8.9/go.mod); the command line client does not use it. We read every kapacitor-cli-1 package published for Debian 13 in the DHI Debian repository by 2026-11-30: builds 1.8.9-0, 1.8.9-1, 1.8.9-2, 1.8.9-3 and 1.8.9-4, each for amd64 and arm64 (10 packages), downloading each whole package and checking it against its index checksum; no debug-symbol package is published for this source. Each package installs one file, /usr/bin/kapacitor, the Kapacitor command line client built from the v1.8.9 tag (commit acdeb951399e424437df095eea22d71422df8dd0, which its Go build information records with vcs.modified=true, meaning the source tree carried local changes when it was built; main package github.com/influxdata/kapacitor/cmd/kapacitor). It is a dynamically linked Go program built with go1.26.11 and CGO_ENABLED=1, whose ELF interpreter is the glibc dynamic loader and whose NEEDED entries are libgcc_s.so.1, libc.so.6 and that loader; it is built without the -s and -w linker flags, so its symbol table is present. Its Go build information has no replace directives and the same Go release and module versions in all five builds of each architecture; the amd64 programs also list github.com/klauspost/cpuid/v2, and the GOARCH, GOAMD64, GOARM64 and -tags build settings differ between architectures. In all 10 programs the Go build information lists no module under github.com/aws; the Go function table (go tool nm) has no symbol containing aws-sdk-go or s3crypto, so neither s3crypto.NewDecryptionClient nor s3crypto.NewEncryptionClient is present; and a byte search of the whole program finds neither string. The same function-table and byte searches find runtime.main and github.com/influxdata/flux (1654 symbols and 3131 byte occurrences in every program), which the client does link. The aws-sdk-go module, and with it the vulnerable S3 encryption client, is not in any published kapacitor-cli-1 build. The Debian tracker lists this CVE as NOT-FOR-US (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
