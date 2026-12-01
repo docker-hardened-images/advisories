@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:10Z",
-  "last_updated": "2026-11-30T22:40:30Z",
-  "version": 6,
+  "last_updated": "2026-12-01T04:42:38Z",
+  "version": 7,
   "statements": [
     {
       "vulnerability": {
@@ -31,6 +31,25 @@
           "@id": "pkg:deb/dhi/krb5@1.21.3-5%2Bdeb13u2%2Bdhi0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/krb5@1.21.3-5dhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/krb5@1.21.3-5dhi1?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update krb5 to 1.21.3-5+deb13u2+dhi1 or later.",
+      "status_notes": "CVE-2024-26461 is a memory leak in gss_krb5int_make_seal_token_v3() in the krb5 GSS-API mechanism (src/lib/gssapi/krb5/k5sealv3.c), which builds wrap tokens: the error path of one bounds check, which MIT's fix commit says could probably never be triggered, returns without freeing the plaintext buffer, and in the MIT 1.21.3 source the error path after a failed krb5_c_checksum_length() call skips that free too. MIT fixed it in commit https://github.com/krb5/krb5/commit/c5f9c816107f70139de11b38aa02db2f1774ee0d , first released in krb5 1.22, which sends every exit of the function through one cleanup block that frees the plaintext buffer, the checksum and the output buffer. Debian lists trixie's 1.21.3-5+deb13u1 and the 1.21.3-5+deb13u2 security update as vulnerable, urgency unimportant, and fixed in unstable in 1.22.1-2: https://security-tracker.debian.org/tracker/CVE-2024-26461 . The DHI Debian repository publishes five krb5 builds for Debian 13: three rebuilds of Debian's 1.21.3-5+deb13u1 and two of Debian's 1.21.3-5+deb13u2, the second of which backports MIT's change to k5sealv3.c unchanged. We checked libgssapi-krb5-2 and its debug symbols (libkrb5-dbg) in all five builds for amd64 and arm64, each verified against its index checksum, and disassembled gss_krb5int_make_seal_token_v3 within the bounds its debug symbols give. In the four earlier builds the function has the same instruction sequence on each architecture (1500 bytes on amd64, 1312 on arm64; on amd64 a separate 67-byte cold section holds only its assertion failures and abort call, in every build). In the second 1.21.3-5+deb13u2 rebuild it shrinks to 1391 bytes on amd64 and 1252 on arm64, and on both architectures the function's calls to free() fall from five to two and its calls to __explicit_bzero_chk() from three to two, as the single cleanup block replaces the separate frees. The range ends at the second 1.21.3-5+deb13u2 rebuild, the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-iych-gdcc-pw3p-scss",
+        "aliases": [
+          "CVE-2024-26461"
+        ]
+      },
+      "products": [
+        {
           "@id": "pkg:deb/dhi/krb5@1.21.3-5%2Bdeb13u2%2Bdhi1?distro=dhi-13"
         },
         {
@@ -38,16 +57,10 @@
         },
         {
           "@id": "pkg:deb/dhi/krb5@1.21.3-5%2Bdhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/krb5@1.21.3-5dhi0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/krb5@1.21.3-5dhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation",
-      "status_notes": "CVE-2024-26461 is a memory leak in gss_krb5int_make_seal_token_v3() in the krb5 GSS-API mechanism (src/lib/gssapi/krb5/k5sealv3.c): one bounds-check error path returns without freeing the plaintext buffer. MIT fixed it in commit https://github.com/krb5/krb5/commit/c5f9c816107f70139de11b38aa02db2f1774ee0d , first released in krb5 1.22, whose message says that check could probably never be triggered. Debian marks both trixie versions, 1.21.3-5+deb13u1 and the 1.21.3-5+deb13u2 security update, vulnerable with urgency unimportant: https://security-tracker.debian.org/tracker/CVE-2024-26461 . This owner is built from those Debian versions. The MIT 1.21.3 source of k5sealv3.c lacks the change, and neither Debian's patches for 1.21.3-5+deb13u2 nor this owner's own backports touch that file, so every build carries the leak. In every build in the DHI Debian repository, on amd64 and arm64, gss_krb5int_make_seal_token_v3() in libgssapi_krb5.so.2.2 (libgssapi-krb5-2) has an unchanged size across every build of each architecture. Pending: a decision whether to backport the upstream change or to record MIT's reasoning that the error path is unreachable; upstream's wording is not definitive, so a not-affected statement needs a recorded maintainer decision."
+      "status": "fixed",
+      "status_notes": "CVE-2024-26461 is a memory leak in gss_krb5int_make_seal_token_v3() in the krb5 GSS-API mechanism (src/lib/gssapi/krb5/k5sealv3.c), which builds wrap tokens: the error path of one bounds check, which MIT's fix commit says could probably never be triggered, returns without freeing the plaintext buffer, and in the MIT 1.21.3 source the error path after a failed krb5_c_checksum_length() call skips that free too. MIT fixed it in commit https://github.com/krb5/krb5/commit/c5f9c816107f70139de11b38aa02db2f1774ee0d , first released in krb5 1.22, which sends every exit of the function through one cleanup block that frees the plaintext buffer, the checksum and the output buffer. Debian lists trixie's 1.21.3-5+deb13u1 and the 1.21.3-5+deb13u2 security update as vulnerable, urgency unimportant, and fixed in unstable in 1.22.1-2: https://security-tracker.debian.org/tracker/CVE-2024-26461 . The DHI Debian repository publishes five krb5 builds for Debian 13: three rebuilds of Debian's 1.21.3-5+deb13u1 and two of Debian's 1.21.3-5+deb13u2, the second of which backports MIT's change to k5sealv3.c unchanged. We checked libgssapi-krb5-2 and its debug symbols (libkrb5-dbg) in all five builds for amd64 and arm64, each verified against its index checksum, and disassembled gss_krb5int_make_seal_token_v3 within the bounds its debug symbols give. In the four earlier builds the function has the same instruction sequence on each architecture (1500 bytes on amd64, 1312 on arm64; on amd64 a separate 67-byte cold section holds only its assertion failures and abort call, in every build). In the second 1.21.3-5+deb13u2 rebuild it shrinks to 1391 bytes on amd64 and 1252 on arm64, and on both architectures the function's calls to free() fall from five to two and its calls to __explicit_bzero_chk() from three to two, as the single cleanup block replaces the separate frees. The range ends at the second 1.21.3-5+deb13u2 rebuild, the first published build with the fix."
     }
   ]
 }
