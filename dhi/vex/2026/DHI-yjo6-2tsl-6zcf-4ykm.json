@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T22:01:41Z",
-  "last_updated": "2026-11-30T22:35:52Z",
-  "version": 29,
+  "last_updated": "2026-12-01T02:37:43Z",
+  "version": 30,
   "statements": [
     {
       "vulnerability": {
@@ -295,7 +295,8 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1-fips@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-119375 is an information disclosure in the SQLite library before 3.54.0: a crafted database with a WAL file whose page size is smaller than the database's lets queries such as substr() read uninitialized page-cache memory (https://sqlite.org/releaselog/3_54_0.html, fix https://github.com/sqlite/sqlite/commit/e5bf119821f25be1d7f10ef0a2edbe175289166e). It was raised against this package because the scanner matched the Rust crate libsqlite3-sys 0.35.0, the SQLite binding that flux v0.201.0's Cargo.lock lists. Debian has not fixed it in trixie's sqlite3 (no-dsa, https://security-tracker.debian.org/tracker/CVE-2026-119375); that says nothing about this package, so this decision rests on the published programs. The kapacitor-cli-1-fips packages are built from the same Kapacitor 1.8.9 source and build steps as kapacitor-cli-1, with Go's FIPS 140 module enabled, and are distributed through the DHI repository for FIPS packages, which this review could not read. Pending: inspecting /usr/bin/kapacitor in each published kapacitor-cli-1-fips build, on amd64 and arm64, for the rusqlite and libsqlite3-sys crates and the SQLite library, as was done for every published kapacitor-cli-1 build, which contains neither."
     },
     {
       "vulnerability": {
@@ -321,7 +322,9 @@
           "@id": "pkg:deb/dhi/kapacitor-cli-1@1.8.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-119375 is an information disclosure in the SQLite library before 3.54.0: a crafted database with a WAL file whose page size is smaller than the database's lets queries such as substr() read uninitialized page-cache memory (https://sqlite.org/releaselog/3_54_0.html, fix https://github.com/sqlite/sqlite/commit/e5bf119821f25be1d7f10ef0a2edbe175289166e). It was raised against this package because the scanner matched the Rust crate libsqlite3-sys 0.35.0, the SQLite binding that flux v0.201.0's Cargo.lock lists. Debian has not fixed it in trixie's sqlite3 (no-dsa, https://security-tracker.debian.org/tracker/CVE-2026-119375); that says nothing about this package, so this decision rests on the published programs. The kapacitor-cli-1 packages in the Debian 13 index of the DHI Debian repository (read on 2026-11-30) are five builds, 1.8.9-0 to 1.8.9-4, for amd64 and arm64, with no debug-symbol packages; we downloaded all ten and checked each against the index SHA-256. Each holds one file, the Kapacitor command line client /usr/bin/kapacitor, a dynamically linked ELF program for x86-64 or AArch64 built with Go 1.26.11 whose only shared libraries are the GNU C library and libgcc_s, so it loads no shared SQLite library. It links flux's Rust library, and the Rust crates compiled into it, read from the crate source paths in the binary (anyhow, chrono, libflate, regex, salsa, serde_json and others: the same 40 crates.io crates from flux's Cargo.lock on both architectures; under a separate registry path the binary also has the source paths of crates.io crates that come with Rust's prebuilt standard library, addr2line, gimli, hashbrown, miniz_oxide and rustc-demangle in every program and memchr only in the x86-64 programs, and the source paths of Rust's own std_detect and compiler-builtins libraries appear only in the x86-64 programs, although compiler-builtins symbols are in the arm64 programs too), include neither rusqlite nor libsqlite3-sys. Its symbol table has no symbol whose name contains sqlite, while it has about 24,000 Rust symbols, including those of libflate and flux-core. No program contains SQLite's sqlite3_ function names or its database header string 'SQLite format 3', and its Go build information lists no SQL database driver module; the only SQLite text in it is flux's documentation for its sql package. This matches flux v0.201.0's manifests: in its Cargo.lock the only crate that depends on libsqlite3-sys is rusqlite, which flux-core declares as optional and requires only for its analyze_query_log helper program (https://github.com/influxdata/flux/blob/v0.201.0/libflux/flux-core/Cargo.toml), and the flux crate depends on flux-core with default features off."
     },
     {
       "vulnerability": {
