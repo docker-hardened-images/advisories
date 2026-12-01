@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-01T17:05:25Z",
-  "version": 265,
+  "last_updated": "2026-12-01T19:07:06Z",
+  "version": 266,
   "statements": [
     {
       "vulnerability": {
@@ -5089,7 +5089,8 @@
           "@id": "pkg:deb/dhi/cdi-fips@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2010-4756 is a report that glob() in the GNU C Library (glibc) consumes excessive CPU and memory on crafted patterns that match no path names: https://sourceware.org/bugzilla/show_bug.cgi?id=18012 (closed by upstream as invalid, with the comment that this is how the glob interface works and not a security bug), https://security-tracker.debian.org/tracker/CVE-2010-4756 (glibc unfixed in every Debian release, urgency unimportant; Debian notes that applications using glob need to impose their own limits). The cdi-fips packages for Debian 13 are published only in the DHI Debian security repository, which requires authentication and could not be read for this review, so no build of this owner was inspected. Pending: an inspection of every published cdi-fips build on both architectures, to establish whether any of its programs contains or imports glibc's glob() code. In the non-FIPS packages built from the cdi source, which we did inspect, no program contains or imports glibc's glob() code. That is not evidence for the FIPS builds, which are built separately."
     },
     {
       "vulnerability": {
@@ -7914,7 +7915,9 @@
           "@id": "pkg:deb/dhi/cdi@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2010-4756 is a report that glob() in the GNU C Library (glibc) consumes excessive CPU and memory on crafted patterns that match no path names: https://sourceware.org/bugzilla/show_bug.cgi?id=18012 (closed by upstream as invalid, with the comment that this is how the glob interface works and not a security bug), https://security-tracker.debian.org/tracker/CVE-2010-4756 (glibc unfixed in every Debian release, urgency unimportant; Debian notes that applications using glob need to impose their own limits). This owner does not contain glibc's shared library or its glob() code. Scope: every package built from the cdi source for Debian 13 in the DHI Debian repository on 2026-12-01: 34 builds, 1.66.0-0 to 1.66.0-2 and 1.66.1-1 to the current 1.66.1-32 (there is no 1.66.1-0 or 1.66.1-5), each published for amd64 and arm64 as 25 packages, 1,700 packages in all, with no debug-symbol packages. The cdi package itself holds only /usr/share/doc/cdi/README. Each of the other 24 (cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-importer, cdi-operator, cdi-source-update-poller, cdi-uploadproxy, cdi-uploadserver, openstack-populator and ovirt-populator, and the -dev package of each) holds one program in /usr/bin, and cdi-cloner and cdi-cloner-dev also hold the shell script /usr/bin/docker-entrypoint.sh. The md5sums files in the control archives of the 1,632 packages that hold a program list 720 distinct programs; we downloaded a package carrying each of them, checked it against its index checksum, and read all 720. 508 of them, every build of cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-operator, cdi-uploadproxy, openstack-populator and ovirt-populator and their -dev packages, are statically linked Go programs whose Go build information records CGO_ENABLED=0: they have no program interpreter, no dynamic section and so no NEEDED entries, and neither contain nor load the GNU C Library. The other 212, every build of cdi-importer, cdi-source-update-poller and cdi-uploadserver and their -dev packages, are Go programs built with CGO_ENABLED=1 and dynamically linked: their interpreter is /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64, and their NEEDED entries are libnbd.so.0 and libc.so.6 on amd64 and libc.so.6 alone on arm64, and apart from the C startup code every dynamically linked program receives from glibc (crt1.o, crti.o and crtn.o: _start, _init, _fini and _dl_relocate_static_pie, and on arm64 also call_weak_fn and __wrap_main), the glibc code they use at run time is in that dynamic loader and libc.so.6. All 720 were built with Go 1.26.6 to 1.26.11. Across the 212 dynamically linked programs the dynamic symbol tables import 297 distinct symbols other than weak references (__gmon_start__, and in the arm64 programs also _ITM_deregisterTMCloneTable and _ITM_registerTMCloneTable), and none of them is glob, glob64, globfree or globfree64; no program's symbol table defines any of those functions either. None of the 720 programs contains the byte strings 'GNU C Library', 'glob64' or 'globfree', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three, and every one of the 720 contains 'runtime.main'. libc.so.6 and the dynamic linker belong to glibc's own libc6 package and libnbd.so.0 to the libnbd0 package; they are not part of this owner and are assessed on their own."
     },
     {
       "vulnerability": {
