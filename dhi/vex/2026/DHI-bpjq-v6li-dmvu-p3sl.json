@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T14:34:36Z",
-  "last_updated": "2026-11-28T08:13:57Z",
-  "version": 10,
+  "last_updated": "2026-12-01T00:04:11Z",
+  "version": 11,
   "statements": [
     {
       "vulnerability": {
@@ -70,7 +70,9 @@
           "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0183: in the Rust git2 crate before 0.21.0, Remote::list() (and RemoteConnection::list(), which calls it) passes a null pointer to slice::from_raw_parts when the remote advertises no references, which is undefined behaviour. It is fixed in git2 0.21.0 by https://github.com/rust-lang/git2-rs/pull/1250 (merged 2026-05-13): https://rustsec.org/advisories/RUSTSEC-2026-0183.html . We scanned all 106 package files built from the rust source in the DHI Alpine 3.23 repository, for x86_64 and aarch64, each matching its repository index checksum on 2026-11-30: the 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file, including the .rlib archives and the .rmeta compiler metadata, was searched for the crate source paths that name the version a crate was built from. We also searched the cargo program of all eight cargo package files, the rust packages of 1.91.1-r2 (x86_64) and 1.91.1-r4 (aarch64), rustc-dev 1.91.1-r0 (aarch64) and rust-clippy 1.91.1-r0 (x86_64), with compressed ELF sections decompressed, and the published debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) for the crate's name as it appears in symbols. The same searches find the crates these programs are built with, for example git2 0.20.2 in /usr/bin/cargo and ruzstd 0.7.3 in the compiler library (librustc_driver). git2 is compiled only into the cargo program (/usr/bin/cargo), as git2 0.20.2 with git2-curl 0.21.0 and a statically linked libgit2 1.9.1 from libgit2-sys 0.18.2. Alpine's rust 1.91.1 recipe applies no git2 patch, so Remote::list in that source still lacks the null check. Nothing in cargo calls it: the cargo 0.92.0 source (rust-lang/cargo ea2d978, the cargo submodule of the rust 1.91.1 tag) and the git2-curl 0.21.0 source never call list() on a git2 Remote or RemoteConnection, and inside git2 0.20.2 only its own tests call it. The other users of git2 in the Rust 1.91.1 and cargo Cargo.lock files (cargo-test-support, xtask-bump-check, miri and genmc-sys) are not built or shipped. The linker removes uncalled functions from cargo: in all eight cargo package files libgit2's git_remote_rename, which cargo does not use, is absent (its argument check text 'out && repo && name && new_name' is missing), while the argument check text of the libgit2 remote code cargo does use is present. The published cargo debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) contain 152 symbols that name git2 and none for Remote::list, RemoteConnection or RemoteHead. libgit2's own git_remote_ls, which the Rust wrapper calls, is linked because libgit2's fetch code uses it internally; the undefined behaviour is in the Rust wrapper, not in libgit2. The vulnerable Remote::list code is not present in any published build of this owner."
     },
     {
       "vulnerability": {

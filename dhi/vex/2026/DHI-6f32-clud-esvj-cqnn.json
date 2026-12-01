@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-11-30T15:27:09Z",
-  "version": 65,
+  "last_updated": "2026-12-01T00:22:10Z",
+  "version": 66,
   "statements": [
     {
       "vulnerability": {
@@ -2809,7 +2809,9 @@
           "@id": "pkg:deb/dhi/nifi@2.12.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0410: on wasm32 only, the Rust zstd-sys crate 2.0.9 to before 2.1.2 provides malloc and free to the bundled C library through a shim over Rust's allocator that did not check for allocation failure, so a small crafted frame could make decompression write over the bottom of the WebAssembly module's linear memory. The advisory lists wasm32 as the only affected architecture, and zstd-sys 2.1.2 fixes the shim with https://github.com/gyscos/zstd-rs/commit/165d1625553c236b9700ca794b8a7c51f5d98314 (https://github.com/gyscos/zstd-rs/pull/384): https://rustsec.org/advisories/RUSTSEC-2026-0410.html . osv.dev lists no CVE alias for it and the Debian security tracker has no entry for it. This covers every nifi package the DHI Debian repository lists for Debian 13 on 2026-11-30: ten versions, 2.12.0-1 to 2.12.0-10, each for amd64 and arm64 (20 packages, each checked against the SHA-256 in the index); no other package is built from the nifi source and the repository has no nifi debug-symbol package. Each package bundles the uv program from Astral's GitHub release archives at /usr/lib/nifi/.local/bin/uv: the MD5 that the package's md5sums file gives for it equals that of the release program (archive checked against its published .sha256) for uv 0.13.7 in 2.12.0-1 and 2.12.0-2, 0.13.8 in 2.12.0-3, 0.13.9 in 2.12.0-4 to 2.12.0-9 and 0.13.10 in 2.12.0-10, on both architectures. We searched every file of the amd64 2.12.0-10 package and every file of the other 19 packages whose MD5 differs from it, opening nested jar, nar and zip archives, and the uv program is the only file in which we found Rust code (an embedded cargo-auditable crate list or Rust toolchain source paths). The crate list embedded in each of those uv programs names zstd-sys 2.1.0+zstd.1.5.7, inside the affected range. In the zstd-sys 2.1.0+zstd.1.5.7 crate published on crates.io the shim is the module src/wasm_shim.rs, which src/lib.rs declares only when the target architecture is wasm32 (a cfg attribute on target_arch), and build.rs adds the C shim headers only for the wasm32-unknown-unknown target and targets whose names start with wasm32-wasi. Every one of those uv programs is an ELF program for x86-64 or AArch64 Linux (ELF machine 62 or 183), so the wasm32 shim is not compiled into any build of this package."
     },
     {
       "vulnerability": {

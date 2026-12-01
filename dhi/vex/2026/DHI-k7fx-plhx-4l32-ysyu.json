@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T14:34:36Z",
-  "last_updated": "2026-11-28T08:13:57Z",
-  "version": 10,
+  "last_updated": "2026-12-01T00:04:17Z",
+  "version": 11,
   "statements": [
     {
       "vulnerability": {
@@ -70,7 +70,9 @@
           "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0184: in the Rust git2 crate before 0.21.0, BlameHunk's signature methods (final_signature, orig_signature and the committer variants) build a Signature from a pointer that is null when the Blame was created with Blame::blame_buffer(), so reading that Signature dereferences a null pointer. It is fixed in git2 0.21.0 by https://github.com/rust-lang/git2-rs/pull/1254 (merged 2026-05-15): https://rustsec.org/advisories/RUSTSEC-2026-0184.html . We scanned all 106 package files built from the rust source in the DHI Alpine 3.23 repository, for x86_64 and aarch64, each matching its repository index checksum on 2026-11-30: the 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file, including the .rlib archives and the .rmeta compiler metadata, was searched for the crate source paths that name the version a crate was built from. We also searched the cargo program of all eight cargo package files, the rust packages of 1.91.1-r2 (x86_64) and 1.91.1-r4 (aarch64), rustc-dev 1.91.1-r0 (aarch64) and rust-clippy 1.91.1-r0 (x86_64), with compressed ELF sections decompressed, and the published debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) for the crate's name as it appears in symbols. The same searches find the crates these programs are built with, for example git2 0.20.2 in /usr/bin/cargo and ruzstd 0.7.3 in the compiler library (librustc_driver). git2 is compiled only into the cargo program (/usr/bin/cargo), as git2 0.20.2 with a statically linked libgit2 1.9.1 from libgit2-sys 0.18.2. A Blame or BlameHunk can only come from libgit2's git_blame_file, and blame_buffer works on such a Blame through git_blame_buffer. Neither is in any cargo build: in all eight cargo package files (1.91.1-r0, -r2, -r3 and -r4, x86_64 and aarch64) the messages of libgit2's blame code ('file too large to blame', 'blob is too large to blame') and git_blame_buffer's argument check text ('buffer && buffer_len') are absent, while the messages and argument check text of the libgit2 remote code cargo uses are present. The published cargo debug symbols (rust-dbg 1.91.1-r0 aarch64 and 1.91.1-r4 x86_64) contain 152 symbols that name git2 and no git_blame function and no git2 blame symbol. The cargo 0.92.0 source (rust-lang/cargo ea2d978) and git2-curl 0.21.0 never use git2's blame API. The 1.91.1-r2 cargo programs keep a table of git2 source file names that includes blame.rs, but no blame code. The vulnerable BlameHunk code is not present in any published build of this owner."
     },
     {
       "vulnerability": {
