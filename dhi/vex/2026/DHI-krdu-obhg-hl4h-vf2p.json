@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:37:28Z",
-  "last_updated": "2026-12-01T14:31:09Z",
-  "version": 9,
+  "last_updated": "2026-12-02T02:51:33Z",
+  "version": 10,
   "statements": [
     {
       "vulnerability": {
@@ -154,7 +154,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2025-26791 (GHSA-vhxf-7vqr-mrjg): DOMPurify before 3.2.4 uses an incorrect regular expression for template literals (TMPLIT_EXPR, which in the affected versions only matches up to a closing brace), which can lead to mutation cross-site scripting. DOMPurify applies that expression only when the caller sets the SAFE_FOR_TEMPLATES option, and the fix in 3.2.4, commit https://github.com/cure53/DOMPurify/commit/d18ffcb554e0001748865da03ac75dd7829f0f02 ('Changed the template literal regex to avoid a config-dependent bypass'), changes only that expression. We read the trixie package index of the DHI Debian repository on 2026-12-01: it publishes 46 grist builds, 1.7.17-0 through 1.7.23-2, each for amd64 and arm64 (92 packages), and no other binary package (no -dbgsym package) for this owner. We read the file list and MD5 sums in the control archive of all 92 packages and fully unpacked 23 of them, each checked against its index checksum: one amd64 package for each distinct set of files under /usr/lib/grist/static and /usr/lib/grist/_build, plus 1.7.21-8 for amd64 and 1.7.23-2 for arm64. Every JavaScript file in the other 69 packages has the same MD5 as a file in one of the unpacked packages; the files that differ are architecture-specific native build outputs, install metadata and Python package metadata. We searched every JavaScript file in the unpacked packages for DOMPurify copies. The hoisted /usr/lib/grist/node_modules/dompurify (3.4.12 in the 1.7.17 builds, 3.4.13 in 1.7.19-2 through 1.7.20-9 and in 1.7.21-3, 3.4.16 in 1.7.20-10 through 1.7.21-2 and in 1.7.21-4, and 3.4.17 from 1.7.21-5 on, each matching npm file for file), which Grist's own web bundles embed (main, form, billing, errorPages and apiconsole), has the fixed expression. Two copies have the unfixed one. The first is DOMPurify 2.5.9 at node_modules/isomorphic-dompurify/node_modules/dompurify in 1.7.19-2 through 1.7.21-2 (3.4.16 in 1.7.21-3; the directory is absent in the other builds). No file loads it: the only references to isomorphic-dompurify in those packages are in README files, its own package.json, the dependency entry in @toast-ui/calendar's package.json, yarn's install metadata and the webpack builds of @toast-ui/calendar, which embed their own DOMPurify. The second is DOMPurify 3.0.6 inside swagger-ui-dist 5.11.0, in swagger-ui-bundle.js (identical in all 92 packages and published as /usr/lib/grist/static/swagger-ui-bundle.js, which Grist's API console page loads) and in swagger-ui-es-bundle.js, which no file loads. That DOMPurify instance is private to the bundle; the bundle's only sanitize call passes a fixed configuration (ADD_ATTR, FORBID_TAGS, ALLOW_DATA_ATTR and FORBID_ATTR) without SAFE_FOR_TEMPLATES, and it never calls setConfig. The DOMPurify 2.3.8 copies embedded in @toast-ui/calendar 2.1.3's dist files (from 1.7.19-2 on, and in static/toastui-calendar.bundle.js) and in the toastui-calendar.min.js that @gristlabs/grist-widget bundles in the 1.7.17 builds contain no template literal expression at all. No build therefore runs the unfixed expression."
     }
   ]
 }
