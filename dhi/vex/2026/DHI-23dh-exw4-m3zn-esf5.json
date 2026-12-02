@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-24T19:38:30Z",
-  "last_updated": "2026-12-02T13:30:14Z",
-  "version": 83,
+  "last_updated": "2026-12-02T17:35:07Z",
+  "version": 86,
   "statements": [
     {
       "vulnerability": {
@@ -111421,6 +111421,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/golang-1.24-dev@1.24.13-r10?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.24-dev@1.24.13-r2?distro=dhi-3.23"
         },
         {
@@ -111460,6 +111463,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r10?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r1?distro=dhi-3.23"
@@ -137050,7 +137056,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-dev@0.20.0-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-dev to 0.20.0-r1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-dev@0.20.0-r1?distro=dhi-3.23"
         },
@@ -137106,7 +137125,8 @@
           "@id": "pkg:apk/dhi/kserve-dev@0.21.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -137136,7 +137156,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-dev@0.20.0-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-dev to 0.20.0-r1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve-dev package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-dev@0.20.0-r1?distro=dhi-3.24"
         },
@@ -137192,7 +137225,8 @@
           "@id": "pkg:apk/dhi/kserve-dev@0.21.0-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve-dev package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -137222,7 +137256,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.20.0-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips-dev to 0.20.0-r1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.20.0-r1?distro=dhi-3.23"
         },
@@ -137278,7 +137325,8 @@
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.21.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -137308,7 +137356,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.20.0-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips-dev to 0.20.0-r1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve-dev package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.20.0-r1?distro=dhi-3.24"
         },
@@ -137364,7 +137425,8 @@
           "@id": "pkg:apk/dhi/kserve-fips-dev@0.21.0-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve-dev package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -137394,7 +137456,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-fips@0.20.0-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips to 0.20.0-r1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-fips@0.20.0-r1?distro=dhi-3.23"
         },
@@ -137450,7 +137525,8 @@
           "@id": "pkg:apk/dhi/kserve-fips@0.21.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -137480,7 +137556,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-fips@0.20.0-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips to 0.20.0-r1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve-fips@0.20.0-r1?distro=dhi-3.24"
         },
@@ -137536,7 +137625,8 @@
           "@id": "pkg:apk/dhi/kserve-fips@0.21.0-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-r1 are affected, builds from 0.20.0-r1 on carry both fixes, and the range ends at 0.20.0-r1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -139270,7 +139360,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve@0.20.0-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve to 0.20.0-r1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve@0.20.0-r1?distro=dhi-3.23"
         },
@@ -139326,7 +139429,8 @@
           "@id": "pkg:apk/dhi/kserve@0.21.0-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.23 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. We downloaded all 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -139356,7 +139460,20 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve@0.20.0-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve to 0.20.0-r1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/kserve@0.20.0-r1?distro=dhi-3.24"
         },
@@ -139412,7 +139529,8 @@
           "@id": "pkg:apk/dhi/kserve@0.21.0-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Alpine 3.24 index of the DHI Alpine repository lists 25 kserve builds as of 2026-12-02, 0.18.0-r0 to the current 0.21.0-r11 (there is no 0.20.0-r5 or 0.20.0-r7), each for x86_64 and aarch64. Each has the same package checksum in the index as the Alpine 3.23 kserve package of the same version and architecture, so it is the same package; we downloaded those 50 packages and checked each one's control checksum against the index. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0, -trimpath and the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-r0 to 0.19.0-r0, Go 1.26.5 in 0.19.0-r1 to 0.20.0-r0, Go 1.26.6 to 1.26.8 in 0.20.0-r1 to 0.20.0-r6 and Go 1.27.1 to 1.27.4 from 0.20.0-r8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-r0 to 0.19.0-r1, 0.57.0 in 0.19.0-r2 and 0.58.0 to 0.62.0 from 0.20.0-r0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on x86_64 and 2128 on aarch64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-r0 ships an unfixed Go release and is affected; 0.20.0-r1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-r1."
     },
     {
       "vulnerability": {
@@ -229781,6 +229899,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-dev@1.4.4-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-dev@1.4.4-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -229822,6 +229943,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-dev@1.4.4-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-dev@1.4.4-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -229863,6 +229987,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-fips-dev@1.4.4-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-fips-dev@1.4.4-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -229904,6 +230031,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-fips-dev@1.4.4-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-fips-dev@1.4.4-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -229945,6 +230075,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-fips@1.4.4-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-fips@1.4.4-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -229986,6 +230119,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4-fips@1.4.4-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4-fips@1.4.4-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -230027,6 +230163,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4@1.4.4-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4@1.4.4-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -230068,6 +230207,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.4@1.4.4-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.4@1.4.4-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -230112,6 +230254,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-dev@1.5.3-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-dev@1.5.3-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -230156,6 +230301,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-dev@1.5.3-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-dev@1.5.3-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -230200,6 +230348,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-fips-dev@1.5.3-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-fips-dev@1.5.3-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -230244,6 +230395,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-fips-dev@1.5.3-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-fips-dev@1.5.3-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -230288,6 +230442,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-fips@1.5.3-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-fips@1.5.3-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -230332,6 +230489,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5-fips@1.5.3-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5-fips@1.5.3-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -230376,6 +230536,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5@1.5.3-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5@1.5.3-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -230420,6 +230583,9 @@
         },
         {
           "@id": "pkg:apk/dhi/runc-static-1.5@1.5.3-r2?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/runc-static-1.5@1.5.3-r3?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -233584,6 +233750,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-dev@4.55-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-dev@4.56-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -233676,6 +233845,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-dev@4.55-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-dev@4.56-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -233768,6 +233940,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-fips-dev@4.55-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-fips-dev@4.56-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -233860,6 +234035,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-fips-dev@4.55-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-fips-dev@4.56-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -233952,6 +234130,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-fips@4.55-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-fips@4.56-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -234044,6 +234225,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs-fips@4.55-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs-fips@4.56-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -234136,6 +234320,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs@4.55-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs@4.56-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -234228,6 +234415,9 @@
         },
         {
           "@id": "pkg:apk/dhi/seaweedfs@4.55-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/seaweedfs@4.56-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -336699,7 +336889,20 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-dev@0.20.0-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-dev to 0.20.0-1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Debian 13 index of the DHI Debian repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-0 to the current 0.21.0-11 (there is no 0.20.0-5 or 0.20.0-7), each for amd64 and arm64; we downloaded all 50 packages and checked each one against the SHA-256 in the index. No debug-symbol package is published for the kserve source. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/kserve-dev@0.20.0-1?distro=dhi-13"
         },
@@ -336755,7 +336958,8 @@
           "@id": "pkg:deb/dhi/kserve-dev@0.21.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Debian 13 index of the DHI Debian repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-0 to the current 0.21.0-11 (there is no 0.20.0-5 or 0.20.0-7), each for amd64 and arm64; we downloaded all 50 packages and checked each one against the SHA-256 in the index. No debug-symbol package is published for the kserve source. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
     },
     {
       "vulnerability": {
@@ -336785,7 +336989,20 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-fips-dev@0.20.0-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips-dev to 0.20.0-1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-1 are affected, builds from 0.20.0-1 on carry both fixes, and the range ends at 0.20.0-1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Debian 13 index of the DHI Debian repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-0 to the current 0.21.0-11 (there is no 0.20.0-5 or 0.20.0-7), each for amd64 and arm64; we downloaded all 50 packages and checked each one against the SHA-256 in the index. No debug-symbol package is published for the kserve source. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/kserve-fips-dev@0.20.0-1?distro=dhi-13"
         },
@@ -336841,7 +337058,8 @@
           "@id": "pkg:deb/dhi/kserve-fips-dev@0.21.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips-dev is built by the same kserve package definition as kserve-dev (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips-dev as for kserve-dev; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips-dev builds before 0.20.0-1 are affected, builds from 0.20.0-1 on carry both fixes, and the range ends at 0.20.0-1, as for kserve-dev. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The Debian 13 index of the DHI Debian repository lists 25 kserve-dev builds as of 2026-12-02, 0.18.0-0 to the current 0.21.0-11 (there is no 0.20.0-5 or 0.20.0-7), each for amd64 and arm64; we downloaded all 50 packages and checked each one against the SHA-256 in the index. No debug-symbol package is published for the kserve source. Each package installs one file, /usr/bin/manager, the KServe controller manager: a statically linked Go program with no program interpreter, built with CGO_ENABLED=0 and without -trimpath or the -w linker flag. Its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
     },
     {
       "vulnerability": {
@@ -336871,7 +337089,20 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-fips@0.20.0-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve-fips to 0.20.0-1 or later.",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-1 are affected, builds from 0.20.0-1 on carry both fixes, and the range ends at 0.20.0-1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The kserve owner covers every package of the kserve source in the Debian 13 index of the DHI Debian repository. As of 2026-12-02 that is, for amd64 and arm64, the kserve and kserve-dev packages, 0.18.0-0 to the current 0.21.0-11 (25 versions; there is no 0.20.0-5 or 0.20.0-7), and kserve-agent, kserve-router, kserve-localmodel and kserve-localmodelnode with their -dev packages, 0.19.0-2 to 0.21.0-11 (20 versions each): 420 packages, which we downloaded and checked against the SHA-256 in the index. No debug-symbol package is published for this source. Each package installs one statically linked Go program with no program interpreter, built with CGO_ENABLED=0: /usr/bin/manager (the KServe controller manager), agent, router, localmodel or localmodelnode; the base packages' programs are built with -trimpath and the -w linker flag, the -dev packages' without either. In each build every program reports the same Go release and golang.org/x/net version, and its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/kserve-fips@0.20.0-1?distro=dhi-13"
         },
@@ -336927,7 +337158,8 @@
           "@id": "pkg:deb/dhi/kserve-fips@0.21.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference, not by a per-build read: in DHI's internal package definitions (not publicly readable), kserve-fips is built by the same kserve package definition as kserve (package/main/kserve/alpine-3.23/0.yaml and .kserve.inc.yaml), as the kserve-fips entry of one build matrix that has had both the kserve and kserve-fips entries since the definition was added on 2026-06-03: the entries share the VERSION and REL counter, the kserve source tag and commit, the golang toolchain package and the Go module pins and replace directives, and differ only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module), a fips140=on GODEBUG value, the package entitlement and the package names; the Debian packages are published from the same builds as the Alpine packages. The security repositories that publish the kserve-fips packages are not readable here. Checked: (1) the same source, toolchain, module pins and replace directives; (2) the shared VERSION and REL counter, so a version string names the same build of the matrix for kserve-fips as for kserve; (3) this CVE is in golang.org/x/net/idna and the net/http client's copy of it, which the FIPS setting does not change. As a check, the public DHI repositories still list early packages built from the kserve-fips entry under the older names agent, router, localmodel and localmodelnode (with -dev packages), 0.18.0-0 to 0.19.0-1 for Debian 13 and 0.18.0-r0 to 0.19.0-r1 for Alpine 3.23 and 3.24 (the Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones); we read all 160 of them (80 Debian and 80 Alpine packages) and checked each against the index. Their Go build information records GOFIPS140=v1.0.0-c2097c7c, the fips140v1.0 build tag and CGO_ENABLED=0, and in each build it lists the same Go release and golang.org/x/net version as the non-FIPS kserve programs of the same version. So kserve-fips builds before 0.20.0-1 are affected, builds from 0.20.0-1 on carry both fixes, and the range ends at 0.20.0-1, as for kserve. The non-FIPS evidence follows. CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The kserve owner covers every package of the kserve source in the Debian 13 index of the DHI Debian repository. As of 2026-12-02 that is, for amd64 and arm64, the kserve and kserve-dev packages, 0.18.0-0 to the current 0.21.0-11 (25 versions; there is no 0.20.0-5 or 0.20.0-7), and kserve-agent, kserve-router, kserve-localmodel and kserve-localmodelnode with their -dev packages, 0.19.0-2 to 0.21.0-11 (20 versions each): 420 packages, which we downloaded and checked against the SHA-256 in the index. No debug-symbol package is published for this source. Each package installs one statically linked Go program with no program interpreter, built with CGO_ENABLED=0: /usr/bin/manager (the KServe controller manager), agent, router, localmodel or localmodelnode; the base packages' programs are built with -trimpath and the -w linker flag, the -dev packages' without either. In each build every program reports the same Go release and golang.org/x/net version, and its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
     },
     {
       "vulnerability": {
@@ -337809,7 +338041,20 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve@0.20.0-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update kserve to 0.20.0-1 or later.",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The kserve owner covers every package of the kserve source in the Debian 13 index of the DHI Debian repository. As of 2026-12-02 that is, for amd64 and arm64, the kserve and kserve-dev packages, 0.18.0-0 to the current 0.21.0-11 (25 versions; there is no 0.20.0-5 or 0.20.0-7), and kserve-agent, kserve-router, kserve-localmodel and kserve-localmodelnode with their -dev packages, 0.19.0-2 to 0.21.0-11 (20 versions each): 420 packages, which we downloaded and checked against the SHA-256 in the index. No debug-symbol package is published for this source. Each package installs one statically linked Go program with no program interpreter, built with CGO_ENABLED=0: /usr/bin/manager (the KServe controller manager), agent, router, localmodel or localmodelnode; the base packages' programs are built with -trimpath and the -w linker flag, the -dev packages' without either. In each build every program reports the same Go release and golang.org/x/net version, and its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-23dh-exw4-m3zn-esf5",
+        "aliases": [
+          "CVE-2026-39821"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/kserve@0.20.0-1?distro=dhi-13"
         },
@@ -337865,7 +338110,8 @@
           "@id": "pkg:deb/dhi/kserve@0.21.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39821 (GO-2026-5026): the idna ToASCII and ToUnicode functions accepted Punycode-encoded labels that decode to an ASCII-only label (ToUnicode('xn--example-.com') returned 'example.com' instead of an error), which can defeat a privilege check made on the ASCII host name. It affects golang.org/x/net/idna, fixed in golang.org/x/net 0.57.0 by commit f05f21be ('idna: reject all-ASCII xn-- labels on all Go versions', CL 796421), and the copy of that package that Go's net/http client uses, fixed in Go 1.25.13 and 1.26.6; on the Go 1.26 release branch the fix is commit a42fec40 ('all: update x/net', CL 799120), which is in go1.26.6 and not in go1.26.5: https://pkg.go.dev/vuln/GO-2026-5026, https://go.dev/issue/78760, https://go.dev/cl/767220, https://go.dev/cl/796421, https://github.com/golang/net/commit/f05f21be5927155a88b371674c298ada54b71cf5, https://github.com/golang/go/commit/a42fec40ab09b138e5cf98395ff24b52487a647d, https://groups.google.com/g/golang-announce/c/iI-mYSI0lu8, https://groups.google.com/g/golang-announce/c/94pEornpRlI . golang.org/x/net 0.56.0 makes this check only when it uses Unicode 16 or later tables, which it selects only for Go 1.27 or later, so a program built with Go 1.26 needs golang.org/x/net 0.57.0. Neither fix adds a GODEBUG setting. The kserve owner covers every package of the kserve source in the Debian 13 index of the DHI Debian repository. As of 2026-12-02 that is, for amd64 and arm64, the kserve and kserve-dev packages, 0.18.0-0 to the current 0.21.0-11 (25 versions; there is no 0.20.0-5 or 0.20.0-7), and kserve-agent, kserve-router, kserve-localmodel and kserve-localmodelnode with their -dev packages, 0.19.0-2 to 0.21.0-11 (20 versions each): 420 packages, which we downloaded and checked against the SHA-256 in the index. No debug-symbol package is published for this source. Each package installs one statically linked Go program with no program interpreter, built with CGO_ENABLED=0: /usr/bin/manager (the KServe controller manager), agent, router, localmodel or localmodelnode; the base packages' programs are built with -trimpath and the -w linker flag, the -dev packages' without either. In each build every program reports the same Go release and golang.org/x/net version, and its Go build information, which has no replace directive for golang.org/x/net and the same Go release and module versions on both architectures (only the GOARCH, GOAMD64 and GOARM64 build settings differ), lists Go 1.26.4 in 0.18.0-0 to 0.19.0-0, Go 1.26.5 in 0.19.0-1 to 0.20.0-0, Go 1.26.6 to 1.26.8 in 0.20.0-1 to 0.20.0-6 and Go 1.27.1 to 1.27.4 from 0.20.0-8, and golang.org/x/net 0.55.0 or 0.56.0 in 0.18.0-0 to 0.19.0-1, 0.57.0 in 0.19.0-2 and 0.58.0 to 0.62.0 from 0.20.0-0. Every program we unpacked links both affected copies: its function table, read from the Go line table, contains golang.org/x/net/idna.(*Profile).process and the net/http client's copy vendor/golang.org/x/net/idna.(*Profile).process, together with net/http.idnaASCII and net/http.(*Transport).RoundTrip. As a check on each fix, the length of each (*Profile).process (from its entry to the next function in the line table) changes where the fix lands: the net/http copy is 2752 bytes on amd64 and 2128 on arm64 in every Go 1.26.4 and 1.26.5 build and 2976 and 2304 with Go 1.26.6 to 1.26.8, and the golang.org/x/net copy is 2656 and 1920 with golang.org/x/net 0.55.0 and 0.56.0 and 2880 and 2112 with 0.57.0 and 0.58.0 in the builds made with Go 1.26. Every build up to 0.20.0-0 ships an unfixed Go release and is affected; 0.20.0-1 is the first build with both Go 1.26.6 or later and golang.org/x/net 0.57.0 or later, and every later build keeps both, so the range is fixed at 0.20.0-1."
     },
     {
       "vulnerability": {
@@ -386979,6 +387225,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.4-dev@1.4.4-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.4-dev@1.4.4-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387020,6 +387269,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.4-fips-dev@1.4.4-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.4-fips-dev@1.4.4-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387061,6 +387313,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.4-fips@1.4.4-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.4-fips@1.4.4-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387102,6 +387357,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.4@1.4.4-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.4@1.4.4-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387146,6 +387404,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.5-dev@1.5.3-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.5-dev@1.5.3-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387190,6 +387451,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.5-fips-dev@1.5.3-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.5-fips-dev@1.5.3-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387234,6 +387498,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.5-fips@1.5.3-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.5-fips@1.5.3-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -387278,6 +387545,9 @@
         },
         {
           "@id": "pkg:deb/dhi/runc-static-1.5@1.5.3-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/runc-static-1.5@1.5.3-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -388921,6 +389191,9 @@
         },
         {
           "@id": "pkg:deb/dhi/seaweedfs-dev@4.55-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/seaweedfs-dev@4.56-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -389013,6 +389286,9 @@
         },
         {
           "@id": "pkg:deb/dhi/seaweedfs-fips-dev@4.55-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/seaweedfs-fips-dev@4.56-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -389105,6 +389381,9 @@
         },
         {
           "@id": "pkg:deb/dhi/seaweedfs-fips@4.55-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/seaweedfs-fips@4.56-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -389197,6 +389476,9 @@
         },
         {
           "@id": "pkg:deb/dhi/seaweedfs@4.55-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/seaweedfs@4.56-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
