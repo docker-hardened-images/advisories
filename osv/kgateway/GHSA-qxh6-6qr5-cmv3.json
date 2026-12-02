@@ -1,0 +1,45 @@
+{
+  "modified": "2026-09-01T17:31:24Z",
+  "published": "2026-09-01T17:31:24Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-qxh6-6qr5-cmv3",
+  "details": "## Summary\r\nThe SDS (Secret Discovery Service) gRPC server that feeds the gateway pod's Envoy its Istio mTLS\r\nmaterial listens on `0.0.0.0:8234` with **no TLS credentials and no authentication interceptor**, and\r\nits `ID()` resolver **ignores the caller's Node identity** and always maps to the single populated\r\nsnapshot — which **inlines the private key**. Because Envoy consumes SDS over `127.0.0.1:8234` (per\r\nthe shipped configmap) and SDS runs as a **per-pod sidecar** on a flat Kubernetes pod network with\r\n**no NetworkPolicy shipped**, any pod that can reach the gateway pod's IP on 8234 can call\r\n`FetchSecrets` and steal the gateway's Istio mTLS private key.\r\n\r\n## Details\r\n\r\n### 1) The gRPC server has no credentials and no auth interceptor\r\n`pkg/sds/server/server.go`:\r\n```go\r\n// grpcOptions (~:33-36) — ONLY MaxConcurrentStreams / MaxRecvMsgSize\r\ngrpcServer := grpc.NewServer(grpcOptions...)   // ~:71  no grpc.Creds(...), no UnaryInterceptor/StreamInterceptor\r\n```\r\nNo transport credentials, no per-peer authentication. Every RPC is served unauthenticated.\r\n\r\n### 2) `ID()` ignores the caller — any client gets the populated snapshot\r\n```go\r\nfunc (s *Server) ID(node *core.Node) string {   // ~:65\r\n  return s.sdsClient                              // returns a fixed key, node is ignored\r\n}\r\n```\r\nEnvoy's SDS protocol keys the snapshot by node id; here every caller resolves to the same\r\n`sdsClient`, so any client receives the one populated snapshot regardless of who they claim to be.\r\n\r\n### 3) The snapshot inlines the private key\r\nThe served `TlsCertificate` includes the private key inline (`server.go` ~:299-303), sourced from the\r\npod's `/etc/istio-certs/{key.pem,cert-chain.pem,root-cert.pem}` — i.e. the gateway pod's **Istio\r\nworkload identity**.\r\n\r\n### 4) Default bind is 0.0.0.0 where loopback suffices\r\n`pkg/sds/run.go` ~:27 defaults the bind to `0.0.0.0:8234`. Envoy connects to `127.0.0.1:8234`\r\n(`constants.go` ~:36 / `configmap.yaml` ~:290-291), so loopback (or a Unix domain socket) would fully\r\nsatisfy the intended same-pod consumer. Binding `0.0.0.0` is unnecessary over-exposure.\r\n\r\n### 5) Reachability: per-pod sidecar, flat pod network, no NetworkPolicy\r\nThe SDS container is a sidecar in the gateway proxy Deployment (`deployment.yaml` ~:162-208), gated by\r\n`gateway.istio.enabled`. Port 8234 is a `containerPort` only — **not** in any Service spec — but on a\r\ndefault Kubernetes pod network every pod IP is mutually routable, and the repo ships **no\r\nNetworkPolicy**. So a malicious/compromised pod can dial `\u003cgateway-pod-IP\u003e:8234` directly.\r\n\r\n### 6) Tests confirm the behavior\r\n`pkg/sds/run_test.go` ~:62-71 shows an unauthenticated `FetchSecrets` succeeding; `server_test.go`\r\n~:190 shows `private_key` present in the response.\r\n\r\n## Impact\r\nAn attacker with any pod on the cluster network (a common post-initial-access position, or a\r\nmalicious workload in a multi-tenant cluster) can `FetchSecrets` from a gateway pod's SDS and obtain\r\nthe gateway's **Istio mTLS private key + cert chain**. With that identity they can impersonate the\r\ngateway to upstream mesh services and forge/MITM mesh traffic that relies on the gateway's mTLS\r\nidentity. No credential is required and the caller's identity is not checked.\r\n\r\n## Proof of concept (benign)\r\nOn a cluster where the gateway is deployed with `istio.enabled=true` and `ISTIO_MTLS_SDS_ENABLED=true`:\r\n1. From an unprivileged pod, resolve the gateway pod IP, then call the SDS with a benign node id:\r\n   `grpcurl -plaintext -d '{\"node\":{\"id\":\"hackchang-poc-marker\"},\"resource_names\":[\"ROOTCA\"]}'\r\n   \u003cgateway-pod-ip\u003e:8234 envoy.service.secret.v3.SecretDiscoveryService/FetchSecrets`\r\n2. Observe a successful response — and, requesting the workload cert resource, a `TlsCertificate`\r\n   whose `private_key` field is populated — despite sending no credentials and an arbitrary node id.\r\nDo not exfiltrate real keys beyond confirming the field is present.\r\n\r\n## Disclosure\r\nReported privately via GitHub Private Vulnerability Reporting by **@hackchang**. Please coordinate a\r\nfix under a 90-day disclosure window; happy to re-test the patch.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.3.8"
+            },
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-qxh6-6qr5-cmv3"
+    }
+  ]
+}

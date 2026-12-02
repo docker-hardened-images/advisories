@@ -1,0 +1,13 @@
+{
+  "modified": "2025-11-19T14:59:52Z",
+  "published": "2025-07-24T20:14:08Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-49gr-cc65-hxgw",
+  "details": "**NOTE**: This does not impact kgateway product itself, just the github project. No action is required from users.\r\n\r\n### Summary\r\nA command injection vulnerability was discovered in the `.github/workflows/cherrypick.yaml` GitHub Actions workflow. Untrusted discussion fields (`title`, `body`, etc.) were directly interpolated into shell commands in a `run:` block. An attacker could craft a malicious GitHub Discussion title or body (e.g., `$(curl ...)`) to execute arbitrary shell commands on the Actions runner.\r\n\r\n### Details\r\nBy dropping a comment in a PR  with the body starting with `/cherrypick ` and then adding commands it's possible to inject malicious code. The injection can be achieve in this part of the workflow.\r\n\r\n```\r\n- name: Extract PR and target branch info\r\n        id: vars\r\n        run: |\r\n          **comment=\"${{ github.event.comment.body }}\"**\r\n          target_branch=$(echo \"$comment\" | awk '{print $2}')\r\n          pr_number=${{ github.event.issue.number }}\r\n```\r\n \r\nIn addition, the GITHUB_TOKEN is set with high permissions:\r\n```\r\n    permissions:\r\n      contents: write\r\n      pull-requests: write\r\n      issues: write\r\n```\r\n\r\n### PoC\r\nTo replicate the vulnerability you can drop a comment in a PR with the following:\r\n`/cherrypick \" \u0026\u0026 curl .... #`\r\n\r\n### Impact\r\nThe impact of this vulnerability is critical due to the high privileges of the GITHUB_TOKEN exfiltrated. An attacker could completely overtake the repository (contents: write) other then create workflows to extracts other secrets from the repository, and create new tags and releases. To prove the impacts we temporarely pushed a new tag poc-v1.1.55 which we removed after 2 minutes.\r\n\r\n\u003cimg width=\"1657\" height=\"361\" alt=\"Screenshot 2025-07-19 at 19 49 15\" src=\"https://github.com/user-attachments/assets/7246b9bf-f269-4d67-aa32-728bc2dbddcd\" /\u003e\r\n\r\nThis could result in:\r\n- Exfiltration of the repository’s `GITHUB_TOKEN` (with write access),\r\n- Unauthorized changes to repository contents, releases, and workflows,\r\n- Exposure of other repository secrets (e.g., Slack, npm tokens).\r\n\r\nKindly reported by @darryk10 @AlbertoPellitteri\r\n",
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-49gr-cc65-hxgw"
+    }
+  ]
+}
