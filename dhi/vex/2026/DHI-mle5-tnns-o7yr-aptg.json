@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:58:00Z",
-  "version": 1,
+  "last_updated": "2026-12-02T04:19:45Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-11414 is an out-of-bounds read in ld when it sets the value of a symbol it has evaluated for a relocation (set_symbol_value in bfd/elflink.c; the CVE record names get_link_hash_entry, a helper set_symbol_value calls in binutils 2.45): when a crafted object's symbol table is unsorted, with a global symbol among the local symbols, ld reads an entry of the input file's sym_hashes array with an index that can lie outside it and dereferences what it read. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33450 (the CVE record cites its second proof-of-concept file, attachment 16361). The fix, commit aeaaa9af6359c8e394ce9cf24911fec4f4d23703 (in binutils 2.46), makes set_symbol_value report a corrupt symbol table and fail the link when the symbol table is unsorted and the target does not allow that. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11414, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Neither build carries the fix: in the source tree each build ships in its binutils-source package, set_symbol_value only asserts that an unsorted symbol table is allowed and then reads sym_hashes[symidx - extsymoff] and follows it (2.44 has no get_link_hash_entry; set_symbol_value indexes the array itself). Linking attachment 16361 with the report's options (--gc-sections --no-print-gc-sections -w), x86_64-linux-gnu-ld.bfd from both builds prints a BFD assertion failure in bfd/elflink.c and ends in a segmentation fault, on amd64 and on arm64, as Debian's binutils 2.44-3 does. On arm64, valgrind with the debug symbols from binutils-x86-64-linux-gnu-dbg places the invalid read in set_symbol_value, called from elf_link_input_bfd, in the loop that follows the hash entry read from sym_hashes. Every published build is affected and no fixed build exists."
     }
   ]
 }

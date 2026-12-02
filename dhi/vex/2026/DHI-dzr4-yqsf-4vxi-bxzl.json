@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "version": 1,
+  "last_updated": "2026-12-02T04:19:40Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-11413 is an out-of-bounds access in ld that the CVE record places in elf_link_add_object_symbols (bfd/elflink.c). The report its fix belongs to, https://sourceware.org/bugzilla/show_bug.cgi?id=33456, shows a crafted object with an empty global symbol name, linked with --version-exports-section symbol --shared, making ld 2.45 write past the end of a heap buffer in bfd_putl64, called from elf_x86_64_finish_dynamic_symbol; the CVE record cites that report's second proof-of-concept file, attachment 16362 (it also links report 33452, a different crash in bfd_elf_gc_record_vtentry). The fix is commit 1108620d7a521f1c85d2f629031ce0fbae14e331, which makes elf_link_add_object_symbols reject an empty global symbol name as a corrupt symbol table, with the follow-up 72efdf166aa0ed72ecc69fc2349af6591a7a19c0 that the CVE record names, which moves that check later; both are in binutils 2.46. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11413, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Neither build carries the fix: in the source tree each build ships in its binutils-source package, elf_link_add_object_symbols has no test for an empty symbol name and bfd/elflink.c has no 'corrupt symbol table' message. The out-of-bounds write reproduces on both builds. Linking attachment 16362 with the report's options, x86_64-linux-gnu-ld.bfd from both builds prints a BFD assertion failure in elf_append_rela (bfd/elflink.c), the check that a relocation fits in its output section, on amd64 and on arm64, as Debian's binutils 2.44-3 does, and exits with status 1 after link errors. On arm64, gdb with the debug symbols from binutils-x86-64-linux-gnu-dbg shows that .rela.got is sized for one 24-byte relocation and that ld appends two to it, the second from elf_x86_64_finish_dynamic_symbol, so ld writes 24 bytes past the end of that section's contents. The contents come from one of BFD's own memory pools, so the write does not crash these builds and valgrind does not report it, but it is the out-of-bounds write the report describes. Every published build is affected and no fixed build exists."
     }
   ]
 }

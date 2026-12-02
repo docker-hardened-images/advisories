@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-02T04:20:02Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-11494 is a crash in ld (a read through a NULL pointer in _bfd_elf_write_section_eh_frame, bfd/elf-eh-frame.c) on a crafted object linked with --version-exports-section symbol --shared; the CVE record places it in _bfd_x86_elf_late_size_sections (bfd/elfxx-x86.c), which can drop the _GLOBAL_OFFSET_TABLE_ symbol and its .got.plt section that a GOT-relative .eh_frame entry still uses. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33499 (proof-of-concept file attachment 16389). The fix, commit b6ac5a8a5b82f0ae6a4642c8d7149b325f4cc60a (in binutils 2.46), keeps _GLOBAL_OFFSET_TABLE_ when the link has dynamic sections and the output .eh_frame section is not empty. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11494, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Both builds carry that commit's change, but it does not stop the reported crash in them. In the source tree each build ships in its binutils-source package, _bfd_x86_elf_late_size_sections has the added test of the output .eh_frame section. Linking attachment 16389 with --version-exports-section symbol --shared, x86_64-linux-gnu-ld.bfd from both builds prints a BFD assertion failure in bfd/elf-eh-frame.c and ends in a segmentation fault, on amd64 and on arm64, as Debian's binutils 2.44-3 does. On arm64, valgrind with the debug symbols from binutils-x86-64-linux-gnu-dbg places the fault in _bfd_elf_write_section_eh_frame, called from elf_link_input_bfd, in the statement that adds the location of _GLOBAL_OFFSET_TABLE_ (its section's output offset and output section address) for a GOT-relative (DW_EH_PE_datarel) entry, reading address 0x30, the same function and fault address as the report. We have not established why the change does not take effect in this 2.44 code. Every published build is affected and no fixed build exists."
     }
   ]
 }

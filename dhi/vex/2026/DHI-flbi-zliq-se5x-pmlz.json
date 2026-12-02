@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:10Z",
-  "last_updated": "2026-12-02T04:02:41Z",
-  "version": 105,
+  "last_updated": "2026-12-02T04:18:58Z",
+  "version": 106,
   "statements": [
     {
       "vulnerability": {
@@ -141406,7 +141406,8 @@
           "@id": "pkg:deb/dhi/cdi-fips@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 is excessive CPU use when go-jose parses a JWK holding a crafted RSA key (https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q: github.com/go-jose/go-jose/v4 up to 4.1.5, fixed in 4.1.6, and github.com/go-jose/go-jose/v3 up to 3.0.5 with no fixed release). The cdi-fips packages for Debian 13 are published only in the DHI Debian security repository, which requires authentication and could not be read for this review, so no build of this owner was inspected. Pending: a read of every published cdi-fips build on both architectures, to place each build by the go-jose versions its programs link. The cdi-fips packages are built from the same source as cdi, in which builds up to 1.66.1-8 link vulnerable go-jose JWK parsing code and builds from 1.66.1-9 carry go-jose v4.1.6, but go-jose is a cryptographic (JOSE signing and encryption) library, code a FIPS build can treat differently, so the FIPS packages are not decided by inference from the non-FIPS result."
     },
     {
       "vulnerability": {
@@ -144138,6 +144139,40 @@
           "@id": "pkg:deb/dhi/cdi@1.66.0-2?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.66.1-8?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update cdi to 1.66.1-9 or later.",
+      "status_notes": "CVE-2026-116587: go-jose did not bound the modulus and primes of an RSA key in a JWK before passing them to crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK, for example one embedded in a JWS header, makes a program that parses it consume excessive CPU (https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q: github.com/go-jose/go-jose/v4 up to 4.1.5, fixed in 4.1.6, and github.com/go-jose/go-jose/v3 up to 3.0.5 with no fixed release). The fix, https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230 (the v4.1.6 release), limits the modulus to MaxRSAModulusBits (4096 by default), checks that p * q equals n, and rejects private keys in JWS and JWE header keys. Debian has not fixed the go-jose packages in trixie and marks them no-DSA as a minor issue (https://security-tracker.debian.org/tracker/CVE-2026-116587). Scope: every package built from the cdi source for Debian 13 in the DHI Debian repository on 2026-12-01: 34 builds, 1.66.0-0 to 1.66.0-2 and 1.66.1-1 to the current 1.66.1-32 (there is no 1.66.1-0 or 1.66.1-5), each published for amd64 and arm64 as 25 packages, 1,700 packages in all, with no debug-symbol packages. The cdi package itself holds only /usr/share/doc/cdi/README. Each of the other 24 (cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-importer, cdi-operator, cdi-source-update-poller, cdi-uploadproxy, cdi-uploadserver, openstack-populator and ovirt-populator, and the -dev package of each) holds one program in /usr/bin, and cdi-cloner and cdi-cloner-dev also hold the shell script /usr/bin/docker-entrypoint.sh. The md5sums files in the control archives of the 1,632 packages that hold a program list 720 distinct programs; we downloaded a package carrying each of them, checked it against its index checksum, and read all 720. All 720 are Go programs built with Go 1.26.6 to 1.26.11. For each we read its Go build information and the function names in its Go line table (.gopclntab), and searched its bytes. This owner is fixed by a dependency upgrade: from build 1.66.1-9 every program that parses JWKs uses go-jose v4.1.6 and no program carries go-jose v3. The programs that list go-jose in their Go build information are cdi-apiserver, cdi-controller, cdi-image-size-detection, cdi-operator and cdi-uploadproxy (go-jose v3.0.5 in builds 1.66.0-0 to 1.66.1-8, v4.1.6 from 1.66.1-9), cdi-importer and cdi-source-update-poller (v3.0.5 in every build to 1.66.1-8, together with v4.1.4 in 1.66.1-1 to 1.66.1-7 and v4.1.6 in 1.66.1-8, and v4.1.6 alone from 1.66.1-9), cdi-uploadserver (v4.1.4 in 1.66.1-1 to 1.66.1-7 and v4.1.6 from 1.66.1-8; none in 1.66.0-0 to 1.66.0-2) and their -dev packages; none lists a replace directive for go-jose. cdi-cloner, cdi-containerimage-server, openstack-populator and ovirt-populator list no go-jose module. In builds 1.66.0-0 to 1.66.1-8, cdi-apiserver, cdi-controller and cdi-uploadproxy and their -dev packages link the JWK parsing code of go-jose v3.0.5 ((*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, which validates RSA private keys), and in builds 1.66.1-1 to 1.66.1-7 cdi-importer, cdi-source-update-poller and cdi-uploadserver and their -dev packages also link that code from go-jose v4.1.4; those builds, 1.66.1-8 included, are affected. From 1.66.1-9 to the current 1.66.1-32, the six programs that link go-jose's JWK parsing code (cdi-apiserver, cdi-controller, cdi-uploadproxy, cdi-importer, cdi-source-update-poller and cdi-uploadserver, and their -dev packages) list go-jose v4.1.6 and no other go-jose module, and each contains the three error messages the fix adds, 'invalid RSA key, modulus too large', 'invalid RSA private key, p * q != n' and 'JWK contains private parameters'; none of the 180 programs that link the JWK parsing code of v3.0.5 or v4.1.4 contains any of them. cdi-image-size-detection and cdi-operator list go-jose but link none of its JWK parsing code. As a positive control, programs built with Go 1.27.1 that call (*JSONWebKey).UnmarshalJSON (CGO_ENABLED=0, -trimpath, -ldflags '-s -w', for linux amd64 and arm64) contain each of the three messages once when built against go-jose v4.1.6 and none when built against v3.0.5 and v4.1.4."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
+        {
           "@id": "pkg:deb/dhi/cdi@1.66.1-10?distro=dhi-13"
         },
         {
@@ -144166,9 +144201,6 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi@1.66.1-19?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/cdi@1.66.1-20?distro=dhi-13"
@@ -144201,9 +144233,6 @@
           "@id": "pkg:deb/dhi/cdi@1.66.1-29?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-2?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/cdi@1.66.1-30?distro=dhi-13"
         },
         {
@@ -144213,25 +144242,11 @@
           "@id": "pkg:deb/dhi/cdi@1.66.1-32?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-7?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/cdi@1.66.1-8?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/cdi@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587: go-jose did not bound the modulus and primes of an RSA key in a JWK before passing them to crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK, for example one embedded in a JWS header, makes a program that parses it consume excessive CPU (https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q: github.com/go-jose/go-jose/v4 up to 4.1.5, fixed in 4.1.6, and github.com/go-jose/go-jose/v3 up to 3.0.5 with no fixed release). The fix, https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230 (the v4.1.6 release), limits the modulus to MaxRSAModulusBits (4096 by default), checks that p * q equals n, and rejects private keys in JWS and JWE header keys. Debian has not fixed the go-jose packages in trixie and marks them no-DSA as a minor issue (https://security-tracker.debian.org/tracker/CVE-2026-116587). Scope: every package built from the cdi source for Debian 13 in the DHI Debian repository on 2026-12-01: 34 builds, 1.66.0-0 to 1.66.0-2 and 1.66.1-1 to the current 1.66.1-32 (there is no 1.66.1-0 or 1.66.1-5), each published for amd64 and arm64 as 25 packages, 1,700 packages in all, with no debug-symbol packages. The cdi package itself holds only /usr/share/doc/cdi/README. Each of the other 24 (cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-importer, cdi-operator, cdi-source-update-poller, cdi-uploadproxy, cdi-uploadserver, openstack-populator and ovirt-populator, and the -dev package of each) holds one program in /usr/bin, and cdi-cloner and cdi-cloner-dev also hold the shell script /usr/bin/docker-entrypoint.sh. The md5sums files in the control archives of the 1,632 packages that hold a program list 720 distinct programs; we downloaded a package carrying each of them, checked it against its index checksum, and read all 720. All 720 are Go programs built with Go 1.26.6 to 1.26.11. For each we read its Go build information and the function names in its Go line table (.gopclntab), and searched its bytes. This owner is fixed by a dependency upgrade: from build 1.66.1-9 every program that parses JWKs uses go-jose v4.1.6 and no program carries go-jose v3. The programs that list go-jose in their Go build information are cdi-apiserver, cdi-controller, cdi-image-size-detection, cdi-operator and cdi-uploadproxy (go-jose v3.0.5 in builds 1.66.0-0 to 1.66.1-8, v4.1.6 from 1.66.1-9), cdi-importer and cdi-source-update-poller (v3.0.5 in every build to 1.66.1-8, together with v4.1.4 in 1.66.1-1 to 1.66.1-7 and v4.1.6 in 1.66.1-8, and v4.1.6 alone from 1.66.1-9), cdi-uploadserver (v4.1.4 in 1.66.1-1 to 1.66.1-7 and v4.1.6 from 1.66.1-8; none in 1.66.0-0 to 1.66.0-2) and their -dev packages; none lists a replace directive for go-jose. cdi-cloner, cdi-containerimage-server, openstack-populator and ovirt-populator list no go-jose module. In builds 1.66.0-0 to 1.66.1-8, cdi-apiserver, cdi-controller and cdi-uploadproxy and their -dev packages link the JWK parsing code of go-jose v3.0.5 ((*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, which validates RSA private keys), and in builds 1.66.1-1 to 1.66.1-7 cdi-importer, cdi-source-update-poller and cdi-uploadserver and their -dev packages also link that code from go-jose v4.1.4; those builds, 1.66.1-8 included, are affected. From 1.66.1-9 to the current 1.66.1-32, the six programs that link go-jose's JWK parsing code (cdi-apiserver, cdi-controller, cdi-uploadproxy, cdi-importer, cdi-source-update-poller and cdi-uploadserver, and their -dev packages) list go-jose v4.1.6 and no other go-jose module, and each contains the three error messages the fix adds, 'invalid RSA key, modulus too large', 'invalid RSA private key, p * q != n' and 'JWK contains private parameters'; none of the 180 programs that link the JWK parsing code of v3.0.5 or v4.1.4 contains any of them. cdi-image-size-detection and cdi-operator list go-jose but link none of its JWK parsing code. As a positive control, programs built with Go 1.27.1 that call (*JSONWebKey).UnmarshalJSON (CGO_ENABLED=0, -trimpath, -ldflags '-s -w', for linux amd64 and arm64) contain each of the three messages once when built against go-jose v4.1.6 and none when built against v3.0.5 and v4.1.4."
     },
     {
       "vulnerability": {

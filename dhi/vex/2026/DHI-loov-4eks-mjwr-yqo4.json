@@ -4,8 +4,37 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-02T04:19:51Z",
+  "version": 2,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-loov-4eks-mjwr-yqo4",
+        "aliases": [
+          "CVE-2025-1148"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update binutils to 2.44-3+deb13u0+dhi9 or later.",
+      "status_notes": "CVE-2025-1148 is a memory leak in ld: the per-output-section arrays that add_link_order_input_section (ld/ldelfgen.c) allocates with xmalloc, while link_order_scan walks the linker's statement list, were never freed. The report, https://sourceware.org/bugzilla/show_bug.cgi?id=32576, and its proof-of-concept file (attachment 15887) show it in binutils 2.43 as 2,080 bytes in 2 blocks allocated by add_link_order_input_section, reached from ldelf_map_segments. Debian lists the CVE as unfixed in trixie and fixed in 2.45-3, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2025-1148); its note says the leaks were fixed on master. This leak was already fixed in binutils 2.44: commit 566c131c6687b5c70398bda016c8f070ba172595 ('output_section_statement leak', January 2025) makes finish_default in ld/ldemul.c free the data of every output section statement, which is where those arrays are kept; ld/ldemul.c has that loop in the binutils 2.44 release and not in 2.43. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Both builds carry that commit: in the source tree each build ships in its binutils-source package, finish_default frees os->data for each output section statement. On arm64, with the debug symbols from binutils-x86-64-linux-gnu-dbg, we linked a minimal x86-64 object (one .text and one .data section) with x86_64-linux-gnu-ld.bfd from each build: gdb shows two arrays allocated in add_link_order_input_section and both freed by finish_default at the end of the link, and valgrind run the same way reports no lost or still-reachable block allocated in ld/ldelfgen.c. The report's file, linked with its -w option, never reaches add_link_order_input_section in these builds (finish_default still runs over all 95 output sections, each with no array to free), so it does not show the leak either way. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
+    },
     {
       "vulnerability": {
         "name": "DHI-loov-4eks-mjwr-yqo4",
@@ -34,24 +63,10 @@
         },
         {
           "@id": "pkg:deb/dhi/binutils@2.44-3%2Bdhi9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2025-1148 is a memory leak in ld: the per-output-section arrays that add_link_order_input_section (ld/ldelfgen.c) allocates with xmalloc, while link_order_scan walks the linker's statement list, were never freed. The report, https://sourceware.org/bugzilla/show_bug.cgi?id=32576, and its proof-of-concept file (attachment 15887) show it in binutils 2.43 as 2,080 bytes in 2 blocks allocated by add_link_order_input_section, reached from ldelf_map_segments. Debian lists the CVE as unfixed in trixie and fixed in 2.45-3, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2025-1148); its note says the leaks were fixed on master. This leak was already fixed in binutils 2.44: commit 566c131c6687b5c70398bda016c8f070ba172595 ('output_section_statement leak', January 2025) makes finish_default in ld/ldemul.c free the data of every output section statement, which is where those arrays are kept; ld/ldemul.c has that loop in the binutils 2.44 release and not in 2.43. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Both builds carry that commit: in the source tree each build ships in its binutils-source package, finish_default frees os->data for each output section statement. On arm64, with the debug symbols from binutils-x86-64-linux-gnu-dbg, we linked a minimal x86-64 object (one .text and one .data section) with x86_64-linux-gnu-ld.bfd from each build: gdb shows two arrays allocated in add_link_order_input_section and both freed by finish_default at the end of the link, and valgrind run the same way reports no lost or still-reachable block allocated in ld/ldelfgen.c. The report's file, linked with its -w option, never reaches add_link_order_input_section in these builds (finish_default still runs over all 95 output sections, each with no array to free), so it does not show the leak either way. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
     }
   ]
 }
