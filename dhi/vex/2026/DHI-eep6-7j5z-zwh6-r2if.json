@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-02T00:09:33Z",
-  "version": 46,
+  "last_updated": "2026-12-02T15:55:07Z",
+  "version": 47,
   "statements": [
     {
       "vulnerability": {
@@ -5781,6 +5781,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/golang-1.24-dev@1.24.13-r10?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.24-dev@1.24.13-r2?distro=dhi-3.23"
         },
         {
@@ -5820,6 +5823,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r10?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.24@1.24.13-r1?distro=dhi-3.23"
@@ -16017,7 +16023,9 @@
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): in golang.org/x/crypto/ssh, a server that used ServerConfig.VerifiedPublicKeyCallback did not enforce a source-address critical option in the permissions that callback returned, so a client could authenticate from an address the option did not allow; this is a gap left by the fix for CVE-2024-45337. golang.org/x/crypto from v0.43.0, which added VerifiedPublicKeyCallback, and before v0.52.0 is affected; the fix, https://go.dev/cl/781642 (https://github.com/golang/crypto/commit/533fb3f7e4a5ae23f69d1837cd851d35ff5b76ce ), is first released in v0.52.0: https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570, https://groups.google.com/g/golang-announce/c/a082jnz-LvI . The entry points OSV lists are NewServerConn and (*connection).serverAuthenticate in golang.org/x/crypto/ssh. Debian tracks golang-go.crypto as open and not scheduled for a security update in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46595), so this decision rests on our own inspection of the shipped programs. We read every metrics-server-dev package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-02 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages). Each package was downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. In every build both architectures record the same Go release and the same build settings apart from GOARCH, GOAMD64 and GOARM64. The Go build information lists golang.org/x/crypto v0.45.0 in 0.8.1-r0 to 0.8.1-r3, v0.49.0 in 0.8.1-r4 and 0.8.1-r5, v0.50.0 in 0.8.1-r6 to 0.8.1-r8, v0.52.0 in 0.8.1-r9 and 0.8.1-r10, v0.53.0 in 0.8.1-r11 to 0.9.0-r0, v0.54.0 in 0.9.0-r1, v0.55.0 in 0.9.0-r2 to 0.9.0-r5, v0.56.0 in 0.9.0-r6, v0.57.0 in 0.9.0-r7 to 0.9.0-r9 and v0.58.0 in 0.9.0-r10 to 0.9.1-r2, the same version on both architectures in every build. In the function-name table the Go linker writes into each program (its pclntab), the only golang.org/x/crypto package with functions is cryptobyte (the standard library's own copies under vendor/golang.org/x/crypto were left out), and no build has any function from golang.org/x/crypto/ssh or its subpackages (ssh/agent, ssh/knownhosts). A byte search of each whole program, which also covers the names of inlined functions, finds no golang.org/x/crypto/ssh string. Positive control: the same reader finds runtime.main and golang.org/x/crypto/cryptobyte functions in every build, and it finds golang.org/x/crypto/ssh.NewServerConn and golang.org/x/crypto/ssh.(*connection).serverAuthenticate in test programs we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64 against golang.org/x/crypto v0.50.0 that call ssh.NewServerConn, and the byte search finds golang.org/x/crypto/ssh in them. The SSH package is not compiled into any published build of this package, including the builds whose golang.org/x/crypto version is before v0.52.0, so the vulnerable server code is not present."
     },
     {
       "vulnerability": {
@@ -16115,7 +16123,8 @@
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): a golang.org/x/crypto/ssh server using VerifiedPublicKeyCallback did not enforce a source-address critical option (https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570); it is fixed in golang.org/x/crypto v0.52.0. The metrics-server-fips-dev packages for Alpine 3.23 are the FIPS variant of metrics-server-dev, built from the same metrics-server source, but they are published in the DHI security repository, which is not readable here, so no metrics-server-fips-dev build has been inspected for this advisory; this advisory is in golang.org/x/crypto, a cryptographic library, so the decision made for the metrics-server-dev packages is not carried over by inference. Pending: whether any golang.org/x/crypto/ssh code is linked into each build, read from every published metrics-server-fips-dev build for Alpine 3.23 (x86_64 and aarch64)."
     },
     {
       "vulnerability": {
@@ -16213,7 +16222,8 @@
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): a golang.org/x/crypto/ssh server using VerifiedPublicKeyCallback did not enforce a source-address critical option (https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570); it is fixed in golang.org/x/crypto v0.52.0. The metrics-server-fips packages for Alpine 3.23 are the FIPS variant of metrics-server, built from the same metrics-server source, but they are published in the DHI security repository, which is not readable here, so no metrics-server-fips build has been inspected for this advisory; this advisory is in golang.org/x/crypto, a cryptographic library, so the decision made for the metrics-server packages is not carried over by inference. Pending: whether any golang.org/x/crypto/ssh code is linked into each build, read from every published metrics-server-fips build for Alpine 3.23 (x86_64 and aarch64)."
     },
     {
       "vulnerability": {
@@ -16311,7 +16321,9 @@
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): in golang.org/x/crypto/ssh, a server that used ServerConfig.VerifiedPublicKeyCallback did not enforce a source-address critical option in the permissions that callback returned, so a client could authenticate from an address the option did not allow; this is a gap left by the fix for CVE-2024-45337. golang.org/x/crypto from v0.43.0, which added VerifiedPublicKeyCallback, and before v0.52.0 is affected; the fix, https://go.dev/cl/781642 (https://github.com/golang/crypto/commit/533fb3f7e4a5ae23f69d1837cd851d35ff5b76ce ), is first released in v0.52.0: https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570, https://groups.google.com/g/golang-announce/c/a082jnz-LvI . The entry points OSV lists are NewServerConn and (*connection).serverAuthenticate in golang.org/x/crypto/ssh. Debian tracks golang-go.crypto as open and not scheduled for a security update in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46595), so this decision rests on our own inspection of the shipped programs. We read every metrics-server package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-02 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages). Each package was downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. In every build both architectures record the same Go release and the same build settings apart from GOARCH, GOAMD64 and GOARM64. The Go build information lists golang.org/x/crypto v0.45.0 in 0.8.1-r0 to 0.8.1-r3, v0.49.0 in 0.8.1-r4 and 0.8.1-r5, v0.50.0 in 0.8.1-r6 to 0.8.1-r8, v0.52.0 in 0.8.1-r9 and 0.8.1-r10, v0.53.0 in 0.8.1-r11 to 0.9.0-r0, v0.54.0 in 0.9.0-r1, v0.55.0 in 0.9.0-r2 to 0.9.0-r5, v0.56.0 in 0.9.0-r6, v0.57.0 in 0.9.0-r7 to 0.9.0-r9 and v0.58.0 in 0.9.0-r10 to 0.9.1-r2, the same version on both architectures in every build. In the function-name table the Go linker writes into each program (its pclntab), the only golang.org/x/crypto package with functions is cryptobyte (the standard library's own copies under vendor/golang.org/x/crypto were left out), and no build has any function from golang.org/x/crypto/ssh or its subpackages (ssh/agent, ssh/knownhosts). A byte search of each whole program, which also covers the names of inlined functions, finds no golang.org/x/crypto/ssh string. Positive control: the same reader finds runtime.main and golang.org/x/crypto/cryptobyte functions in every build, and it finds golang.org/x/crypto/ssh.NewServerConn and golang.org/x/crypto/ssh.(*connection).serverAuthenticate in test programs we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64 against golang.org/x/crypto v0.50.0 that call ssh.NewServerConn, and the byte search finds golang.org/x/crypto/ssh in them. The SSH package is not compiled into any published build of this package, including the builds whose golang.org/x/crypto version is before v0.52.0, so the vulnerable server code is not present."
     },
     {
       "vulnerability": {
@@ -37822,7 +37834,9 @@
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): in golang.org/x/crypto/ssh, a server that used ServerConfig.VerifiedPublicKeyCallback did not enforce a source-address critical option in the permissions that callback returned, so a client could authenticate from an address the option did not allow; this is a gap left by the fix for CVE-2024-45337. golang.org/x/crypto from v0.43.0, which added VerifiedPublicKeyCallback, and before v0.52.0 is affected; the fix, https://go.dev/cl/781642 (https://github.com/golang/crypto/commit/533fb3f7e4a5ae23f69d1837cd851d35ff5b76ce ), is first released in v0.52.0: https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570, https://groups.google.com/g/golang-announce/c/a082jnz-LvI . The entry points OSV lists are NewServerConn and (*connection).serverAuthenticate in golang.org/x/crypto/ssh. Debian tracks golang-go.crypto as open and not scheduled for a security update in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46595), so this decision rests on our own inspection of the shipped programs. We checked every metrics-server-dev package listed in the Debian 13 index of the DHI Debian repository, which on 2026-12-02 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, amd64 and arm64 (46 packages). Each package was downloaded in full and checked against the SHA256 in the index; its data archive holds only /usr/bin/metrics-server and the directories above it, and that program has the same MD5 as the program in the Alpine 3.23 metrics-server-dev package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, amd64 is x86_64 and arm64 is aarch64), which we downloaded, checked against the index and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. In every build both architectures record the same Go release and the same build settings apart from GOARCH, GOAMD64 and GOARM64. The Go build information lists golang.org/x/crypto v0.50.0 in 0.8.1-6 to 0.8.1-8, v0.52.0 in 0.8.1-9 and 0.8.1-10, v0.53.0 in 0.8.1-11 to 0.9.0-0, v0.54.0 in 0.9.0-1, v0.55.0 in 0.9.0-2 to 0.9.0-5, v0.56.0 in 0.9.0-6, v0.57.0 in 0.9.0-7 to 0.9.0-9 and v0.58.0 in 0.9.0-10 to 0.9.1-2, the same version on both architectures in every build. In the function-name table the Go linker writes into each program (its pclntab), the only golang.org/x/crypto package with functions is cryptobyte (the standard library's own copies under vendor/golang.org/x/crypto were left out), and no build has any function from golang.org/x/crypto/ssh or its subpackages (ssh/agent, ssh/knownhosts). A byte search of each whole program, which also covers the names of inlined functions, finds no golang.org/x/crypto/ssh string. Positive control: the same reader finds runtime.main and golang.org/x/crypto/cryptobyte functions in every build, and it finds golang.org/x/crypto/ssh.NewServerConn and golang.org/x/crypto/ssh.(*connection).serverAuthenticate in test programs we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64 against golang.org/x/crypto v0.50.0 that call ssh.NewServerConn, and the byte search finds golang.org/x/crypto/ssh in them. The SSH package is not compiled into any published build of this package, including the builds whose golang.org/x/crypto version is before v0.52.0, so the vulnerable server code is not present."
     },
     {
       "vulnerability": {
@@ -37902,7 +37916,8 @@
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): a golang.org/x/crypto/ssh server using VerifiedPublicKeyCallback did not enforce a source-address critical option (https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570); it is fixed in golang.org/x/crypto v0.52.0. The metrics-server-fips-dev packages for Debian 13 are the FIPS variant of metrics-server-dev, built from the same metrics-server source, but they are published in the DHI security repository, which is not readable here, so no metrics-server-fips-dev build has been inspected for this advisory; this advisory is in golang.org/x/crypto, a cryptographic library, so the decision made for the metrics-server-dev packages is not carried over by inference. Pending: whether any golang.org/x/crypto/ssh code is linked into each build, read from every published metrics-server-fips-dev build for Debian 13 (amd64 and arm64)."
     },
     {
       "vulnerability": {
@@ -37982,7 +37997,8 @@
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): a golang.org/x/crypto/ssh server using VerifiedPublicKeyCallback did not enforce a source-address critical option (https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570); it is fixed in golang.org/x/crypto v0.52.0. The metrics-server-fips packages for Debian 13 are the FIPS variant of metrics-server, built from the same metrics-server source, but they are published in the DHI security repository, which is not readable here, so no metrics-server-fips build has been inspected for this advisory; this advisory is in golang.org/x/crypto, a cryptographic library, so the decision made for the metrics-server packages is not carried over by inference. Pending: whether any golang.org/x/crypto/ssh code is linked into each build, read from every published metrics-server-fips build for Debian 13 (amd64 and arm64)."
     },
     {
       "vulnerability": {
@@ -38062,7 +38078,9 @@
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46595 (GO-2026-5023, GHSA-x527-x647-q7gg): in golang.org/x/crypto/ssh, a server that used ServerConfig.VerifiedPublicKeyCallback did not enforce a source-address critical option in the permissions that callback returned, so a client could authenticate from an address the option did not allow; this is a gap left by the fix for CVE-2024-45337. golang.org/x/crypto from v0.43.0, which added VerifiedPublicKeyCallback, and before v0.52.0 is affected; the fix, https://go.dev/cl/781642 (https://github.com/golang/crypto/commit/533fb3f7e4a5ae23f69d1837cd851d35ff5b76ce ), is first released in v0.52.0: https://pkg.go.dev/vuln/GO-2026-5023, https://go.dev/issue/79570, https://groups.google.com/g/golang-announce/c/a082jnz-LvI . The entry points OSV lists are NewServerConn and (*connection).serverAuthenticate in golang.org/x/crypto/ssh. Debian tracks golang-go.crypto as open and not scheduled for a security update in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46595), so this decision rests on our own inspection of the shipped programs. We checked every metrics-server package listed in the Debian 13 index of the DHI Debian repository, which on 2026-12-02 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, amd64 and arm64 (46 packages). Each package was downloaded in full and checked against the SHA256 in the index; its data archive holds only /usr/bin/metrics-server and the directories above it, and that program has the same MD5 as the program in the Alpine 3.23 metrics-server package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, amd64 is x86_64 and arm64 is aarch64), which we downloaded, checked against the index and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. In every build both architectures record the same Go release and the same build settings apart from GOARCH, GOAMD64 and GOARM64. The Go build information lists golang.org/x/crypto v0.50.0 in 0.8.1-6 to 0.8.1-8, v0.52.0 in 0.8.1-9 and 0.8.1-10, v0.53.0 in 0.8.1-11 to 0.9.0-0, v0.54.0 in 0.9.0-1, v0.55.0 in 0.9.0-2 to 0.9.0-5, v0.56.0 in 0.9.0-6, v0.57.0 in 0.9.0-7 to 0.9.0-9 and v0.58.0 in 0.9.0-10 to 0.9.1-2, the same version on both architectures in every build. In the function-name table the Go linker writes into each program (its pclntab), the only golang.org/x/crypto package with functions is cryptobyte (the standard library's own copies under vendor/golang.org/x/crypto were left out), and no build has any function from golang.org/x/crypto/ssh or its subpackages (ssh/agent, ssh/knownhosts). A byte search of each whole program, which also covers the names of inlined functions, finds no golang.org/x/crypto/ssh string. Positive control: the same reader finds runtime.main and golang.org/x/crypto/cryptobyte functions in every build, and it finds golang.org/x/crypto/ssh.NewServerConn and golang.org/x/crypto/ssh.(*connection).serverAuthenticate in test programs we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64 against golang.org/x/crypto v0.50.0 that call ssh.NewServerConn, and the byte search finds golang.org/x/crypto/ssh in them. The SSH package is not compiled into any published build of this package, including the builds whose golang.org/x/crypto version is before v0.52.0, so the vulnerable server code is not present."
     },
     {
       "vulnerability": {
