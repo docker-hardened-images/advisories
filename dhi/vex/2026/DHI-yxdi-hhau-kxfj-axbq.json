@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "last_updated": "2026-12-02T10:02:58Z",
-  "version": 55,
+  "last_updated": "2026-12-02T10:48:20Z",
+  "version": 56,
   "statements": [
     {
       "vulnerability": {
@@ -2826,7 +2826,20 @@
         },
         {
           "@id": "pkg:apk/dhi/mapbox-mcp@0.17.0-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update mapbox-mcp to 0.18.0-r0 or later.",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the DHI Alpine 3.23 package index listed 19 mapbox-mcp builds, 0.14.0-r1 through 0.18.1-r1, each for x86_64 and aarch64 (38 packages), and no other package of this origin; we downloaded all 38, checked each against the index and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-r1 through 0.16.0-r3, 4.6.6 in 0.16.0-r4 through 0.17.0-r0, and 4.6.7 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-r1 through 0.16.0-r6 and 2.0.3 in 0.17.0-r0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-r4 through 0.17.0-r0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-r0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-yxdi-hhau-kxfj-axbq",
+        "aliases": [
+          "CVE-2023-54404"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/mapbox-mcp@0.18.0-r0?distro=dhi-3.23"
         },
@@ -2837,7 +2850,8 @@
           "@id": "pkg:apk/dhi/mapbox-mcp@0.18.1-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the DHI Alpine 3.23 package index listed 19 mapbox-mcp builds, 0.14.0-r1 through 0.18.1-r1, each for x86_64 and aarch64 (38 packages), and no other package of this origin; we downloaded all 38, checked each against the index and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-r1 through 0.16.0-r3, 4.6.6 in 0.16.0-r4 through 0.17.0-r0, and 4.6.7 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-r1 through 0.16.0-r6 and 2.0.3 in 0.17.0-r0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-r4 through 0.17.0-r0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-r0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
     },
     {
       "vulnerability": {
@@ -2894,7 +2908,20 @@
         },
         {
           "@id": "pkg:apk/dhi/mapbox-mcp@0.17.0-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update mapbox-mcp to 0.18.0-r0 or later.",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the DHI Alpine 3.24 package index listed the same 19 mapbox-mcp builds, 0.14.0-r1 through 0.18.1-r1, each for x86_64 and aarch64 (38 packages), and no other package of this origin. Each has the same index checksum, which covers the package's data hash, as the Alpine 3.23 package of the same version and architecture, so the two releases ship the same files; we downloaded all 38 Alpine 3.23 packages, checked each against the index and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-r1 through 0.16.0-r3, 4.6.6 in 0.16.0-r4 through 0.17.0-r0, and 4.6.7 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-r1 through 0.16.0-r6 and 2.0.3 in 0.17.0-r0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-r4 through 0.17.0-r0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-r0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-yxdi-hhau-kxfj-axbq",
+        "aliases": [
+          "CVE-2023-54404"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/mapbox-mcp@0.18.0-r0?distro=dhi-3.24"
         },
@@ -2905,7 +2932,8 @@
           "@id": "pkg:apk/dhi/mapbox-mcp@0.18.1-r1?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the DHI Alpine 3.24 package index listed the same 19 mapbox-mcp builds, 0.14.0-r1 through 0.18.1-r1, each for x86_64 and aarch64 (38 packages), and no other package of this origin. Each has the same index checksum, which covers the package's data hash, as the Alpine 3.23 package of the same version and architecture, so the two releases ship the same files; we downloaded all 38 Alpine 3.23 packages, checked each against the index and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-r1 through 0.16.0-r3, 4.6.6 in 0.16.0-r4 through 0.17.0-r0, and 4.6.7 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-r1 through 0.16.0-r6 and 2.0.3 in 0.17.0-r0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-r0, 0.18.1-r0 and 0.18.1-r1 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-r4 through 0.17.0-r0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-r0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
     },
     {
       "vulnerability": {
@@ -5945,7 +5973,20 @@
         },
         {
           "@id": "pkg:deb/dhi/mapbox-mcp@0.17.0-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update mapbox-mcp to 0.18.0-0 or later.",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the trixie package index of the DHI Debian repository listed 12 mapbox-mcp builds, 0.14.0-0 through 0.18.1-0, each for amd64 and arm64 (24 packages), and no other binary package and no debug-symbol package for this owner; we downloaded all 24, checked each against its index checksum and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-0 through 0.16.0-1, 4.6.6 in 0.16.0-2 through 0.17.0-0, and 4.6.7 in 0.18.0-0 and 0.18.1-0. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-0 through 0.16.0-3 and 2.0.3 in 0.17.0-0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-0 and 0.18.1-0 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-2 through 0.17.0-0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-yxdi-hhau-kxfj-axbq",
+        "aliases": [
+          "CVE-2023-54404"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/mapbox-mcp@0.18.0-0?distro=dhi-13"
         },
@@ -5953,7 +5994,8 @@
           "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2023-54404 (zod can exhaust memory while validating oversized constrained arrays, sets and maps) is in the zod npm package before 4.6.6: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5. Its CNA, VulnCheck, rejected the CVE record on 2026-10-28 as expected validator behaviour rather than a defect in zod (https://www.cve.org/CVERecord?id=CVE-2023-54404), but the GitHub advisory still lists zod before 4.6.6 as affected and 4.6.6 as patched, so this decision follows that range. The fix is https://github.com/colinhacks/zod/pull/6652, released in 4.6.6 as commit a0ebf970: array, set and map size bounds (.max(), .length(), .size()) are checked before the elements are parsed. On 2026-12-02 the trixie package index of the DHI Debian repository listed 12 mapbox-mcp builds, 0.14.0-0 through 0.18.1-0, each for amd64 and arm64 (24 packages), and no other binary package and no debug-symbol package for this owner; we downloaded all 24, checked each against its index checksum and unpacked them. Each package holds the Mapbox MCP server, a Node.js application, under /usr/lib/mapbox-mcp: its package.json, the compiled server in dist and its npm dependencies in node_modules. Every build ships one zod package, at /usr/lib/mapbox-mcp/node_modules/zod, identical file for file to the npm release its package.json names: 4.3.6 in 0.14.0-0 through 0.16.0-1, 4.6.6 in 0.16.0-2 through 0.17.0-0, and 4.6.7 in 0.18.0-0 and 0.18.1-0. 4.6.6 and 4.6.7 apply the size bound in v4/core/schemas.cjs before element parsing (capSize, added by a0ebf970); 4.3.6 has no such check. Every build also ships @modelcontextprotocol/ext-apps, whose dist/src/app-with-deps.js and dist/src/react/react-with-deps.js bundle their own copy of zod, as the zod version object inside them shows: ext-apps 1.5.0 in 0.14.0-0 through 0.16.0-3 and 2.0.3 in 0.17.0-0 bundle zod 4.3.5 and have no size-cap check, and 2.0.4 in 0.18.0-0 and 0.18.1-0 bundles zod 4.6.6 with the size-cap check (a minified capSize that compares the value's size with the smallest size bound before any element is parsed). Those two files are ext-apps' app and React entry points bundled with their dependencies, published as its app-with-deps and react-with-deps exports; the server imports only @modelcontextprotocol/ext-apps/server, and no file outside ext-apps refers to them, so the server does not load them. Other files that mention ZodArray (the server's .d.ts files, @modelcontextprotocol/sdk or core, zod-to-json-schema) refer to zod and contain no copy of it. Because 0.16.0-2 through 0.17.0-0 still ship the unfixed zod 4.3.5 inside those bundles, they are kept on the affected side even though the zod package they load is 4.6.6: 0.18.0-0 is the first build in which every zod copy is 4.6.6 or later, and every earlier build ships an unfixed one."
     },
     {
       "vulnerability": {
