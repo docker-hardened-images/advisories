@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T06:02:03Z",
-  "last_updated": "2026-12-02T14:40:28Z",
-  "version": 4,
+  "last_updated": "2026-12-02T23:22:18Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -608,7 +608,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137200 (GHSA-v775-f652-7rv6, https://github.com/socketio/socket.io/security/advisories/GHSA-v775-f652-7rv6) is a denial of service in the Engine.IO server (the engine.io npm package): when Engine.IO is attached to an HTTP server with the websocket transport enabled, Server.attach() adds an 'upgrade' listener that, for an upgrade request to a path Engine.IO does not serve, waits for the destroy timeout before adding an error listener to the socket, so a client that resets the connection first raises an unhandled ECONNRESET error that crashes the process. It affects engine.io before 6.6.12 and is fixed in 6.6.12 by commit https://github.com/socketio/socket.io/commit/f8e8746492f4118c7ef6a40e51f9c26fdc3ecc31, which changes only that listener in Server.attach() (packages/engine.io/lib/server.ts). We read the trixie package index of the DHI Debian repository on 2026-12-02: it publishes 46 grist builds, 1.7.17-0 through 1.7.23-2, each for amd64 and arm64 (92 packages), and no other binary package (no -dbgsym package) for this owner. We read the file list and MD5 sums in the control archive of all 92 packages and fully unpacked 21 of them, each checked against its index checksum: 1.7.21-3 for arm64 and 1.7.17-0, 1.7.17-4, 1.7.17-6, 1.7.19-2, 1.7.19-5, 1.7.19-6, 1.7.20-0, 1.7.20-7, 1.7.20-10, 1.7.21-0, 1.7.21-2, 1.7.21-4, 1.7.21-8, 1.7.21-9, 1.7.22-1, 1.7.22-2, 1.7.22-6, 1.7.22-12, 1.7.22-16 and 1.7.23-2 for amd64, chosen so that every file named .js, .mjs, .cjs, .ts, .json, .map or .html in the other 71 packages has the same MD5 as a file in one of the unpacked packages. Every package ships one copy of engine.io, at /usr/lib/grist/node_modules/engine.io, whose own files (leaving aside its nested node_modules dependencies) match the npm release of its version file for file: 6.6.7 in 1.7.17-0 through 1.7.20-9 and 6.6.10 from 1.7.20-10 on. Both carry the unfixed listener in build/server.js, so the vulnerable code ships in every build. In every unpacked package the only JavaScript file that requires engine.io is Grist's /usr/lib/grist/_build/app/server/lib/GristSocketServer.js, which has the same MD5 in all 92 packages; no file under /usr/lib/grist/node_modules requires it. That file creates the Engine.IO server with transports set to polling only and allowUpgrades false, never calls attach() on it, and passes it only long-polling HTTP requests through handleRequest(); WebSocket upgrades go to the ws library instead. attach() is the only place the vulnerable listener is added, and it adds it only when the websocket transport is enabled. We ran the advisory's proof of concept under Node.js 24.23.0 on linux/amd64 and linux/arm64 against the engine.io copy from the 1.7.23-2 package: with the server set up as GristSocketServer.js sets it up, Engine.IO added no upgrade listener and the process kept running after the reset; with attach() and default options, as a positive control, the same request crashed the process with an unhandled ECONNRESET error event. So the vulnerable code is present but never runs in this owner. The Debian security tracker assigns no source package to this CVE (https://security-tracker.debian.org/tracker/CVE-2026-137200)."
     },
     {
       "vulnerability": {
