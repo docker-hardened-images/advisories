@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-02T09:39:38Z",
-  "version": 276,
+  "last_updated": "2026-12-02T10:22:28Z",
+  "version": 277,
   "statements": [
     {
       "vulnerability": {
@@ -22734,7 +22734,9 @@
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010022 is a stack-protector bypass in the GNU C Library (glibc) thread library (nptl): the thread control block that holds the stack-protector guard value sits in the same memory mapping as a thread's stack, so a stack buffer overflow in a thread can overwrite the guard and defeat the stack protector (https://security-tracker.debian.org/tracker/CVE-2019-1010022, upstream report https://sourceware.org/bugzilla/show_bug.cgi?id=22850). Debian lists glibc in trixie as unfixed with urgency unimportant; this decision does not rest on that. This package does not contain glibc's C library, thread library or dynamic loader. Checked the contents of all 77 git-mcp packages published in the DHI Debian repository by 2026-12-02: 2026.7.10-0 to 2026.7.10-5, 2026.8.18-0 to 2026.8.18-2 and 2026.8.31-0 to the current 2026.8.31-29, for amd64 and arm64 (2026.8.31-18 is published for arm64 only, and no debug-symbol packages are published for it). Each holds the Git MCP server Python application in a virtual environment under /usr/lib/git-mcp, with no Python interpreter binary of its own: the environment's python link points to /usr/bin/python3.14, which ships in the separate python-3.14-minimal package (built from the python-3.14 source and pulled in through this package's python-3.14 dependency), and the git program it runs comes from the separate git package. Its ELF files are four Python extension modules in every package, from cffi, cryptography, pydantic-core and rpds-py. All four are shared objects with libc.so.6 in NEEDED; none lacks it and none has a program interpreter. The other executable files are eight Python console-script launchers in /usr/lib/git-mcp/bin. A check of the leading bytes of every file found no static archive, no PE or Mach-O file and no zip, wheel, jar, tar, gzip, xz, bzip2 or zstd file, and no package contains a file named like libc.so, libc.a, ld-linux, libpthread, ldd or ldconfig. The symbol tables of the cffi, cryptography and rpds-py modules define _init and _fini, and on arm64 call_weak_fn, which come from glibc's crti.o and crtn.o startup objects, which the GCC compiler driver links into a shared library by default (these modules come from upstream manylinux wheels, and each module's .comment section names the GCC release that built part of it) (the pydantic-core module is stripped and has only its dynamic symbol table). None of the modules defines or imports __stack_chk_guard, __pointer_chk_guard, __libc_stack_end, _dl_start, _dl_allocate_tls or _rtld_global, and none contains the 'GNU C Library' banner string, while every one of them carries GLIBC_2 symbol-version strings and its PyInit_ entry point (the positive controls for the same searches). The cryptography module imports pthread_create, which it gets at run time from libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
