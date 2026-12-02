@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-02T07:40:26Z",
+  "published": "2026-12-02T07:40:26Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5vh9-3jwq-3qq4",
+  "details": "### Summary\n\nConnaisseur did not validate image references in some Kubernetes UPDATE admission requests when the existing resource has a deletionTimestamp.\n\n### Details\n\nFollowing #2053 (PR #2073), `internal/handler/mutate.go:190-197` returns `Allowed: true` immediately for any `UPDATE` request where `aro.OldObj.Deleted` is true `(deletionTimestamp != nil)`, without checking whether image references changed between `oldObject` and `object`.\r\n \r\n```\r\nif aro.OldObj.Deleted {\r\n    logrus.Infof(\"skipped validation on update request for %s resource '%s' already marked for deletion\", aro.OldObj.Kind, aro.OldObj.Name)\r\n    ...return \u0026admission.AdmissionResponse{UID: ar.Request.UID, Allowed: true}, notificationValues}\r\n```\r\n \r\nAs a result, an `UPDATE` against a resource with `oldObject.metadata.deletionTimestamp` set (e.g., held by a finalizer) skips validation even if container images are replaced (on controllers such as `Deployment`) or `ephemeralContainers` are injected.\n\n### Proof of concept\n\n1. Send an AdmissionReview UPDATE request to HandleMutate using a valid config/10_mutate_test.yaml policy where oldObject.metadata.deletionTimestamp and finalizers are set.\r\n2. Change a container image from my.reg/allow-me@sha256:... to my.reg/deny-me@sha256:... (or add an unsigned ephemeralContainers entry my.reg/deny-me:unsigned).\r\n3. HandleMutate skips ValidateWorkloadObject and responds Allowed: true.\n\n### Impact\n\nAn authorized k8s user who can update a resource that is pending deletion may have an image reference admitted without Connaisseur’s configured validation.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "connaisseur",
+        "purl": "pkg:dhi/connaisseur"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.10.0"
+            },
+            {
+              "fixed": "3.14.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "connaisseur"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/sse-secure-systems/connaisseur/security/advisories/GHSA-5vh9-3jwq-3qq4"
+    }
+  ]
+}
