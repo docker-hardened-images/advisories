@@ -4,8 +4,37 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-02T03:15:09Z",
+  "version": 2,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-rpmj-mavy-ct4a-7akb",
+        "aliases": [
+          "CVE-2025-11082"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update binutils to 2.44-3+deb13u0+dhi9 or later.",
+      "status_notes": "CVE-2025-11082 is a heap buffer over-read in ld's parser for .eh_frame sections (_bfd_elf_parse_eh_frame in bfd/elf-eh-frame.c): for a crafted object whose CIE augmentation string has no terminating NUL inside the section, the parser's strlen reads past the end of the section contents. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33464. The fix, commit ea1a0737c7692737a644af0486b71e4a392cbca8 (in binutils 2.46), finds the terminating NUL with a memchr bounded by the end of the CIE record (the parser has already checked that the record lies inside the section); when there is none, ld stops parsing that .eh_frame section and reports that no .eh_frame_hdr table will be created, and it no longer calls strlen or strchr on that string. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11082, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Both builds carry that commit: the source tree each build ships in its binutils-source package has the bounded search. In machine code, _bfd_elf_parse_eh_frame calls memchr and does not call strlen in all 23 libbfd shared libraries in each build's amd64 packages (the system libbfd in libbinutils and those of the cross-target and multiarch packages) plus the static libbfd.a and libbfd_pic.a archives of binutils-dev, and in all 19 libbfd shared libraries plus the same two archives in each build's arm64 packages; in Debian's libbinutils 2.44-3 for amd64 and arm64 and its binutils-x86-64-linux-gnu 2.44-3 for arm64, the same function calls strlen and not memchr. The report's proof-of-concept object does not crash Debian's linker or the DHI builds in a run without a memory checker, so that run does not distinguish them. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
+    },
     {
       "vulnerability": {
         "name": "DHI-rpmj-mavy-ct4a-7akb",
@@ -34,24 +63,10 @@
         },
         {
           "@id": "pkg:deb/dhi/binutils@2.44-3%2Bdhi9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2025-11082 is a heap buffer over-read in ld's parser for .eh_frame sections (_bfd_elf_parse_eh_frame in bfd/elf-eh-frame.c): for a crafted object whose CIE augmentation string has no terminating NUL inside the section, the parser's strlen reads past the end of the section contents. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33464. The fix, commit ea1a0737c7692737a644af0486b71e4a392cbca8 (in binutils 2.46), finds the terminating NUL with a memchr bounded by the end of the CIE record (the parser has already checked that the record lies inside the section); when there is none, ld stops parsing that .eh_frame section and reports that no .eh_frame_hdr table will be created, and it no longer calls strlen or strchr on that string. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11082, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Both builds carry that commit: the source tree each build ships in its binutils-source package has the bounded search. In machine code, _bfd_elf_parse_eh_frame calls memchr and does not call strlen in all 23 libbfd shared libraries in each build's amd64 packages (the system libbfd in libbinutils and those of the cross-target and multiarch packages) plus the static libbfd.a and libbfd_pic.a archives of binutils-dev, and in all 19 libbfd shared libraries plus the same two archives in each build's arm64 packages; in Debian's libbinutils 2.44-3 for amd64 and arm64 and its binutils-x86-64-linux-gnu 2.44-3 for arm64, the same function calls strlen and not memchr. The report's proof-of-concept object does not crash Debian's linker or the DHI builds in a run without a memory checker, so that run does not distinguish them. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
     }
   ]
 }
