@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:58:00Z",
-  "version": 1,
+  "last_updated": "2026-12-02T01:46:20Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2025-11081 is a segmentation fault in objdump when it dumps debugging sections of a non-ELF file such as a PE file: dump_dwarf_section in binutils/objdump.c reads the ELF section type, to recognise an SFrame section of type SHT_GNU_SFRAME under any name, without first checking that the file is ELF. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33406, against binutils 2.45. That read was added upstream in July 2025 by commit a9bab7ab6e84d3a949938593bd10f2a420c73844 (for https://sourceware.org/bugzilla/show_bug.cgi?id=33186) and first released in binutils 2.45; the fix, commit f87a66db645caf8cc0e6fc87b0c28c78a38af59b (in binutils 2.46), checks that the file is ELF before reading the ELF section type there and in dump_sframe_section. Debian lists binutils 2.44-3 in trixie as vulnerable with urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2025-11081); this decision does not rest on that. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. That snapshot predates the change that introduced the bug. In the source tree each build ships in its binutils-source package, binutils/objdump.c never reads the ELF section type (elf_section_type), dump_dwarf_section chooses the debug display by section name alone, and include/elf/common.h does not define SHT_GNU_SFRAME. Run through x86_64-linux-gnu-objdump with the report's options, and again with --sframe, the report's proof-of-concept PE file (attachment 16325) makes Debian's binutils 2.44-3 and both DHI builds, on amd64 and arm64, report errors about the file and exit with status 1, without a crash. We chose NOT_AFFECTED rather than FIXED because the vulnerable code was introduced after the binutils 2.44 snapshot these builds use, so no build of this owner has contained it."
     }
   ]
 }
