@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-02T04:47:32Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,8 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2025-11495 is a heap buffer over-read in ld's x86-64 relocation code (elf_x86_64_relocate_section in bfd/elf64-x86-64.c): a crafted object with a TLS relocation in a section that is not executable code makes ld read bytes before the start of the section's contents when it rewrites the TLS access sequence. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33502 (proof-of-concept file attachment 16393, linked with --gc-sections --no-print-gc-sections -w), filed against a development snapshot after binutils 2.45; in that snapshot the read is in the initial-exec to local-exec rewrite for the R_X86_64_CODE_5_GOTTPOFF relocation, five bytes before the relocation offset. The fix, commit 6b21c8b2ecfef5c95142cbc2c32f185cb1c26ab0 (in binutils 2.46), makes ld reject TLS relocations in sections that are not SHT_PROGBITS code sections. Debian has not fixed it in trixie (https://security-tracker.debian.org/tracker/CVE-2025-11495, urgency unimportant). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-01); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Neither build carries that commit: in the source tree each build ships in its binutils-source package, elf_x86_64_tls_transition and elf_x86_64_scan_relocs have no such section check and _bfd_x86_elf_link_report_tls_invalid_section_error does not exist. That source knows the R_X86_64_CODE_5_GOTTPOFF relocation type but elf_x86_64_relocate_section has no rewrite for it, so the reported read site is not in these builds; the other TLS rewrites that read bytes before the relocation offset are present, behind offset checks in elf_x86_64_check_tls_transition. The report's file does not reproduce the over-read: linked with the report's options by x86_64-linux-gnu-ld.bfd from both builds, on amd64 and on arm64, ld reports errors in the file's .eh_frame section and exits with status 0, and on arm64 valgrind reports no invalid read; Debian's binutils 2.44-3 behaves the same. Pending: whether a TLS relocation in a section that is not code can reach one of the rewrites that are present in this 2.44 code past those offset checks, as it reached the R_X86_64_CODE_5_GOTTPOFF rewrite in the development snapshot."
     }
   ]
 }
