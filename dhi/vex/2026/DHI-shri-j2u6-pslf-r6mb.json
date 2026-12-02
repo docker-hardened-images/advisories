@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-13T17:07:20Z",
-  "last_updated": "2026-12-01T23:56:18Z",
-  "version": 113,
+  "last_updated": "2026-12-02T00:34:07Z",
+  "version": 114,
   "statements": [
     {
       "vulnerability": {
@@ -4835,7 +4835,9 @@
           "@id": "pkg:deb/dhi/vector@0.62.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2023-49092 (GHSA-c38w-74pg-36hr, RUSTSEC-2023-0071, part of the Marvin Attack) is a timing side channel in the RustCrypto rsa crate: its non-constant-time implementation of private-key operations leaks information about the private key through timing that can be observed over the network, which may let an attacker recover the key. GHSA-c38w-74pg-36hr lists rsa versions up to 0.9.6 with no patched version; the RustSec record lists every release before 0.10.0 as affected and says the rsa 0.10 series moves to crypto-bigint with constant-time mitigations (https://github.com/RustCrypto/RSA/security/advisories/GHSA-c38w-74pg-36hr, https://rustsec.org/advisories/RUSTSEC-2023-0071.html). Debian has not fixed it in trixie, where rust-rsa 0.9.7-1 is vulnerable and the issue is postponed as minor until it is fixed upstream, and fixed the rust-rsa source in forky and sid with 0.10.0-1, while the separate rust-rsa-0.9 source there (0.9.10-1) is still listed as vulnerable (https://security-tracker.debian.org/tracker/CVE-2023-49092). None of the rsa crate's code is compiled into this owner. Vector's Cargo.lock lists rsa 0.9.10 at every release published here, v0.58.0 to v0.62.0, as a dependency of openidconnect 4.0.1 (used by the Pulsar client library's OAuth2 support) and of sqlx-mysql 0.8.6, which is why the crate appears in the package's software bill of materials. Scope: every vector package published in the DHI Debian repository by 2026-12-01, seven builds (0.58.0-0, 0.59.0-0, 0.60.0-0, 0.61.0-0, 0.62.0-0, 0.62.0-1 and the current 0.62.0-2), each for amd64 and arm64, and the 14 matching vector-dbgsym packages; we downloaded all 28 packages, checked each against its index checksum and unpacked it. Each vector package holds /usr/bin/vector, the configuration file /etc/vector/vector.yaml and the gzip-compressed Debian changelog; /usr/bin/vector is a stripped, dynamically linked Rust program (interpreter /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64; NEEDED libz.so.1, libgcc_s.so.1, libm.so.6, libc.so.6 and the dynamic loader) and is the only ELF file in the package. Each vector-dbgsym package holds the program's separated debug file, whose build ID matches the program's, and a documentation symlink; the debug file's symbol table, 182,388 to 192,370 entries per build, lists the program's functions, and the name of every Rust function in it names the crate the function comes from. In every build that symbol table has no symbol whose name refers to the rsa crate or to the crates rsa 0.9.10 needs for its arithmetic and key encoding (num-bigint-dig, pkcs1 and pkcs8), while the same search of its function symbols finds 96 to 108 whose names refer to openidconnect, 1,292 to 1,397 that refer to the pulsar crate and 7,697 to 8,520 that refer to tokio. Of the openidconnect ones, 17 or 18 are openidconnect's own functions (provider-metadata discovery and deserialization, parsing of its enumeration types, a content-type check and its discovery error type) and the rest are drop and deserialization code from other crates instantiated for openidconnect's provider-metadata and JSON Web Key Set types; apart from code for the CoreJwsSigningAlgorithm type, the list of signing-algorithm names that provider metadata carries, none of these names refers to a signature, and none refers to verifying, to an ID token or to a private key. The vector programs also do not contain the rsa crate's error messages 'invalid padding scheme', 'public exponent too small' and 'too few primes of given length to generate an RSA key'. The vulnerable RSA private-key code is not compiled into any of these builds."
     }
   ]
 }
