@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:55:48Z",
-  "last_updated": "2026-12-02T01:03:36Z",
-  "version": 37,
+  "last_updated": "2026-12-02T07:26:59Z",
+  "version": 38,
   "statements": [
     {
       "vulnerability": {
@@ -2214,7 +2214,8 @@
           "@id": "pkg:deb/dhi/superset@6.1.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2025-47273 is a path traversal in setuptools' PackageIndex: _download_url in setuptools/package_index.py built the download file name from a URL with too little sanitizing, so a crafted link on a package index page could make PackageIndex.download write a file outside its temporary directory (https://github.com/pypa/setuptools/security/advisories/GHSA-5rjg-fvgr-3xxf, https://github.com/pypa/setuptools/issues/4946). setuptools 78.1.1 fixed it in pull request 4951 (https://github.com/pypa/setuptools/pull/4951), which moves the file-name logic into PackageIndex._resolve_download_filename and adds PackageIndex._sanitize (https://github.com/pypa/setuptools/commit/e409e8002932f2b86aae7b1abc8f8c2ebf96df2c), replacing drive-letter colons, path separators and parent-directory segments in the name with underscores before it is joined to the temporary directory, and setuptools 80.3.0 later removed the module ('Removed easy_install and package_index modules', https://github.com/pypa/setuptools/blob/v80.3.0/NEWS.rst). We read the file list and MD5 digests in the control archive of all 94 superset packages published in the DHI Debian repository, 47 versions (6.1.0-0 through 6.1.0-46) each for amd64 and arm64 (repository index read on 2026-12-02). Each package installs one copy of setuptools, in the Python virtual environment under /usr/lib/superset/.venv: setuptools 83.0.0 in 6.1.0-0 and 6.1.0-1, 84.0.0 in 6.1.0-2 through 6.1.0-21, and 84.2.1 in 6.1.0-22 through 6.1.0-46. Every file under setuptools/ and _distutils_hack/ in that environment (these setuptools releases no longer ship pkg_resources) has the same MD5 digest as the file in the setuptools wheel of that version on PyPI (the 83.0.0 builds leave out the wheel's 105 files under tests directories), none of those three releases contains setuptools/package_index.py, and no file named package_index.py exists anywhere in any superset package. The scanner's setuptools 70.3.0 match is pip's vendored copy of pkg_resources, which pip's own vendor list labels setuptools==70.3.0: builds 6.1.0-0 through 6.1.0-27 ship it at pip/_vendor/pkg_resources (__init__.py and LICENSE, the same __init__.py as in the pip 26.2.1 and 26.2.2 wheels on PyPI), and builds from 6.1.0-28 on no longer ship it. pkg_resources is setuptools' resource and distribution API; that file does not define PackageIndex or any of its download methods. The only archives inside the packages are superset-core's own wheel and source archive and python-dateutil's zoneinfo tarball. So every published superset package ships a setuptools release later than the fix, and the decision is FIXED from the first published package, 6.1.0-0, rather than NOT_AFFECTED, because the setuptools these packages install is an upgrade past the fixed release. The Python interpreter the environment runs, /usr/bin/python3.11, comes from the separate python-3.11-minimal package (built from the python-3.11 source), which is assessed on its own."
     }
   ]
 }
