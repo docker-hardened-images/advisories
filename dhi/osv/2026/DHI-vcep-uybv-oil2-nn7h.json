@@ -1,13 +1,13 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-vcep-uybv-oil2-nn7h",
-  "modified": "2026-12-02T01:48:03Z",
+  "modified": "2026-12-03T01:18:34Z",
   "published": "2026-12-02T01:48:03Z",
   "upstream": [
     "CVE-2026-141531"
   ],
-  "summary": "### Impact",
-  "details": "### Impact\n\nIDNA2003 requires U+3002 IDEOGRAPHIC FULL STOP, U+FF0E FULLWIDTH FULL STOP and U+FF61 HALFWIDTH IDEOGRAPHIC FULL STOP to be recognized as dots, and treats two domain names as the same whichever of these separators they use (Section 3.1 of RFC 3490). `Addressable::IDNA.to_unicode`, and so `Addressable::URI#display_uri`, decodes an A-label whose Unicode form contains U+3002, with both the pure-Ruby and the native IDNA implementations. `xn--victimexample-882l.attacker.example` is incorrectly displayed as `victim。example.attacker.example`. It should instead be rendered as itself.\n\nWith the native implementation, `Addressable::URI.parse(uri.display_uri.to_s).normalized_host` gives `victim.example.attacker.example`. An application that stores or passes on this `display_uri` output and later parses it again, or compares it with other domain names, gets a different host. A user reading the displayed host sees a label boundary that isn't in the real host.\n\nHowever, exploitability is limited. The labels to the right of the decoded label, including the registrable domain, are displayed unchanged, so this can't make a host the attacker doesn't control appear as the URI's host. Within a domain the attacker controls, the displayed host looks like a subdomain the attacker could create anyway. The host moves to a different registrable domain only when the decoded label is itself the registrable domain, which needs a registry to accept a label with U+3002. Exploitation also needs an application that relies on the displayed form, so attack complexity is high.\n\n### Affected Versions\n\nThis vulnerability affects Addressable >= 2.0.0. It is fixed in 2.10.0, where `to_unicode` returns a label unchanged when it decodes to any of the label separators U+3002, U+FF0E or U+FF61, with either implementation. The pure-Ruby `to_ascii` also treats U+3002 and U+FF61 as label separators in 2.10.0, as RFC 3490 requires and libidn does.\n\n### Workarounds\n\n- Don't store, parse again or compare `display_uri` or `to_unicode` output. Keep the URI, and compare hosts using `normalized_host`.\n- Before showing `display_uri.host`, check it for U+3002, U+FF0E or U+FF61, and show `normalized_host` instead if it has one.\n\n### Proof of Concept\n\n```ruby\nrequire \"addressable/uri\"\n\nuri = Addressable::URI.parse(\"https://xn--victimexample-882l.attacker.example/\")\nputs uri.display_uri.host\nputs Addressable::URI.parse(uri.display_uri.to_s).normalized_host\n```\n\nWith the native implementation, affected versions print:\n\n```\nvictim。example.attacker.example\nvictim.example.attacker.example\n```\n\nWith the pure-Ruby implementation, the second line is `xn--victimexample-882l.attacker.example`. Fixed versions print `xn--victimexample-882l.attacker.example` on both lines, with either implementation.\n\n### Credits\n\nReported by @andrewstellman.\n\n### For more information\n\nIf there are any questions or comments about this advisory:\n* [Open an issue](https://github.com/sporkmonger/addressable/issues)",
+  "summary": "Addressable is an alternative implementation to the URI implementation that is part of Ruby's standard library. From…",
+  "details": "Addressable is an alternative implementation to the URI implementation that is part of Ruby's standard library. From 2.0.0 until 2.10.0, Addressable::IDNA.to_unicode decodes an A-label whose Unicode form contains U+3002, and Addressable::URI#display_uri then shows a label boundary that is absent from the real host. With the native IDNA backend, re-parsing the displayed value can produce a different host. Labels to the right remain unchanged, so the display cannot impersonate a host outside the attacker's registrable domain unless a registry accepts a separator-containing registrable label. This issue is fixed in version 2.10.0.",
   "severity": [
     {
       "type": "CVSS_V3",
@@ -2527,6 +2527,10 @@
     },
     {
       "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-141531"
+    },
+    {
+      "type": "ADVISORY",
       "url": "https://github.com/advisories/GHSA-x378-rg7m-2c49"
     },
     {
@@ -2540,6 +2544,14 @@
     {
       "type": "WEB",
       "url": "https://github.com/sporkmonger/addressable/releases/tag/addressable-2.10.0"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://ubuntu.com/security/CVE-2026-141531"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "http://people.ubuntu.com/~ubuntu-security/cve/CVE-2026-141531"
     }
   ]
 }
