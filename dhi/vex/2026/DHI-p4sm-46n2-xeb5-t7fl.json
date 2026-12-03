@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-03T22:03:45Z",
-  "version": 303,
+  "last_updated": "2026-12-03T23:25:24Z",
+  "version": 304,
   "statements": [
     {
       "vulnerability": {
@@ -34177,6 +34177,9 @@
         },
         {
           "@id": "pkg:deb/dhi/k8ssandra-system-logger@1.33.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/k8ssandra-system-logger@1.33.2-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -51010,7 +51013,9 @@
           "@id": "pkg:deb/dhi/time-mcp@2026.8.31-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-9192 is uncontrolled recursion in check_dst_limits_calc_pos_1 in posix/regexec.c of the GNU C Library (glibc) through 2.29, a different issue from CVE-2018-20796, reached through regexec with a crafted pattern that uses back-references; the glibc maintainer disputes that it is a vulnerability because it occurs only with a crafted pattern (https://security-tracker.debian.org/tracker/CVE-2019-9192, upstream report https://sourceware.org/bugzilla/show_bug.cgi?id=24269). Debian lists glibc in trixie as unfixed with urgency unimportant; this decision does not rest on that. No time-mcp package contains glibc's shared C library or its regular-expression code. Checked the contents of all 77 time-mcp packages published in the DHI Debian repository by 2026-12-01: 2026.7.10-0 to 2026.7.10-4, 2026.8.18-0 to 2026.8.18-2 and 2026.8.31-0 to the current 2026.8.31-30, for amd64 and arm64 (2026.8.31-7 is published for arm64 only, and no debug-symbol packages are published for time-mcp). Each package installs only the directory /usr/lib/time-mcp and a /usr/bin/mcp-server-time link into it. That directory holds the Time MCP server Python application in a virtual environment with no Python interpreter binary of its own: the environment's python link points to /usr/bin/python3.14, which ships in the separate python-3.14-minimal package (pulled in through time-mcp's dependency on python-3.14). Its ELF files are four Python extension modules in every package, from cffi, cryptography, pydantic-core and rpds-py. All four are shared objects with libc.so.6 in NEEDED; none lacks it and none has a program interpreter. The other executable files are eight Python console-script launchers in /usr/lib/time-mcp/bin. A check of the leading bytes of every file found, besides those modules, the scripts and text files, 598 compiled time-zone data files (TZif) from the tzdata Python package in every package, and no static archive, no PE or Mach-O file and no zip, wheel, jar, tar, gzip, xz, bzip2, zstd or WebAssembly file; no package contains a file named like libc.so, libc.a, ld-linux, libpthread, ldd or ldconfig. Like any shared object linked against glibc, each module carries glibc's small link-time objects: the .init and .fini sections from crti.o and crtn.o (on arm64 the symbol tables of the cffi, cryptography and rpds-py modules also define call_weak_fn from crti.o; the pydantic-core module is stripped and has only its dynamic symbol table) and, in the rpds-py and pydantic-core modules, the stat64 and fstat64 wrappers from libc_nonshared.a, which call __xstat64 and __fxstat64 in the shared C library. None of those link-time objects is regular-expression code. None of the modules defines or imports regcomp, regexec, regfree, regerror, re_compile_pattern, re_search or re_match, and the strings check_dst_limits, regcomp and regexec appear in none of them, while every one of them carries GLIBC_2 symbol-version strings and its PyInit_ entry point (the positive controls for the same searches). glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
