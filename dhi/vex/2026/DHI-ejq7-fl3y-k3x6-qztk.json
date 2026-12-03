@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-12T02:28:09Z",
-  "last_updated": "2026-11-24T15:32:16Z",
-  "version": 2,
+  "last_updated": "2026-12-03T04:24:51Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -31,15 +31,6 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi3?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
         },
         {
@@ -52,7 +43,30 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update qemu to 1:10.0.13+ds-0+deb13u1+dhi4 or later.",
+      "status_notes": "parse_hexstr in hw/uefi/var-service-json.c, which decodes the hexadecimal strings in the JSON file where QEMU's UEFI variable service (the uefi-vars-x64 and uefi-vars-sysbus devices, added in QEMU 10.0) keeps non-volatile UEFI variables, looped while i < len and consumed two input characters per step, so a string with an odd number of characters made it write one byte past the output buffer. The code came in with https://github.com/qemu/qemu/commit/12058948abdf7eed8364aee79add66b40002fd5b, first released in QEMU 10.0.0. Upstream fixed it with https://github.com/qemu/qemu/commit/d6601a7e1c2452100ed7e4b1d74a70b9acc0abe6 ('hw/uefi: fix parse_hexstr', which names this CVE), which changes the loop condition to i + 1 < len; the 10.0 stable branch carries it as https://github.com/qemu/qemu/commit/6e7d0ddfc2e969c742ef310cceda406e0fa4e4ba, first released in QEMU 10.0.11, and Debian fixed trixie in qemu 1:10.0.11+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-48915). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, each published for amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64 and qemu-system-i386 programs in the qemu-system-x86 package of each revision on both architectures, and the qemu-system-x86_64-microvm program it also ships on amd64, carry the version banner 'QEMU emulator version 10.0.13'. Debian's source package for that version has the fixed loop condition (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/uefi/var-service-json.c/). In these builds the UEFI variable service is the loadable module hw-uefi-vars.so in the qemu-system-common package. In that module, in each revision on both architectures, parse_hexstr (located through the symbol table in the matching qemu-system-common-dbgsym package) returns without writing for a length of 0 or 1 and otherwise writes half the length, rounded down, which is the fixed loop; the unfixed loop writes one byte more for an odd length. Its disassembly, with addresses left out, is identical in the three revisions on each architecture. The DHI builds the scanner recorded for this CVE carry Debian qemu 10.0.8 versions, which predate the fix, and are no longer published. The boundary is the lowest build still published, so those and any other earlier DHI builds no longer in the repository read as affected."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-ejq7-fl3y-k3x6-qztk",
+        "aliases": [
+          "CVE-2026-48915"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "parse_hexstr in hw/uefi/var-service-json.c, which decodes the hexadecimal strings in the JSON file where QEMU's UEFI variable service (the uefi-vars-x64 and uefi-vars-sysbus devices, added in QEMU 10.0) keeps non-volatile UEFI variables, looped while i < len and consumed two input characters per step, so a string with an odd number of characters made it write one byte past the output buffer. The code came in with https://github.com/qemu/qemu/commit/12058948abdf7eed8364aee79add66b40002fd5b, first released in QEMU 10.0.0. Upstream fixed it with https://github.com/qemu/qemu/commit/d6601a7e1c2452100ed7e4b1d74a70b9acc0abe6 ('hw/uefi: fix parse_hexstr', which names this CVE), which changes the loop condition to i + 1 < len; the 10.0 stable branch carries it as https://github.com/qemu/qemu/commit/6e7d0ddfc2e969c742ef310cceda406e0fa4e4ba, first released in QEMU 10.0.11, and Debian fixed trixie in qemu 1:10.0.11+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-48915). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, each published for amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64 and qemu-system-i386 programs in the qemu-system-x86 package of each revision on both architectures, and the qemu-system-x86_64-microvm program it also ships on amd64, carry the version banner 'QEMU emulator version 10.0.13'. Debian's source package for that version has the fixed loop condition (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/uefi/var-service-json.c/). In these builds the UEFI variable service is the loadable module hw-uefi-vars.so in the qemu-system-common package. In that module, in each revision on both architectures, parse_hexstr (located through the symbol table in the matching qemu-system-common-dbgsym package) returns without writing for a length of 0 or 1 and otherwise writes half the length, rounded down, which is the fixed loop; the unfixed loop writes one byte more for an odd length. Its disassembly, with addresses left out, is identical in the three revisions on each architecture. The DHI builds the scanner recorded for this CVE carry Debian qemu 10.0.8 versions, which predate the fix, and are no longer published. The boundary is the lowest build still published, so those and any other earlier DHI builds no longer in the repository read as affected."
     }
   ]
 }

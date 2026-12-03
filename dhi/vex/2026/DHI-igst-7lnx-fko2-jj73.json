@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T12:49:05Z",
-  "version": 1,
+  "last_updated": "2026-12-03T04:24:41Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "vscsi_preprocess_desc in hw/scsi/spapr_vscsi.c, the PAPR virtual SCSI adapter (spapr-vscsi) of the pseries machine, used the guest-controlled descriptor offset and descriptor count without checking that the descriptors fit inside the request's information unit buffer, so a guest could make vscsi_fetch_desc read past that buffer (upstream issue https://gitlab.com/qemu-project/qemu/-/work_items/4162). On the 10.0 stable branch upstream fixed it with https://github.com/qemu/qemu/commit/0f0c9b60e361ead576cd1c49b88985a61c75f367 ('hw/scsi: validate IU buffer bounds in vscsi_preprocess_desc()', which names this CVE), first released in QEMU 10.0.16; Debian has fixed it only in unstable, with qemu 1:11.1.4+ds-1, and lists trixie as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-132127). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64, qemu-system-i386, qemu-system-aarch64, qemu-system-arm, qemu-system-ppc and qemu-system-ppc64 programs of each build carry the version banner 'QEMU emulator version 10.0.13'. In QEMU 10.0.13's hw/scsi/spapr_vscsi.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/scsi/spapr_vscsi.c/), vscsi_preprocess_desc has no bound check on the descriptor offset or count and its three callers ignore its result, and the DHI builds do not change that file. The device is compiled into qemu-system-ppc64: its debug symbol file in every build on both architectures lists vscsi_fetch_desc and vscsi_preprocess_desc.isra.0 (the compiler's specialised copy of vscsi_preprocess_desc), and the program contains the device's existing message 'vscsi_send_iu: Error sending response' but not the text the fix adds ('desc out of bounds'). No published build carries a fix, so every build is affected."
     }
   ]
 }
