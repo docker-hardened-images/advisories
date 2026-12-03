@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-13T20:31:48Z",
-  "last_updated": "2026-12-02T20:38:28Z",
-  "version": 46,
+  "last_updated": "2026-12-03T04:58:17Z",
+  "version": 48,
   "statements": [
     {
       "vulnerability": {
@@ -1761,6 +1761,9 @@
         },
         {
           "@id": "pkg:deb/dhi/langfuse-worker-4@4.91.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/langfuse-worker-4@4.92.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -2167,7 +2170,8 @@
           "@id": "pkg:deb/dhi/notion-mcp@2.5.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-111768 (GHSA-46jr-4wx8-v453, https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453) is in the server side of the @modelcontextprotocol/sdk npm package: an HTTP server put no limit on how many array elements and object keys it validated in one request, so a single request within the request size limit could exhaust the server's memory. It affects @modelcontextprotocol/sdk 1.3.0 through 1.31.0; stdio-only servers are not affected. The advisory lists 1.32.0 as patched but says that upgrading alone changes nothing: 1.32.0 adds an McpServer option, maxToolInputElements, that is off by default, and the advisory also asks servers to lower their request size limit (fix: https://github.com/modelcontextprotocol/typescript-sdk/commit/fd26801b3b387742fe24a90ed4b275dd6072209f, whose only source change is to src/server/mcp.ts). We read the trixie package index of the DHI Debian repository on 2026-12-02: it publishes 12 notion-mcp builds, 2.5.0-0, 2.5.0-1, 2.5.0-2, 2.5.2-0, 2.5.2-1, 2.5.2-2, 2.5.2-3, 2.5.2-4, 2.5.2-5, 2.5.2-8, 2.5.2-9 and 2.5.2-10 (there are no 2.5.2-6 or 2.5.2-7 builds), each for amd64 and arm64 (24 packages), and no other binary package (no -dbgsym package) for this owner. We unpacked all 24 packages, each checked against its index checksum; the amd64 and arm64 packages of each build carry identical files. Each package holds the Notion MCP server (@notionhq/notion-mcp-server), a Node.js application, under /usr/lib/notion-mcp: bin/cli.mjs, the server's code bundled by esbuild into one minified JavaScript file together with most of the npm modules it uses, scripts/notion-openapi.json, and a node_modules directory with the npm dependencies installed for production. Every package ships exactly one installed copy of the SDK, at /usr/lib/notion-mcp/node_modules/@modelcontextprotocol/sdk, whose files are identical to the npm release its package.json names: 1.29.0 in 2.5.0-0 through 2.5.2-3, 1.31.0 in 2.5.2-4 and 2.5.2-5, and 1.32.0 in 2.5.2-8, 2.5.2-9 and 2.5.2-10. The server code bundled in bin/cli.mjs creates the SDK's lower-level Server class, not McpServer, and the string maxToolInputElements occurs in no build's bin/cli.mjs, so the option the 1.32.0 release adds can never be enabled in any build. Every build defaults to stdio and also offers a Streamable HTTP transport, chosen with --transport http and bound to 127.0.0.1 by default, whose request bodies are parsed by express.json() with its default options; it requires a bearer token unless the operator passes --unsafe-disable-auth (or its alias --disable-auth). Pending: whether a request within express.json()'s default body size limit can exhaust memory while the SDK's lower-level Server validates it or while notion-mcp handles the tool-call arguments, for authenticated clients and for clients of a server started with authentication disabled. Until that is settled the owner is not marked fixed: no build sets an element limit such as maxToolInputElements, and the only bound on an HTTP request is express.json()'s default 100 kB body limit."
     },
     {
       "vulnerability": {
