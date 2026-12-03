@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:10Z",
-  "last_updated": "2026-12-03T09:14:51Z",
-  "version": 116,
+  "last_updated": "2026-12-03T12:46:30Z",
+  "version": 118,
   "statements": [
     {
       "vulnerability": {
@@ -31286,6 +31286,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-dev@2.4.2-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-dev@2.4.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -31378,6 +31381,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-dev@2.4.2-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-dev@2.4.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -31479,6 +31485,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-fips-dev@2.4.2-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-fips-dev@2.4.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -31571,6 +31580,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-fips-dev@2.4.2-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-fips-dev@2.4.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -31672,6 +31684,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-fips@2.4.2-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-fips@2.4.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -31764,6 +31779,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd-fips@2.4.2-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd-fips@2.4.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -31871,6 +31889,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd@2.4.2-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd@2.4.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -31963,6 +31984,9 @@
         },
         {
           "@id": "pkg:apk/dhi/containerd@2.4.2-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/containerd@2.4.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -39969,7 +39993,20 @@
         },
         {
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex-dev to 2.46.1-r1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Alpine 3.23 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. Each package was downloaded, matched to its index checksum and read; the Alpine 3.24 packages have the same index checksums as these. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r1?distro=dhi-3.23"
         },
@@ -39983,7 +40020,8 @@
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Alpine 3.23 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. Each package was downloaded, matched to its index checksum and read; the Alpine 3.24 packages have the same index checksums as these. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
@@ -40031,7 +40069,20 @@
         },
         {
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex-dev to 2.46.1-r1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Alpine 3.24 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones, each of which was downloaded, matched to its index checksum and read. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r1?distro=dhi-3.24"
         },
@@ -40045,7 +40096,8 @@
           "@id": "pkg:apk/dhi/dex-dev@2.46.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Alpine 3.24 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones, each of which was downloaded, matched to its index checksum and read. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
@@ -40579,7 +40631,8 @@
           "@id": "pkg:apk/dhi/dex-fips-dev@2.46.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips-dev packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex-dev packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex-dev is not carried over to them by inference. Pending: reading every published dex-fips-dev package for x86_64 and aarch64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -40641,7 +40694,8 @@
           "@id": "pkg:apk/dhi/dex-fips-dev@2.46.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips-dev packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex-dev packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex-dev is not carried over to them by inference. Pending: reading every published dex-fips-dev package for x86_64 and aarch64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -40703,7 +40757,8 @@
           "@id": "pkg:apk/dhi/dex-fips@2.46.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex is not carried over to them by inference. Pending: reading every published dex-fips package for x86_64 and aarch64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -40765,7 +40820,8 @@
           "@id": "pkg:apk/dhi/dex-fips@2.46.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex is not carried over to them by inference. Pending: reading every published dex-fips package for x86_64 and aarch64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -40813,7 +40869,20 @@
         },
         {
           "@id": "pkg:apk/dhi/dex@2.46.1-r0?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex to 2.46.1-r1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Alpine 3.23 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. Each package was downloaded, matched to its index checksum and read; the Alpine 3.24 packages have the same index checksums as these. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-docker-entrypoint and dex-docker-entrypoint-dev subpackages made in the same builds (and, at 2.45.1-r0, the docker-entrypoint and docker-entrypoint-dev packages) were read too: each installs one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/dex@2.46.1-r1?distro=dhi-3.23"
         },
@@ -40827,7 +40896,8 @@
           "@id": "pkg:apk/dhi/dex@2.46.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Alpine 3.23 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. Each package was downloaded, matched to its index checksum and read; the Alpine 3.24 packages have the same index checksums as these. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-docker-entrypoint and dex-docker-entrypoint-dev subpackages made in the same builds (and, at 2.45.1-r0, the docker-entrypoint and docker-entrypoint-dev packages) were read too: each installs one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
@@ -40875,7 +40945,20 @@
         },
         {
           "@id": "pkg:apk/dhi/dex@2.46.1-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex to 2.46.1-r1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Alpine 3.24 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones, each of which was downloaded, matched to its index checksum and read. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-docker-entrypoint and dex-docker-entrypoint-dev subpackages made in the same builds (and, at 2.45.1-r0, the docker-entrypoint and docker-entrypoint-dev packages) were read too: each installs one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/dex@2.46.1-r1?distro=dhi-3.24"
         },
@@ -40889,7 +40972,8 @@
           "@id": "pkg:apk/dhi/dex@2.46.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Alpine 3.24 in the DHI Alpine repository as of 2026-12-02: 17 builds, 2.45.1-r0 to 2.46.1-r4 (no 2.45.1-r3 build was published), each for x86_64 and aarch64. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 ones, each of which was downloaded, matched to its index checksum and read. Each package installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and musl (libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1). The dex-docker-entrypoint and dex-docker-entrypoint-dev subpackages made in the same builds (and, at 2.45.1-r0, the docker-entrypoint and docker-entrypoint-dev packages) were read too: each installs one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-r0 to 2.45.1-r11, v4.1.5 in 2.46.0-r0 and 2.46.1-r0, and v4.1.6 in 2.46.1-r1 to 2.46.1-r4, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-r1 on and not at all in 2.45.1-r0 to 2.46.1-r0. So 2.45.1-r0 to 2.46.1-r0 ship the vulnerable JWK parsing and 2.46.1-r1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
@@ -160410,6 +160494,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd-dev@2.4.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd-dev@2.4.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -160511,6 +160598,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd-fips-dev@2.4.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd-fips-dev@2.4.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -160612,6 +160702,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd-fips@2.4.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd-fips@2.4.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -160958,6 +161051,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd@2.4.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd@2.4.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -165522,7 +165618,20 @@
         },
         {
           "@id": "pkg:deb/dhi/dex-dev@2.46.1-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex-dev to 2.46.1-1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Debian 13 in the DHI Debian repository as of 2026-12-02: 38 builds, 2.45.1-0 to 2.46.1-21, each for amd64 and arm64. Each package was downloaded, matched to its index checksum and read. Each installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and libc.so.6. The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-0 to 2.45.1-14, v4.1.5 in 2.46.0-0 and 2.46.1-0, and v4.1.6 in 2.46.1-1 to 2.46.1-21, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-1 on and not at all in 2.45.1-0 to 2.46.1-0. So 2.45.1-0 to 2.46.1-0 ship the vulnerable JWK parsing and 2.46.1-1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/dex-dev@2.46.1-10?distro=dhi-13"
         },
@@ -165587,7 +165696,8 @@
           "@id": "pkg:deb/dhi/dex-dev@2.46.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex-dev package for Debian 13 in the DHI Debian repository as of 2026-12-02: 38 builds, 2.45.1-0 to 2.46.1-21, each for amd64 and arm64. Each package was downloaded, matched to its index checksum and read. Each installs one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and libc.so.6. The dex-dev program is built without -trimpath, so its build settings differ from those of the dex program, but in each build it records the same Go release and module versions. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-0 to 2.45.1-14, v4.1.5 in 2.46.0-0 and 2.46.1-0, and v4.1.6 in 2.46.1-1 to 2.46.1-21, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-1 on and not at all in 2.45.1-0 to 2.46.1-0. So 2.45.1-0 to 2.46.1-0 ship the vulnerable JWK parsing and 2.46.1-1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
@@ -166200,7 +166310,8 @@
           "@id": "pkg:deb/dhi/dex-fips-dev@2.46.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips-dev packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex-dev packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex-dev is not carried over to them by inference. Pending: reading every published dex-fips-dev package for amd64 and arm64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -166325,7 +166436,8 @@
           "@id": "pkg:deb/dhi/dex-fips@2.46.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. The dex-fips packages are published only in the DHI repository for FIPS packages, which requires authentication, and were not read for this advisory. They are built from the same source as the dex packages, but in Go's FIPS 140-3 mode, and go-jose is a cryptographic library and this advisory concerns its RSA key handling, so the result for dex is not carried over to them by inference. Pending: reading every published dex-fips package for amd64 and arm64 to establish which go-jose version each build ships and at which build go-jose v4.1.6's JWK RSA key checks first ship."
     },
     {
       "vulnerability": {
@@ -166385,7 +166497,20 @@
         },
         {
           "@id": "pkg:deb/dhi/dex@2.46.1-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dex to 2.46.1-1 or later.",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Debian 13 in the DHI Debian repository as of 2026-12-02: 37 builds, 2.45.1-0 to 2.46.1-21, each for amd64 and arm64 (no dex package was published at 2.45.1-11), and every other package published from the same builds: dex-dev (38 builds), dex-docker-entrypoint and dex-docker-entrypoint-dev (37 builds each, 2.45.1-1 to 2.46.1-21), and, at 2.45.1-0, the docker-entrypoint and docker-entrypoint-dev packages, each for amd64 and arm64. Each package was downloaded, matched to its index checksum and read. The dex and dex-dev packages each install one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and libc.so.6; the entrypoint packages each install one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-0 to 2.45.1-14, v4.1.5 in 2.46.0-0 and 2.46.1-0, and v4.1.6 in 2.46.1-1 to 2.46.1-21, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-1 on and not at all in 2.45.1-0 to 2.46.1-0. So 2.45.1-0 to 2.46.1-0 ship the vulnerable JWK parsing and 2.46.1-1 is the first build with the fix, which every later build also carries."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-flbi-zliq-se5x-pmlz",
+        "aliases": [
+          "CVE-2026-116587"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/dex@2.46.1-10?distro=dhi-13"
         },
@@ -166450,7 +166575,8 @@
           "@id": "pkg:deb/dhi/dex@2.46.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-116587 (GHSA-mgcc-cww5-fp2q): go-jose does not bound the RSA modulus and prime values of a JSON Web Key before they are validated by crypto/rsa's PrivateKey.Validate, which on Go 1.24 and later takes time cubic in their size, so a crafted JWK makes any operation that parses it consume excessive CPU. github.com/go-jose/go-jose/v4 is affected up to 4.1.5, and github.com/go-jose/go-jose/v3 up to 3.0.5 has no fixed release. Advisory: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q; fix https://github.com/go-jose/go-jose/commit/a0111f82742fa92bceec9ede40845e73319e6230, the v4.1.6 release commit, which limits the modulus to 4096 bits by default (MaxRSAModulusBits), checks that p * q equals n, and no longer accepts private key parameters in the keys embedded in JWS and JWE headers. Checked every published dex package for Debian 13 in the DHI Debian repository as of 2026-12-02: 37 builds, 2.45.1-0 to 2.46.1-21, each for amd64 and arm64 (no dex package was published at 2.45.1-11), and every other package published from the same builds: dex-dev (38 builds), dex-docker-entrypoint and dex-docker-entrypoint-dev (37 builds each, 2.45.1-1 to 2.46.1-21), and, at 2.45.1-0, the docker-entrypoint and docker-entrypoint-dev packages, each for amd64 and arm64. Each package was downloaded, matched to its index checksum and read. The dex and dex-dev packages each install one file, /usr/bin/dex, a Go program built with cgo and dynamically linked against the system libsqlite3.so.0 and libc.so.6; the entrypoint packages each install one file, /usr/bin/docker-entrypoint, a statically linked Go program built with CGO_ENABLED=0 whose build information lists no modules and whose function table contains none of the code named below. The /usr/bin/dex program's Go build information, which has no replace directive for github.com/go-jose/go-jose/v4, lists github.com/go-jose/go-jose/v4 v4.1.4 in 2.45.1-0 to 2.45.1-14, v4.1.5 in 2.46.0-0 and 2.46.1-0, and v4.1.6 in 2.46.1-1 to 2.46.1-21, and no github.com/go-jose/go-jose/v3. The /usr/bin/dex program's Go function table contains github.com/go-jose/go-jose/v4.(*JSONWebKey).UnmarshalJSON and rawJSONWebKey.rsaPrivateKey, the JWK parsing code the fix changes, in every build. The three error messages the fix adds, invalid RSA key, modulus too large, invalid RSA private key, p * q != n, and JWK contains private parameters, each occur once in the program from 2.46.1-1 on and not at all in 2.45.1-0 to 2.46.1-0. So 2.45.1-0 to 2.46.1-0 ship the vulnerable JWK parsing and 2.46.1-1 is the first build with the fix, which every later build also carries."
     },
     {
       "vulnerability": {
