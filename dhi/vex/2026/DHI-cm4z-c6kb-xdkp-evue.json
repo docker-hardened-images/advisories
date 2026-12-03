@@ -4,9 +4,28 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-21T07:03:45Z",
-  "last_updated": "2026-11-30T17:33:15Z",
-  "version": 3,
+  "last_updated": "2026-12-03T06:38:34Z",
+  "version": 4,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-cm4z-c6kb-xdkp-evue",
+        "aliases": [
+          "CVE-2026-76956"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/expat@2.8.2-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/expat@2.8.3-r0?distro=dhi-3.23"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update expat to 2.8.3-r1 or later.",
+      "status_notes": "In libexpat 2.8.2 and 2.8.3, writeRandomBytes_getentropy() treated the return value of getentropy() as a success flag, but getentropy() returns 0 on success, so where getentropy is the entropy source the hash salt was not taken from it, which weakens libexpat's protection against hash-flooding denial of service. Commit https://github.com/libexpat/libexpat/commit/c90f80c10c08c095221d78c2964697d842ea087b (libexpat 2.8.2) introduced the inverted test, and commit https://github.com/libexpat/libexpat/commit/40daa9996d616e66a75dea41ed2b18f2c3901b9f (https://github.com/libexpat/libexpat/pull/1326, released in libexpat 2.8.4) fixed it. libexpat added getentropy as an entropy source in 2.8.0 (https://github.com/libexpat/libexpat/blob/R_2_8_4/expat/Changes). Alpine lists 3.23 as fixed in 2.8.4-r0 (https://security.alpinelinux.org/vuln/CVE-2026-76956). In these musl builds of libexpat 2.8.x getentropy is the salt source: libexpat.so.1 imports getentropy and getrandom and no arc4random function. We inspected the libexpat and expat-static packages of every expat build in the Alpine 3.23 index of the DHI Alpine repository (14 versions, 2.7.3-r0 to 2.11.0-r0, on each of x86_64 and aarch64) and disassembled the test that follows the getentropy call in libexpat.so.1 and in writeRandomBytes_getentropy in random_getentropy.o of libexpat.a: 2.8.2-r0 tests the result for non-zero (setne on x86_64, cset ne on aarch64), while 2.8.1-r0, the 2.8.3-r0 now in the index, 2.8.3-r1 and every later build test it for zero (sete, cset eq), because DHI backported the upstream fix into its 2.8.3 builds and builds from 2.8.4-r0 on carry upstream's fix. Builds 2.7.3-r0 to 2.7.5-r0 have no random_getentropy.o, and their libexpat.so.1 does not import getentropy. The 2.8.3-r0 version was first built without DHI's backport of the fix and later rebuilt with it under the same version number (2.8.3-r1 was built with the backport in between), so a 2.8.3-r0 package installed before the rebuild may lack the fix. The affected window therefore runs from 2.8.2-r0 to 2.8.3-r1. The first range, from 0 to 2.7.3-r0 (the first build of this owner), contains no build, so every build before 2.8.2-r0 is stated fixed: none of them carries the inverted test. A 2.9.0-r0 build that is no longer in the index is built from libexpat 2.9.0, which includes upstream's fix."
+    },
     {
       "vulnerability": {
         "name": "DHI-cm4z-c6kb-xdkp-evue",
@@ -37,12 +56,6 @@
           "@id": "pkg:apk/dhi/expat@2.8.1-r0?distro=dhi-3.23"
         },
         {
-          "@id": "pkg:apk/dhi/expat@2.8.2-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/expat@2.8.3-r0?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/expat@2.8.3-r1?distro=dhi-3.23"
         },
         {
@@ -61,7 +74,30 @@
           "@id": "pkg:apk/dhi/expat@2.9.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "In libexpat 2.8.2 and 2.8.3, writeRandomBytes_getentropy() treated the return value of getentropy() as a success flag, but getentropy() returns 0 on success, so where getentropy is the entropy source the hash salt was not taken from it, which weakens libexpat's protection against hash-flooding denial of service. Commit https://github.com/libexpat/libexpat/commit/c90f80c10c08c095221d78c2964697d842ea087b (libexpat 2.8.2) introduced the inverted test, and commit https://github.com/libexpat/libexpat/commit/40daa9996d616e66a75dea41ed2b18f2c3901b9f (https://github.com/libexpat/libexpat/pull/1326, released in libexpat 2.8.4) fixed it. libexpat added getentropy as an entropy source in 2.8.0 (https://github.com/libexpat/libexpat/blob/R_2_8_4/expat/Changes). Alpine lists 3.23 as fixed in 2.8.4-r0 (https://security.alpinelinux.org/vuln/CVE-2026-76956). In these musl builds of libexpat 2.8.x getentropy is the salt source: libexpat.so.1 imports getentropy and getrandom and no arc4random function. We inspected the libexpat and expat-static packages of every expat build in the Alpine 3.23 index of the DHI Alpine repository (14 versions, 2.7.3-r0 to 2.11.0-r0, on each of x86_64 and aarch64) and disassembled the test that follows the getentropy call in libexpat.so.1 and in writeRandomBytes_getentropy in random_getentropy.o of libexpat.a: 2.8.2-r0 tests the result for non-zero (setne on x86_64, cset ne on aarch64), while 2.8.1-r0, the 2.8.3-r0 now in the index, 2.8.3-r1 and every later build test it for zero (sete, cset eq), because DHI backported the upstream fix into its 2.8.3 builds and builds from 2.8.4-r0 on carry upstream's fix. Builds 2.7.3-r0 to 2.7.5-r0 have no random_getentropy.o, and their libexpat.so.1 does not import getentropy. The 2.8.3-r0 version was first built without DHI's backport of the fix and later rebuilt with it under the same version number (2.8.3-r1 was built with the backport in between), so a 2.8.3-r0 package installed before the rebuild may lack the fix. The affected window therefore runs from 2.8.2-r0 to 2.8.3-r1. The first range, from 0 to 2.7.3-r0 (the first build of this owner), contains no build, so every build before 2.8.2-r0 is stated fixed: none of them carries the inverted test. A 2.9.0-r0 build that is no longer in the index is built from libexpat 2.9.0, which includes upstream's fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-cm4z-c6kb-xdkp-evue",
+        "aliases": [
+          "CVE-2026-76956"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/expat@2.8.2-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/expat@2.8.3-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/expat@2.8.3-r1?distro=dhi-3.24"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update expat to 2.8.4-r0 or later.",
+      "status_notes": "In libexpat 2.8.2 and 2.8.3, writeRandomBytes_getentropy() treated the return value of getentropy() as a success flag, but getentropy() returns 0 on success, so where getentropy is the entropy source the hash salt was not taken from it, which weakens libexpat's protection against hash-flooding denial of service. Commit https://github.com/libexpat/libexpat/commit/c90f80c10c08c095221d78c2964697d842ea087b (libexpat 2.8.2) introduced the inverted test, and commit https://github.com/libexpat/libexpat/commit/40daa9996d616e66a75dea41ed2b18f2c3901b9f (https://github.com/libexpat/libexpat/pull/1326, released in libexpat 2.8.4) fixed it. libexpat added getentropy as an entropy source in 2.8.0 (https://github.com/libexpat/libexpat/blob/R_2_8_4/expat/Changes). Alpine lists 3.24 as fixed in 2.8.4-r0 (https://security.alpinelinux.org/vuln/CVE-2026-76956). In these musl builds of libexpat 2.8.x getentropy is the salt source: libexpat.so.1 imports getentropy and getrandom and no arc4random function. We inspected the libexpat and expat-static packages of every expat build in the Alpine 3.24 index of the DHI Alpine repository (10 versions, 2.8.1-r0 to 2.11.0-r0, on each of x86_64 and aarch64) and disassembled the test that follows the getentropy call in libexpat.so.1 and in writeRandomBytes_getentropy in random_getentropy.o of libexpat.a: 2.8.2-r0 tests the result for non-zero (setne on x86_64, cset ne on aarch64), while 2.8.1-r0, the 2.8.3-r0 now in the index and every later build test it for zero (sete, cset eq); builds from 2.8.4-r0 on carry upstream's fix. The 2.8.3-r0 version was first built without DHI's backport of the fix and later rebuilt with it under the same version number (2.8.3-r1 was built with the backport in between), so a 2.8.3-r0 package installed before the rebuild may lack the fix. A 2.8.3-r1 build for Alpine 3.24 is no longer in the index and could not be downloaded, so its contents were not inspected. Neither 2.8.3 version can be shown fixed for every copy installed, so the affected window runs from 2.8.2-r0 to 2.8.4-r0 and both are reported as affected. The first range, from 0 to 2.8.1-r0 (the first build of this owner), contains no build, so 2.8.1-r0 is stated fixed: it does not carry the inverted test. A 2.9.0-r0 build that is no longer in the index is built from libexpat 2.9.0, which includes upstream's fix."
     },
     {
       "vulnerability": {
@@ -84,15 +120,6 @@
           "@id": "pkg:apk/dhi/expat@2.8.1-r0?distro=dhi-3.24"
         },
         {
-          "@id": "pkg:apk/dhi/expat@2.8.2-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/expat@2.8.3-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/expat@2.8.3-r1?distro=dhi-3.24"
-        },
-        {
           "@id": "pkg:apk/dhi/expat@2.8.4-r0?distro=dhi-3.24"
         },
         {
@@ -108,7 +135,8 @@
           "@id": "pkg:apk/dhi/expat@2.9.0-r1?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "In libexpat 2.8.2 and 2.8.3, writeRandomBytes_getentropy() treated the return value of getentropy() as a success flag, but getentropy() returns 0 on success, so where getentropy is the entropy source the hash salt was not taken from it, which weakens libexpat's protection against hash-flooding denial of service. Commit https://github.com/libexpat/libexpat/commit/c90f80c10c08c095221d78c2964697d842ea087b (libexpat 2.8.2) introduced the inverted test, and commit https://github.com/libexpat/libexpat/commit/40daa9996d616e66a75dea41ed2b18f2c3901b9f (https://github.com/libexpat/libexpat/pull/1326, released in libexpat 2.8.4) fixed it. libexpat added getentropy as an entropy source in 2.8.0 (https://github.com/libexpat/libexpat/blob/R_2_8_4/expat/Changes). Alpine lists 3.24 as fixed in 2.8.4-r0 (https://security.alpinelinux.org/vuln/CVE-2026-76956). In these musl builds of libexpat 2.8.x getentropy is the salt source: libexpat.so.1 imports getentropy and getrandom and no arc4random function. We inspected the libexpat and expat-static packages of every expat build in the Alpine 3.24 index of the DHI Alpine repository (10 versions, 2.8.1-r0 to 2.11.0-r0, on each of x86_64 and aarch64) and disassembled the test that follows the getentropy call in libexpat.so.1 and in writeRandomBytes_getentropy in random_getentropy.o of libexpat.a: 2.8.2-r0 tests the result for non-zero (setne on x86_64, cset ne on aarch64), while 2.8.1-r0, the 2.8.3-r0 now in the index and every later build test it for zero (sete, cset eq); builds from 2.8.4-r0 on carry upstream's fix. The 2.8.3-r0 version was first built without DHI's backport of the fix and later rebuilt with it under the same version number (2.8.3-r1 was built with the backport in between), so a 2.8.3-r0 package installed before the rebuild may lack the fix. A 2.8.3-r1 build for Alpine 3.24 is no longer in the index and could not be downloaded, so its contents were not inspected. Neither 2.8.3 version can be shown fixed for every copy installed, so the affected window runs from 2.8.2-r0 to 2.8.4-r0 and both are reported as affected. The first range, from 0 to 2.8.1-r0 (the first build of this owner), contains no build, so 2.8.1-r0 is stated fixed: it does not carry the inverted test. A 2.9.0-r0 build that is no longer in the index is built from libexpat 2.9.0, which includes upstream's fix."
     },
     {
       "vulnerability": {
@@ -173,7 +201,9 @@
           "@id": "pkg:deb/dhi/expat@2.9.0-1~deb13u1%2Bdhi3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "In libexpat 2.8.2 and 2.8.3, writeRandomBytes_getentropy() treated the return value of getentropy() as a success flag, but getentropy() returns 0 on success, so where getentropy is the entropy source the hash salt was not taken from it, which weakens libexpat's protection against hash-flooding denial of service. Commit https://github.com/libexpat/libexpat/commit/c90f80c10c08c095221d78c2964697d842ea087b (libexpat 2.8.2) introduced the inverted test, and commit https://github.com/libexpat/libexpat/commit/40daa9996d616e66a75dea41ed2b18f2c3901b9f (https://github.com/libexpat/libexpat/pull/1326, released in libexpat 2.8.4) fixed it. libexpat added getentropy as an entropy source in 2.8.0 (https://github.com/libexpat/libexpat/blob/R_2_8_4/expat/Changes). The libexpat 2.8.4 release notes limit the impact to configurations where getentropy is configured or detected as the only high-quality entropy source. That never holds for this owner: Debian 13's glibc provides arc4random_buf, and when arc4random_buf is available generate_hash_secret_salt() in lib/xmlparse.c takes the hash salt from it and returns, while its call to writeRandomBytes_getentropy sits in an #else branch that is not compiled. Debian lists trixie as fixed in 2.9.0-1~deb13u1 (DSA-6566-1, https://security-tracker.debian.org/tracker/CVE-2026-76956). We inspected the libexpat1, libexpat1-dev, libexpat1-dbgsym and expat packages of every build of the expat source published for Debian 13 in the DHI Debian repository (18 versions on each of amd64 and arm64, each checked against the index SHA-256). In every build of 2.8.2-1~deb13u1, 2.8.3-1~deb13u1 and 2.9.0-1~deb13u1, libexpat.so.1 and libexpatw.so.1 import getentropy and contain writeRandomBytes_getentropy (with the inverted test in the 2.8.2-1~deb13u1 build and the first two 2.8.3-1~deb13u1 builds, and the corrected test in the later ones), located through the matching debug symbols, but no call or jump in either library targets it, while writeRandomBytes_arc4random_buf is called twice. In libexpat.a and libexpatw.a, xmlparse.o references writeRandomBytes_arc4random_buf and not writeRandomBytes_getentropy, so a program linked statically against them does not reach the wrapper either. The builds of Debian's 2.7.1-2 predate getentropy support and their libraries import only arc4random_buf for entropy. The xmlwf program in the expat package links libexpat.so.1 dynamically."
     }
   ]
 }
