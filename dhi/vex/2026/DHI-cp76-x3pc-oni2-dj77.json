@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T12:49:05Z",
-  "version": 1,
+  "last_updated": "2026-12-03T03:53:50Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "The RTL8139 network card emulation (hw/net/rtl8139.c) performed its DMA transfers with pci_dma_read and pci_dma_write, which can also reach device registers, so a guest could aim a DMA at a register such as the PCI hot-unplug register and have the device deleted while it was still in the middle of the transfer, a re-entrancy problem; upstream notes that the known trigger needs ACPI PCI hotplug turned off on the QEMU command line (-global ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off), a setting any consumer of the package can choose. Upstream fixed it by limiting the device's DMA to plain memory, on the 10.0 stable branch with https://github.com/qemu/qemu/commit/bde11447556cc620d7d61eb03441574214a72aaa ('hw/net/rtl8139: Limit DMA transfers to plain memory', which names this CVE), first released in QEMU 10.0.16; Debian has fixed it only in unstable, with qemu 1:11.1.4+ds-1, and lists trixie as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-128868). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64, qemu-system-i386, qemu-system-aarch64, qemu-system-arm, qemu-system-ppc and qemu-system-ppc64 programs of each build carry the version banner 'QEMU emulator version 10.0.13'. QEMU 10.0.13's hw/net/rtl8139.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/net/rtl8139.c/), still calls pci_dma_read and pci_dma_write directly and has no memory-only DMA helper, and the DHI builds do not change that file. The device is compiled into these builds: rtl8139_transmit_one and rtl8139_write_buffer are in the symbol tables of the debug symbol files for both programs of the qemu-system-ppc package and for qemu-system-x86_64 and qemu-system-i386 in every build on both architectures. No published build carries a fix, so every build is affected."
     }
   ]
 }

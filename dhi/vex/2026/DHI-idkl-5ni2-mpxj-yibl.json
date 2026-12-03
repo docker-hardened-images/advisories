@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-27T22:45:00Z",
-  "version": 1,
+  "last_updated": "2026-12-03T03:53:56Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "vhost_virtqueue_start in hw/virtio/vhost.c maps a vhost virtqueue's descriptor, available and used rings and records their sizes, but the virtqueue stop path and the start function's error path unmapped the rings using the queue's current sizes rather than the recorded ones. A privileged guest can resize a vhost queue between start and stop; if it places the used ring where QEMU has to map it through a short bounce buffer, the unmap copies more bytes than that buffer holds back into guest memory, disclosing QEMU heap memory to the guest (Red Hat bug https://bugzilla.redhat.com/show_bug.cgi?id=2568071, which also says configurations with a vhost IOMMU are not affected). Upstream fixed it, without naming the CVE, in its rework of vhost ring mapping (https://github.com/qemu/qemu/commit/060ef8cac1153e3c84ca3d43254c03de3c75b593, https://github.com/qemu/qemu/commit/4e61c89262aa7fad36df39daf5d7ab759079bd9a and https://github.com/qemu/qemu/commit/c85f42703df6249452ca249bddbfb0eaa5a11c5c, released in QEMU 11.1.0), carried to the 10.0 stable branch as https://github.com/qemu/qemu/commit/e47ca4e99b092b3a28201b88021d605e7914e9b6, https://github.com/qemu/qemu/commit/16071441316f92915dccf08dabdddc722674e38c and https://github.com/qemu/qemu/commit/64dfec36966547d6b5c12a11041cc5b5479ff26c, first released in QEMU 10.0.16; Debian lists trixie as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-135813). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64, qemu-system-i386, qemu-system-aarch64, qemu-system-arm, qemu-system-ppc and qemu-system-ppc64 programs of each build carry the version banner 'QEMU emulator version 10.0.13'. In QEMU 10.0.13's hw/virtio/vhost.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/virtio/vhost.c/), both the stop path and the error path of vhost_virtqueue_start still pass virtio_queue_get_used_size, virtio_queue_get_avail_size and virtio_queue_get_desc_size to vhost_memory_unmap, and the DHI builds do not change that file. The vhost code is compiled into these builds: vhost_virtqueue_start and vhost_virtqueue_stop are in the symbol tables of the debug symbol files of the qemu-system-x86 and qemu-system-ppc packages of every build on both architectures. No published build carries a fix, so every build is affected."
     }
   ]
 }
