@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-13T17:09:32Z",
-  "last_updated": "2026-12-03T10:32:15Z",
-  "version": 50,
+  "last_updated": "2026-12-03T12:23:12Z",
+  "version": 51,
   "statements": [
     {
       "vulnerability": {
@@ -2145,7 +2145,9 @@
           "@id": "pkg:deb/dhi/mongodb-mcp@3.4.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-111771 concerns the MCP SDK's requireBearerAuth and verifyBearerToken middleware accepting a token for another service when its audience is not checked. Upstream explicitly requires configuring expectedResource and returning AuthInfo.resource; upgrading the SDK alone does not enable that check (https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq). The vulnerable SDK middleware is present among mongodb-mcp's dependencies, but the supplied MongoDB MCP application does not install or invoke it. Its older HTTP server's setupMiddlewares compares configured HTTP header strings directly and then routes to StreamableHTTPServerTransport (https://github.com/mongodb-js/mongodb-mcp-server/blob/v1.14.0/src/transports/mcpHttpServer.ts). Its modular HTTP server similarly compares configured header strings, leaves registerMiddlewares empty, and passes host-supplied authInfo through to its handler (https://github.com/mongodb-js/mongodb-mcp-server/blob/v3.4.0/packages/http-runners/src/mcpHttpServer.ts). Neither implements OAuth bearer verification through the affected SDK helpers. We checked the public trixie manifests on 2 December 2026: 48 revisions on each of amd64 and arm64. Their root application JavaScript hashes match the corresponding 13 upstream npm application releases. For the modular 3.x code, we compared the recorded JavaScript hashes against 120 upstream module artifacts spanning its eight upstream releases; 28 JavaScript files in 3.2.2-0 differed from those artifacts, so we read those files directly from its SHA256-verified amd64 package and confirmed identical recorded hashes on arm64. The application releases and modules have no references to requireBearerAuth, verifyBearerToken, verifyAccessToken, expectedResource or the SDK bearer-auth module paths; the searches included positive checks for JavaScript code and the HTTP server implementation. The separately staged metrics/types workspace JavaScript was checked as well. We additionally searched every JavaScript, CJS and MJS file in five SHA256-verified amd64 package payloads (1.14.0-0, 1.14.0-8, 2.1.2-5, 3.1.0-0 and 3.4.0-2): the bearer-helper names occur inside the SDK libraries, while the only non-SDK expectedResource match belongs to the separate oauth4webapi implementation. Thus the affected SDK authentication path is not used by the supplied application, independently of SDK version. This covers the shipped MongoDB MCP implementation; a host adding its own SDK authentication middleware must implement the audience checks described by upstream."
     },
     {
       "vulnerability": {
