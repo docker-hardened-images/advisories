@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T12:49:05Z",
-  "version": 1,
+  "last_updated": "2026-12-03T05:17:57Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "virtio_crypto_device_unrealize in hw/virtio/virtio-crypto.c, the virtio-crypto device, deleted its virtqueues and freed the device without draining the operations still queued in the cryptodev backend's throttle queue, so after a hot-unplug the backend's throttle timer could complete a queued operation through virtio_crypto_req_complete, which then used the freed device and its deleted virtqueue: a use-after-free in the QEMU process (upstream issue https://gitlab.com/qemu-project/qemu/-/work_items/3918). Upstream fixed it with https://github.com/qemu/qemu/commit/902c849979ce2be367dc0a643310d6b45b76bcd4 ('hw/virtio/virtio-crypto: Drain in-flight operations before unrealizing (CVE-2026-50625)'), which adds cryptodev_backend_drain_requests to backends/cryptodev.c and calls it from virtio_crypto_device_unrealize; the backports are https://github.com/qemu/qemu/commit/9da5784a4c389b28c5b5d8f1c487fa9dca5aca36 (QEMU 11.1.4) and https://github.com/qemu/qemu/commit/a3771000f41feb8fa951891792f77022ad365212, first released in QEMU 10.0.16. Debian has not fixed it in trixie and lists it fixed only in unstable, in qemu 1:11.1.4+ds-1 (https://security-tracker.debian.org/tracker/CVE-2026-50625). Every qemu build published in the DHI Debian repository on 2026-12-02 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, each published for amd64 and arm64) is built from QEMU 10.0.13: the qemu-system-x86_64 and qemu-system-i386 programs in the qemu-system-x86 package of each revision on both architectures, and the qemu-system-x86_64-microvm program it also ships on amd64, carry the version banner 'QEMU emulator version 10.0.13'. In Debian's source package for that version, virtio_crypto_device_unrealize deletes the queues without draining the backend (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/virtio/virtio-crypto.c/), and backends/cryptodev.c has no cryptodev_backend_drain_requests. No published build adds the change: in the qemu-system-x86_64 and qemu-system-i386 programs of each revision on both architectures, virtio_crypto_device_unrealize calls cryptodev_backend_set_used but no drain function, and the name cryptodev_backend_drain_requests is absent from those programs and from the symbol table of the debug file of every program in the qemu-system-x86-dbgsym package of each revision, while cryptodev_backend_crypto_operation, cryptodev_backend_throttle_timer_cb and virtio_crypto_device_unrealize are listed in each of those symbol tables. The virtio-crypto device is compiled into those programs, which contain its type name virtio-crypto-pci. No published build carries a fix, so every build is affected."
     }
   ]
 }
