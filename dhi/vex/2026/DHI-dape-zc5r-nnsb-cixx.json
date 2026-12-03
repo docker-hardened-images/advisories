@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:34Z",
-  "last_updated": "2026-12-03T04:50:47Z",
-  "version": 138,
+  "last_updated": "2026-12-03T10:06:55Z",
+  "version": 140,
   "statements": [
     {
       "vulnerability": {
@@ -9447,6 +9447,9 @@
           "@id": "pkg:deb/dhi/containerd.io@2.3.7-9?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/containerd.io@2.3.8-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/containerd.io@2.4.0-0?distro=dhi-13"
         },
         {
@@ -9541,6 +9544,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd.io@2.4.2-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd.io@2.4.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -41876,7 +41882,9 @@
           "@id": "pkg:deb/dhi/zscaler-mcp@0.15.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5450 (GLIBC-SA-2026-0009, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0009; https://sourceware.org/bugzilla/show_bug.cgi?id=34008): in the GNU C Library (glibc) 2.7 to 2.43, the scanf family of functions under-allocates by one byte when __vfscanf_internal grows the buffer for a %mc conversion with an explicit width greater than 1024, so input read through such a conversion can overwrite one byte past the end of a heap buffer. The fix is glibc commit https://sourceware.org/git/?p=glibc.git;a=commit;h=839898777226a3ed88c0859f25ffe712519b4ead ('stdio-common: Fix buffer overflow in scanf %mc [BZ #34008]'); Debian fixed glibc in trixie in 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5450). The vulnerable code is glibc's own scanf implementation, and no zscaler-mcp package contains it. We read all 62 zscaler-mcp packages published for Debian 13 in the DHI Debian repository as of 2026-12-02: versions 0.13.1-0, 0.13.3-0, 0.13.4-0, 0.14.0-0 to 0.14.0-2, 0.15.0-0, 0.15.0-1, 0.15.2-0, 0.15.2-1, 0.15.3-0 and 0.15.4-0 to 0.15.4-19, each for amd64 and arm64 (the packages carry no Source field, and no zscaler-mcp-dbgsym package is published); each was downloaded, checked against the repository index checksum and unpacked in full. Each package installs the Zscaler MCP server Python application in a virtual environment under /opt/zscaler-mcp, whose python links resolve to /usr/bin/python3, which this package does not ship (it depends on python3). A check of the leading bytes of every file found ELF files, gettext message catalogs, time-zone files, one PDF document (aenum's manual), dateutil's dateutil-zoneinfo.tar.gz (time-zone data), in 0.13.1-0 to 0.14.0-1 the compressed Debian changelog, empty files and text files, and no static archive, PE or Mach-O file, zip, wheel or jar file, or xz, bzip2, zstd or WebAssembly file. The ELF files are Python extension modules, between 23 and 27 per amd64 package and between 16 and 20 per arm64 package (151 distinct files, 83 for amd64 and 68 for arm64); all are shared objects with libc.so.6 in NEEDED and no program interpreter. None of the 151 defines a symbol whose name contains scanf (such as __vfscanf_internal, vfscanf, sscanf or __isoc99_sscanf) in its symbol table or dynamic symbol table, and the string 'GNU C Library' appears in none of them, while each defines its PyInit_ entry point; the same symbol search finds sscanf and __isoc99_sscanf defined in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5. The cffi backend and the caio, cryptography, grpcio and hf-xet modules import sscanf or __isoc99_sscanf, and their version references bind those to libc.so.6, so the scanf code they run is glibc's, in the separate libc6 package. The modules do carry small pieces of glibc's link-time code: all 151 have .init and .fini sections from glibc's crti.o and crtn.o startup objects, and 28 of them (from hf-xet, jiter, rpds-py, tiktoken, uuid-utils and watchfiles) define the stat64 and fstat64 wrappers from glibc's libc_nonshared.a; none of that is scanf code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     }
   ]
 }
