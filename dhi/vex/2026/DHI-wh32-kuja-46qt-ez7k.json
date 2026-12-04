@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:09:05Z",
-  "last_updated": "2026-12-04T08:16:34Z",
-  "version": 48,
+  "last_updated": "2026-12-04T11:18:14Z",
+  "version": 50,
   "statements": [
     {
       "vulnerability": {
@@ -5908,6 +5908,9 @@
         },
         {
           "@id": "pkg:apk/dhi/external-dns-dev@0.24.0-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/external-dns-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -6020,6 +6023,9 @@
         },
         {
           "@id": "pkg:apk/dhi/external-dns-fips-dev@0.24.0-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/external-dns-fips-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -6132,6 +6138,9 @@
         },
         {
           "@id": "pkg:apk/dhi/external-dns-fips@0.24.0-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/external-dns-fips@0.24.0-r6?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -6244,6 +6253,9 @@
         },
         {
           "@id": "pkg:apk/dhi/external-dns@0.24.0-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/external-dns@0.24.0-r6?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -6915,6 +6927,9 @@
         },
         {
           "@id": "pkg:apk/dhi/grype-dev@0.122.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/grype-dev@0.122.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -7079,6 +7094,9 @@
         },
         {
           "@id": "pkg:apk/dhi/grype-fips-dev@0.122.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/grype-fips-dev@0.122.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -7243,6 +7261,9 @@
         },
         {
           "@id": "pkg:apk/dhi/grype-fips@0.122.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/grype-fips@0.122.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -7407,6 +7428,9 @@
         },
         {
           "@id": "pkg:apk/dhi/grype@0.122.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/grype@0.122.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13753,7 +13777,9 @@
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server-dev package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-04 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages), each downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -13851,7 +13877,9 @@
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: in DHI's package definitions (not publicly readable), the metrics-server-fips-dev packages are built from package/main/metrics-server/alpine-3.23/.metrics-server.inc.yaml and package/main/metrics-server/alpine-3.23/0.yaml with the same VERSION, REL counter, source ref (the kubernetes-sigs/metrics-server v<VERSION> tag at the pinned commit) and Go toolchain package (golang-1.26 at the pinned GOLANG_VERSION) as the metrics-server-dev packages; the security repositories, where the FIPS packages are published, are not readable here. The recipe builds metrics-server and metrics-server-fips from one build entry whose two-item matrix expands into one build per variant; each build runs a go/bump step with the same module list, a go/hermetic step, a go/build step, a second go/build step with the same fips input and strip: false for the -dev program, and one dhi/build-pkg step that packages both the main and -dev packages. The variants differ only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140 and, with this Go toolchain package, leaves CGO_ENABLED=0), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses). Every revision of these two files, from 2026-04-21 (0.8.1-r6) to the current one, builds both variants this way; the earlier builds, 0.8.1-r0 to 0.8.1-r5, came from an older definition that also built both variants from one two-item matrix with the same fips input to both of its Go build steps, and there is no other build definition for metrics-server, for Alpine 3.24 or Debian 13. Checked: (1) same source and toolchain: one source pin, one golang-1.26 package pin and one go/bump module list for both variants; (2) same version stream: both variants take VERSION and REL from the same file, so a FIPS package built from a given revision carries the same version string as the metrics-server-dev package built from it; (3) this advisory concerns the reverse proxy in the standard library's net/http/httputil package, not cryptographic code; GOFIPS140 selects which copy of the Go Cryptographic Module is linked and does not add the reverse proxy to a program built from the same metrics-server source. Base decision, made for the metrics-server-dev packages from those packages: CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server-dev package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-04 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages), each downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -13949,7 +13977,9 @@
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: in DHI's package definitions (not publicly readable), the metrics-server-fips packages are built from package/main/metrics-server/alpine-3.23/.metrics-server.inc.yaml and package/main/metrics-server/alpine-3.23/0.yaml with the same VERSION, REL counter, source ref (the kubernetes-sigs/metrics-server v<VERSION> tag at the pinned commit) and Go toolchain package (golang-1.26 at the pinned GOLANG_VERSION) as the metrics-server packages; the security repositories, where the FIPS packages are published, are not readable here. The recipe builds metrics-server and metrics-server-fips from one build entry whose two-item matrix expands into one build per variant; each build runs a go/bump step with the same module list, a go/hermetic step, a go/build step, a second go/build step with the same fips input and strip: false for the -dev program, and one dhi/build-pkg step that packages both the main and -dev packages. The variants differ only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140 and, with this Go toolchain package, leaves CGO_ENABLED=0), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses). Every revision of these two files, from 2026-04-21 (0.8.1-r6) to the current one, builds both variants this way; the earlier builds, 0.8.1-r0 to 0.8.1-r5, came from an older definition that also built both variants from one two-item matrix with the same fips input to both of its Go build steps, and there is no other build definition for metrics-server, for Alpine 3.24 or Debian 13. Checked: (1) same source and toolchain: one source pin, one golang-1.26 package pin and one go/bump module list for both variants; (2) same version stream: both variants take VERSION and REL from the same file, so a FIPS package built from a given revision carries the same version string as the metrics-server package built from it; (3) this advisory concerns the reverse proxy in the standard library's net/http/httputil package, not cryptographic code; GOFIPS140 selects which copy of the Go Cryptographic Module is linked and does not add the reverse proxy to a program built from the same metrics-server source. Base decision, made for the metrics-server packages from those packages: CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-04 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages), each downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -14047,7 +14077,9 @@
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server package listed in the Alpine 3.23 index of the DHI Alpine repository, which on 2026-12-04 still lists exactly the builds we read: 29 builds, 0.8.1-r0 to the current 0.9.1-r2, each for x86_64 and aarch64 (58 packages), each downloaded in full and checked against the size and control checksum in the index. Each package installs one file, /usr/bin/metrics-server, a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -24671,6 +24703,9 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-dev@0.24.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/external-dns-dev@0.24.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24760,6 +24795,9 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.24.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/external-dns-fips-dev@0.24.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24849,6 +24887,9 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips@0.24.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/external-dns-fips@0.24.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24938,6 +24979,9 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns@0.24.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/external-dns@0.24.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25208,6 +25252,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grype-dev@0.122.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grype-dev@0.122.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25345,6 +25392,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grype-fips-dev@0.122.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grype-fips-dev@0.122.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25482,6 +25532,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grype-fips@0.122.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grype-fips@0.122.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25619,6 +25672,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grype@0.122.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grype@0.122.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -30971,7 +31027,9 @@
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server-dev package (built from the metrics-server source) listed in the Debian 13 (trixie) index of the DHI Debian repository, which on 2026-12-04 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, each for amd64 and arm64 (46 packages), each downloaded in full and checked against the SHA256 in the index. The data archive of each holds only /usr/bin/metrics-server and its two parent directories, and that program has the same MD5 checksum as the program in the Alpine 3.23 metrics-server-dev package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, Debian 0.9.0-2 is Alpine 0.9.0-r2), each of which was downloaded in full and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -31051,7 +31109,9 @@
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: in DHI's package definitions (not publicly readable), the metrics-server-fips-dev packages are built from package/main/metrics-server/alpine-3.23/.metrics-server.inc.yaml and package/main/metrics-server/alpine-3.23/0.yaml with the same VERSION, REL counter, source ref (the kubernetes-sigs/metrics-server v<VERSION> tag at the pinned commit) and Go toolchain package (golang-1.26 at the pinned GOLANG_VERSION) as the metrics-server-dev packages; the security repositories, where the FIPS packages are published, are not readable here. The recipe builds metrics-server and metrics-server-fips from one build entry whose two-item matrix expands into one build per variant; each build runs a go/bump step with the same module list, a go/hermetic step, a go/build step, a second go/build step with the same fips input and strip: false for the -dev program, and one dhi/build-pkg step that packages both the main and -dev packages. The variants differ only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140 and, with this Go toolchain package, leaves CGO_ENABLED=0), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses). Every revision of these two files, from 2026-04-21 (the build of 0.8.1-6, the first Debian 13 build) to the current one, builds both variants this way, and there is no other build definition for metrics-server, for Alpine 3.24 or Debian 13. Checked: (1) same source and toolchain: one source pin, one golang-1.26 package pin and one go/bump module list for both variants; (2) same version stream: both variants take VERSION and REL from the same file, so a FIPS package built from a given revision carries the same version string as the metrics-server-dev package built from it; (3) this advisory concerns the reverse proxy in the standard library's net/http/httputil package, not cryptographic code; GOFIPS140 selects which copy of the Go Cryptographic Module is linked and does not add the reverse proxy to a program built from the same metrics-server source. Base decision, made for the metrics-server-dev packages from those packages: CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server-dev package (built from the metrics-server source) listed in the Debian 13 (trixie) index of the DHI Debian repository, which on 2026-12-04 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, each for amd64 and arm64 (46 packages), each downloaded in full and checked against the SHA256 in the index. The data archive of each holds only /usr/bin/metrics-server and its two parent directories, and that program has the same MD5 checksum as the program in the Alpine 3.23 metrics-server-dev package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, Debian 0.9.0-2 is Alpine 0.9.0-r2), each of which was downloaded in full and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, without -trimpath and without the -w linker flag, and with DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -31131,7 +31191,9 @@
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: in DHI's package definitions (not publicly readable), the metrics-server-fips packages are built from package/main/metrics-server/alpine-3.23/.metrics-server.inc.yaml and package/main/metrics-server/alpine-3.23/0.yaml with the same VERSION, REL counter, source ref (the kubernetes-sigs/metrics-server v<VERSION> tag at the pinned commit) and Go toolchain package (golang-1.26 at the pinned GOLANG_VERSION) as the metrics-server packages; the security repositories, where the FIPS packages are published, are not readable here. The recipe builds metrics-server and metrics-server-fips from one build entry whose two-item matrix expands into one build per variant; each build runs a go/bump step with the same module list, a go/hermetic step, a go/build step, a second go/build step with the same fips input and strip: false for the -dev program, and one dhi/build-pkg step that packages both the main and -dev packages. The variants differ only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140 and, with this Go toolchain package, leaves CGO_ENABLED=0), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses). Every revision of these two files, from 2026-04-21 (the build of 0.8.1-6, the first Debian 13 build) to the current one, builds both variants this way, and there is no other build definition for metrics-server, for Alpine 3.24 or Debian 13. Checked: (1) same source and toolchain: one source pin, one golang-1.26 package pin and one go/bump module list for both variants; (2) same version stream: both variants take VERSION and REL from the same file, so a FIPS package built from a given revision carries the same version string as the metrics-server package built from it; (3) this advisory concerns the reverse proxy in the standard library's net/http/httputil package, not cryptographic code; GOFIPS140 selects which copy of the Go Cryptographic Module is linked and does not add the reverse proxy to a program built from the same metrics-server source. Base decision, made for the metrics-server packages from those packages: CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server package listed in the Debian 13 (trixie) index of the DHI Debian repository, which on 2026-12-04 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, each for amd64 and arm64 (46 packages), each downloaded in full and checked against the SHA256 in the index. The data archive of each holds only /usr/bin/metrics-server and its two parent directories, and that program has the same MD5 checksum as the program in the Alpine 3.23 metrics-server package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, Debian 0.9.0-2 is Alpine 0.9.0-r2), each of which was downloaded in full and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
@@ -31211,7 +31273,9 @@
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39825 (GO-2026-4976): when httputil.ReverseProxy in the Go standard library is used with a Rewrite function, or a Director function that parses query parameters, it sanitizes the forwarded query without taking url.ParseQuery's limit on the number of query parameters (GODEBUG=urlmaxqueryparams) into account, so it could forward a parameter that the Rewrite function never saw (for example, the query a1=x&...&a10000=x&hidden=y forwards hidden=y). It is fixed in Go 1.25.10 and 1.26.3, and the Go vulnerability database lists the vulnerable symbols as ReverseProxy.ServeHTTP and cleanQueryParams in net/http/httputil: https://pkg.go.dev/vuln/GO-2026-4976, https://go.dev/issue/78948, https://go.dev/cl/770541. We read every metrics-server package listed in the Debian 13 (trixie) index of the DHI Debian repository, which on 2026-12-04 still lists exactly the builds we read: 23 builds, 0.8.1-6 to the current 0.9.1-2, each for amd64 and arm64 (46 packages), each downloaded in full and checked against the SHA256 in the index. The data archive of each holds only /usr/bin/metrics-server and its two parent directories, and that program has the same MD5 checksum as the program in the Alpine 3.23 metrics-server package of the same version and architecture (Debian 0.8.1-6 is Alpine 0.8.1-r6, Debian 0.9.0-2 is Alpine 0.9.0-r2), each of which was downloaded in full and read. The program is a statically linked Go program (no ELF interpreter and no dynamic section) built with GOOS=linux and CGO_ENABLED=0, with -trimpath and the -w linker flag, and without DWARF debug sections, in every build. Its Go build information, which has no replace directives, records the same Go release and module versions on both architectures in every build (only the GOARCH, GOAMD64 and GOARM64 build settings differ). Every build links the standard library's net/http/httputil package, but go tool nm lists only seven functions whose names start with net/http/httputil.: DumpResponse, drainBody, init, and the Read and Close methods of failureToReadBody with their pointer-receiver wrappers. No build's function table contains net/http/httputil.(*ReverseProxy).ServeHTTP, cleanQueryParams or NewSingleHostReverseProxy, and the function name table in every build, which also names functions inlined into others, has no entry for ReverseProxy.ServeHTTP or cleanQueryParams, while runtime.main is present in every build. A raw byte search of the whole program in 14 packages (the Alpine 3.23 packages x86_64 metrics-server 0.8.1-r0, 0.8.1-r7, 0.8.1-r8, 0.8.1-r12, 0.9.0-r0, 0.9.0-r1, 0.9.0-r2, 0.9.0-r5, 0.9.0-r10, 0.9.0-r11, 0.9.1-r0 and 0.9.1-r2, and aarch64 metrics-server-dev 0.8.1-r7 and 0.9.0-r2) finds neither httputil.(*ReverseProxy) nor cleanQueryParams. As a positive control, the same searches on a program we built with Go 1.27.1, CGO_ENABLED=0, -trimpath and -ldflags=-w for linux/amd64 and linux/arm64, which serves a httputil.NewSingleHostReverseProxy, find net/http/httputil.(*ReverseProxy).ServeHTTP and cleanQueryParams in both binaries. The reverse proxy code is not compiled into metrics-server, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa for golang-1.24 in trixie (https://security-tracker.debian.org/tracker/CVE-2026-39825); this decision rests on the absence of the code shown above, not on that rating."
     },
     {
       "vulnerability": {
