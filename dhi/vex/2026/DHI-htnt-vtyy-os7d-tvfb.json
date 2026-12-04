@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-12T00:42:35Z",
-  "last_updated": "2026-12-04T02:09:16Z",
-  "version": 25,
+  "last_updated": "2026-12-04T12:46:43Z",
+  "version": 26,
   "statements": [
     {
       "vulnerability": {
@@ -465,7 +465,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-15284 (GHSA-6rw7-vpxm-498p) is in qs.parse in the qs npm package: before 6.14.1 its arrayLimit option was enforced for indexed keys (a[0]=1) but not for bracket notation (a[]=1), so bracket notation can build arrays longer than arrayLimit. qs's advisory notes that the default parameterLimit of 1000 still caps such arrays when it is left at its default. It is fixed in qs 6.14.1 by commit https://github.com/ljharb/qs/commit/3086902ecf7f088d0d1803887643ac6c03d415b9, which makes the bracket notation branch apply arrayLimit. We read the trixie package index of the DHI Debian repository on 2026-12-01: it publishes 46 grist builds, 1.7.17-0 through 1.7.23-2, each for amd64 and arm64 (92 packages), and no other binary package (no -dbgsym package) for this owner. We read the file list and MD5 sums in the control archive of all 92 packages and fully unpacked 23 of them, each checked against its index checksum: one amd64 package for each distinct set of files under /usr/lib/grist/static and /usr/lib/grist/_build, plus 1.7.21-8 for amd64 and 1.7.23-2 for arm64. Every JavaScript file in the other 69 packages has the same MD5 as a file in one of the unpacked packages; the files that differ are architecture-specific native build outputs, install metadata and Python package metadata. The server-side copies changed part way through: the hoisted /usr/lib/grist/node_modules/qs is qs 6.13.0 in 1.7.17-0 through 1.7.21-2 and again in 1.7.21-9 and 1.7.22-1, 6.16.0 in 1.7.21-3 and 1.7.21-4, 6.16.1 in 1.7.21-5 through 1.7.21-8, and 6.16.2 from 1.7.22-2 on; a nested copy under body-parser is 6.15.2 in 1.7.17-0 through 1.7.21-2 and 6.16.2 in 1.7.21-9 and 1.7.22-1 (no nested copy in the other builds), and a nested copy under union is 6.15.1 in the 1.7.17 builds only. Each of these copies matches the npm release of its version file for file. So the hoisted server-side copy lacks the fix in 1.7.17-0 through 1.7.21-2 and in 1.7.21-9 and 1.7.22-1 and carries it in the other builds; the nested copies under body-parser and union carry it wherever they ship. Every build also carries swagger-ui-dist 5.11.0, whose browser bundle swagger-ui-bundle.js is identical in all 92 packages and is published as /usr/lib/grist/static/swagger-ui-bundle.js, which Grist's API console page loads. That bundle embeds its own qs from the 6.11 line (it has the commaRoundTrip option, added in 6.11.0, and not the allowEmptyArrays option, added in 6.12.0). The bundle's only calls into that qs are in swagger-client's request builder: one parse with default options, of a query string already present in a request URL, and two stringify calls, one with indices set to false (the repeat format) and one with default options (the indices format). None of the web bundles Grist builds itself contains qs. In that embedded qs the bracket notation branch builds the array with no arrayLimit check, the code this CVE fixes, and the parse call above runs it on any such key when a request has query parameters and its URL already has a query string. Because that unfixed copy ships in every published build, no build is fixed, and every build is marked affected."
     },
     {
       "vulnerability": {
