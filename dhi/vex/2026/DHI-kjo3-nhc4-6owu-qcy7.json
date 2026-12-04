@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:57:38Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-18220 is reported as an out-of-bounds write in the BFD library's DLX ELF backend, bfd/elf32-dlx.c, attributed to missing bounds checks in dlx_rtype_to_howto; the CVE record says it is exploitable only when binutils is built with the DLX backend enabled, typically with --enable-targets=all. Report: https://bugzilla.redhat.com/show_bug.cgi?id=2507670. In that report binutils developers show that dlx_rtype_to_howto already rejects every relocation type at or above R_DLX_max, and a commenter links the public proof of concept (https://github.com/4D4J/objdump-Out-Of-Bounds-write) to commit 114e3aae2b7e34057c8909301eaf78c15687e8e5 (in binutils 2.47), which adds relocation offset checks to the DLX relocation functions elf32_dlx_relocate16, elf32_dlx_relocate26 and _bfd_dlx_elf_hi16_reloc. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-18220); this decision does not rest on that. The DLX backend is not built into this owner. GNU binutils compiles bfd/elf32-dlx.c only for a dlx-*-elf target or for --enable-targets=all (bfd/config.bfd). In the Debian packaging this owner is built with, the native and cross builds are configured for their own triplet plus the few related targets Debian lists for that architecture (for amd64 i686-linux-gnu, x86_64-linux-gnux32 and x86_64-pep; for arm64 aarch64_be-linux-gnu), none of which is a DLX target, and binutils-multiarch is configured with an explicit list of targets that does not include DLX. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-03); both are built from Debian's binutils 2.44-3 source. We searched every ELF file and static archive in every package of both builds on both architectures, other than the -dbg, binutils-doc and binutils-source packages (467 ELF files and 9 static archives per build on amd64, 387 and 9 on arm64), including every libbfd shared library (23 per build on amd64, 19 on arm64) and the static libbfd.a and libbfd_pic.a: no libbfd library or static archive contains the DLX target name elf32-dlx or the DLX relocation name R_DLX_NONE, while the same search finds the target name elf64-x86-64 and the relocation name R_X86_64_NONE in binutils-multiarch's libbfd on both architectures and in the native libbfd on amd64. The only files that contain R_DLX_NONE are the readelf programs, which print relocation names from readelf's own tables and do not use the BFD backend. The detached debug information for binutils-multiarch's libbfd (binutils-multiarch-dbg) of both builds, on both architectures, names compilation units such as xcofflink.c and elf64-x86-64.c but not elf32-dlx.c. The binutils-source package ships the source, with commit 114e3aae applied, but that file is not compiled into any program or library of this owner."
     }
   ]
 }

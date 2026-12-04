@@ -4,8 +4,37 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:21:42Z",
+  "version": 2,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-lcth-piqq-d5dn-ph6b",
+        "aliases": [
+          "CVE-2025-66865"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update binutils to 2.44-3+deb13u0+dhi9 or later.",
+      "status_notes": "CVE-2025-66865 is stack exhaustion through unbounded recursion in d_print_comp_inner in the C++ demangler in libiberty's cp-demangle.c, which c++filt and the other binutils programs use to demangle symbol names. The CVE record describes it for binutils 2.26 and cites https://github.com/caozhzh/CRGF-Vul/blob/main/cxxfilt/crash4.md, whose reproducer pipes the input file https://github.com/caozhzh/CRGF-Vul/raw/refs/heads/main/pocs/poc4 into a c++filt built with clang and AddressSanitizer. Debian lists binutils 2.44-3 in trixie as vulnerable with urgency unimportant and notes that these CVEs were assigned for a very old binutils release (https://security-tracker.debian.org/tracker/CVE-2025-66865); this decision does not rest on that. Upstream bounded this recursion in 2018. We compiled cp-demangle.c from binutils-gdb with AddressSanitizer (clang, -O0, as in the report) into a small driver that, like c++filt, splits the input into words and passes each to cplus_demangle_v3 with c++filt's default options. With the input from the report, the demangler from every release tag from binutils-2_26 to binutils-2_31 fails with an AddressSanitizer stack overflow, while the demangler from commit af03af8f55f2536b6e20928e6b1fa0324a5f3d6e (2018-12-07, first released in binutils 2.32), which adds a limit on the demangler's recursion that is on by default and that c++filt's --no-recurse-limit option turns off, and from every release tag from binutils-2_32 to binutils-2_44, handles it without an error. The same driver compiled with GCC instead of clang does not exhaust the stack even with the binutils 2.26 demangler. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-02); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. In the source tree each build ships in its binutils-source package, libiberty/cp-demangle.c is byte-identical to the file at the binutils-2_44 tag, and the same driver built from it handles the input without an error. The c++filt of both builds (x86_64-linux-gnu-c++filt on amd64, aarch64-linux-gnu-c++filt on arm64) reads the report's input to the end and exits with status 0 on both architectures, both by default and with --no-recurse-limit, as does the c++filt of Debian's binutils 2.44-3 by default. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
+    },
     {
       "vulnerability": {
         "name": "DHI-lcth-piqq-d5dn-ph6b",
@@ -34,24 +63,10 @@
         },
         {
           "@id": "pkg:deb/dhi/binutils@2.44-3%2Bdhi9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2025-66865 is stack exhaustion through unbounded recursion in d_print_comp_inner in the C++ demangler in libiberty's cp-demangle.c, which c++filt and the other binutils programs use to demangle symbol names. The CVE record describes it for binutils 2.26 and cites https://github.com/caozhzh/CRGF-Vul/blob/main/cxxfilt/crash4.md, whose reproducer pipes the input file https://github.com/caozhzh/CRGF-Vul/raw/refs/heads/main/pocs/poc4 into a c++filt built with clang and AddressSanitizer. Debian lists binutils 2.44-3 in trixie as vulnerable with urgency unimportant and notes that these CVEs were assigned for a very old binutils release (https://security-tracker.debian.org/tracker/CVE-2025-66865); this decision does not rest on that. Upstream bounded this recursion in 2018. We compiled cp-demangle.c from binutils-gdb with AddressSanitizer (clang, -O0, as in the report) into a small driver that, like c++filt, splits the input into words and passes each to cplus_demangle_v3 with c++filt's default options. With the input from the report, the demangler from every release tag from binutils-2_26 to binutils-2_31 fails with an AddressSanitizer stack overflow, while the demangler from commit af03af8f55f2536b6e20928e6b1fa0324a5f3d6e (2018-12-07, first released in binutils 2.32), which adds a limit on the demangler's recursion that is on by default and that c++filt's --no-recurse-limit option turns off, and from every release tag from binutils-2_32 to binutils-2_44, handles it without an error. The same driver compiled with GCC instead of clang does not exhaust the stack even with the binutils 2.26 demangler. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-02); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. In the source tree each build ships in its binutils-source package, libiberty/cp-demangle.c is byte-identical to the file at the binutils-2_44 tag, and the same driver built from it handles the input without an error. The c++filt of both builds (x86_64-linux-gnu-c++filt on amd64, aarch64-linux-gnu-c++filt on arm64) reads the report's input to the end and exits with status 0 on both architectures, both by default and with --no-recurse-limit, as does the c++filt of Debian's binutils 2.44-3 by default. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
     }
   ]
 }

@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:43:59Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2025-69650 is a double free in readelf's GOT display: process_got_section_contents in binutils/readelf.c frees the symbol names saved in its all_relocations array, which update_all_relocations allocates without zeroing, and when dump_relocations returns early on an error reading relocations, entries are left uninitialised, so a crafted file makes readelf free a garbage pointer and abort. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33698, filed against the binutils 2.46 development sources; the CVE record notes that third parties dispute it because the behaviour occurred only in pre-release code. The fix, commit ea4bc025abdba85a90e26e13f551c16a44bfa921 (in binutils 2.46), zeroes the array. Debian lists binutils 2.44-3 in trixie as vulnerable and the CVE as fixed in 2.46-1, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2025-69650). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-03); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Neither build contains the vulnerable code: the GOT display (the --got-contents option, process_got_section_contents, update_all_relocations and the all_relocations array) first appears in binutils 2.46. It is absent from the readelf.c each build ships in its binutils-source package, which is byte-identical to readelf.c at the binutils-2_44 tag, and from readelf.c at the binutils-2_45 and binutils-2_45_1 tags, and in the published packages none of the 42 readelf programs in each build (23 in its amd64 packages, 19 in its arm64 packages) contains the GOT display's message 'There is no GOT section' or the option name got-contents, while every one contains 'There are no dynamic relocations in this file'. readelf -a on the report's file (Double_Free, attachment 16504), run with x86_64-linux-gnu-readelf from both builds on amd64 and arm64, and the native aarch64-linux-gnu-readelf from both builds on arm64, exits with status 0, as does Debian's binutils 2.44-3."
     }
   ]
 }

@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:57:31Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2025-69648 is an endless warning loop in readelf when it displays a .debug_rnglists section: when a range list table's length field is larger than the rest of the section, display_debug_rnglists_unit_header in binutils/dwarf.c warns that the length field in the debug_rnglists header is wrong and returns without moving its offset past that table, and display_debug_ranges keeps calling it for the same table, so a crafted file makes readelf print the same warning without end. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=33641, against binutils 2.44, closed as a duplicate of https://sourceware.org/bugzilla/show_bug.cgi?id=33638. The fix, commit 598704a00cbac5e85c2bedd363357b5bf6fcee33 (in binutils 2.46), makes display_debug_ranges stop when a table header cannot be read, limits the length and the offset entry count to the size of the section, and removes that warning. Debian lists binutils 2.44-3 in trixie as vulnerable and the CVE as fixed in 2.46-1, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2025-69648). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-03); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. Neither build carries the fix: in the source tree each build ships in its binutils-source package, display_debug_ranges ignores what display_debug_rnglists_unit_header returns, and that function still warns and returns without advancing; every readelf and objdump program in both builds (23 of each in a build's amd64 packages, 19 in its arm64 packages) still contains the text of the warning the fix removes. Run with --lint --process-links on the report's file (Infinite_Loop_2, from attachment 16472), x86_64-linux-gnu-readelf from both builds on amd64 and arm64, and the native aarch64-linux-gnu-readelf from both builds on arm64 were still printing that warning, millions of times each, when we stopped each of them after 30 seconds; the same programs from Debian's binutils 2.44-3 were also still printing it after 30 seconds. Every published build is affected, and no published build carries the fix."
     }
   ]
 }

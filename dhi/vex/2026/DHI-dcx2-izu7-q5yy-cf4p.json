@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:44:02Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,8 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-19548 is a reported use after free in the GNU linker: add_archive_element in ld/ldmain.c offers an archive member to the LTO plugin through plugin_maybe_claim in ld/plugin.c, which closes the member's BFD when a plugin claims it and the BFD's my_archive pointer is NULL, and add_archive_element then reads abfd->my_archive and orig_input.the_bfd->my_archive. Upstream discussion: https://sourceware.org/pipermail/binutils/2026-August/150765.html. The upstream change, commit 0f9faaebc91bc1886a563bde6c178601b4be743b (https://sourceware.org/git/?p=binutils-gdb.git;a=commit;h=0f9faaebc91bc1886a563bde6c178601b4be743b), committed on 2026-08-17 to the development branch and not in binutils 2.47, saves my_archive before the plugin call and uses the saved pointer afterwards. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-19548). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-03); both are built from Debian's binutils 2.44-3 source. Neither build carries that change: in the source tree each build ships in its binutils-source package, add_archive_element still reads abfd->my_archive and orig_input.the_bfd->my_archive after calling plugin_maybe_claim, and plugin_maybe_claim still closes a claimed BFD whose my_archive is NULL. Every ld.bfd program in both builds, on both architectures, is built with plugin support (each contains add_archive_element's message 'no new IR symbols to claim'). Pending: whether this linker can call add_archive_element with a BFD whose my_archive is NULL, the only case in which plugin_maybe_claim frees it. In the BFD code these builds ship, ordinary archive members are created with my_archive pointing at their archive (_bfd_new_bfd_contained_in in bfd/opncls.c) and so are thin-archive members (open_nested_file in bfd/archive.c); in the thread above an upstream maintainer asked how add_archive_element could be called for a BFD that is not an archive member, and no test case has been published. Until a caller that passes such a BFD is found or ruled out, the builds are not decided."
     }
   ]
 }
