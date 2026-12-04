@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:55:48Z",
-  "last_updated": "2026-12-04T07:17:51Z",
-  "version": 47,
+  "last_updated": "2026-12-04T17:15:17Z",
+  "version": 49,
   "statements": [
     {
       "vulnerability": {
@@ -1259,7 +1259,8 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2025-47273 is a path traversal in setuptools' PackageIndex: _download_url in setuptools/package_index.py built the download file name from a URL with too little sanitizing, so a crafted link on a package index page could make PackageIndex.download write a file outside its temporary directory (https://github.com/pypa/setuptools/security/advisories/GHSA-5rjg-fvgr-3xxf, https://github.com/pypa/setuptools/issues/4946). setuptools 78.1.1 fixed it with commit https://github.com/pypa/setuptools/commit/250a6d17978f9f6ac3ac887091f2d32886fbbb0b, which checks that the file name resolves inside the temporary directory, and setuptools 80.3.0 later removed the module ('Removed easy_install and package_index modules', https://github.com/pypa/setuptools/blob/v80.3.0/NEWS.rst). In the PyPI wheels, setuptools/package_index.py is present in 78.1.0, 78.1.1 and 80.2.0 and absent from 80.3.0, 80.3.1, 84.0.0, 84.2.0 and 84.2.1; from 80.3.0 on, setuptools/command/easy_install.py is only a stub command kept for pbr compatibility and has no download code. Every datascience-notebook build the DHI Debian repository index listed on 2026-12-04, 2026.07.28-0 through 2026.07.28-25 (26 revisions on each of amd64 and arm64, 52 .deb files; the packages carry no Source field and no debug-symbol package is published), was checked from its file list (the dpkg md5sums manifest in each package's control archive); the package payloads were not unpacked. Each build installs one setuptools distribution, from conda-forge, under /opt/conda/lib/python3.13/site-packages: setuptools 84.0.0 in 2026.07.28-0 through 2026.07.28-6, 84.2.0 in 2026.07.28-7 and 84.2.1 in 2026.07.28-8 through 2026.07.28-25, on both architectures. Every file under its setuptools/ and _distutils_hack/ directories other than compiled __pycache__ files has the same MD5 as the file in the PyPI setuptools wheel of that version, apart from setuptools/_distutils/compilers/C/msvc.py (the Microsoft Visual C++ compiler support module) and the INSTALLER files of the twelve dist-info directories under setuptools/_vendor; no build lacks a file of those directories that the wheel has, and none has one the wheel lacks. No path containing package_index appears anywhere in any build's file list. The scanner's setuptools 70.3.0 match is pip's vendored copy of pkg_resources, which pip's own vendor list labels setuptools==70.3.0: builds 2026.07.28-0 through 2026.07.28-13 ship it at site-packages/pip/_vendor/pkg_resources (the same __init__.py as in the pip 26.2.1 and 26.2.2 wheels on PyPI), builds from 2026.07.28-14 on no longer ship that module, and every build also carries a pip wheel bundled with ensurepip (26.2.1 through 2026.07.28-7, 26.2.2 after) that has the same MD5 as the PyPI wheel and vendors the same pkg_resources. pkg_resources is setuptools' resource and distribution API; that file does not define PackageIndex or any of its download methods (pip's own pip/_internal/models/index.py defines an unrelated PackageIndex class that only holds index URLs). So every published datascience-notebook package ships a setuptools release later than the fix, and the decision is FIXED from the first published package, 2026.07.28-0, rather than NOT_AFFECTED, because the setuptools these packages install is an upgrade past the fixed release."
     },
     {
       "vulnerability": {
@@ -1865,6 +1866,9 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
