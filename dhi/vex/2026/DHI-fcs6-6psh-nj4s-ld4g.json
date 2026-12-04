@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-04T10:22:29Z",
-  "version": 52,
+  "last_updated": "2026-12-04T12:06:27Z",
+  "version": 53,
   "statements": [
     {
       "vulnerability": {
@@ -1191,6 +1191,9 @@
           "@id": "pkg:apk/dhi/build-dev@2.32.0-r0?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/build-dev@2.32.1-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/build-dev@2.6.4-r0?distro=dhi-3.23"
         },
         {
@@ -1487,6 +1490,9 @@
         },
         {
           "@id": "pkg:apk/dhi/build-fips-dev@2.32.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/build-fips-dev@2.32.1-r0?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/build-fips-dev@2.6.4-r0?distro=dhi-3.23"
@@ -1787,6 +1793,9 @@
           "@id": "pkg:apk/dhi/build-fips@2.32.0-r0?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/build-fips@2.32.1-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/build-fips@2.6.4-r0?distro=dhi-3.23"
         },
         {
@@ -2083,6 +2092,9 @@
         },
         {
           "@id": "pkg:apk/dhi/build@2.32.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/build@2.32.1-r0?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/build@2.4.4-r0?distro=dhi-3.23"
@@ -19765,7 +19777,9 @@
           "@id": "pkg:apk/dhi/scout-cli-dev@1.30.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46598 (GO-2026-5033): the golang.org/x/crypto/ssh/agent server built an ed25519 private key by casting malformed wire bytes from a client, so a crafted key could crash the agent. golang.org/x/crypto before 0.52.0 is affected (https://pkg.go.dev/vuln/GO-2026-5033, https://go.dev/issue/79596, https://go.dev/cl/781360). The vulnerable code is the agent side of the package: ServeAgent, ForwardToAgent, parseEd25519Key and parseEd25519Cert, the symbols the advisory lists. Checked every scout-cli-dev package published for Alpine 3.23 in the DHI Alpine repository by 2026-11-27: 25 builds, 1.20.4-r1 to 1.30.0-r1, each for x86_64 and aarch64. Each package holds one file, /usr/bin/docker-scout, a development build of the Docker Scout CLI, which for every version lists the same Go release and module versions as the scout-cli package of that version, a Go program built with CGO_ENABLED=0. We read the Go build information (Go release and module versions) of that program in every published package; both architectures agree for every build. golang.org/x/crypto is v0.50.0 in 1.20.4-r1 to 1.20.4-r2, v0.51.0 in 1.20.4-r3 to 1.20.4-r4, v0.52.0 in 1.21.0-r0 to 1.21.0-r1, v0.53.0 in 1.21.0-r2, v0.54.0 in 1.23.1-r0 to 1.23.1-r2, v0.55.0 in 1.23.1-r3 to 1.23.1-r7, v0.56.0 in 1.23.1-r8, v0.57.0 in 1.23.1-r9 to 1.23.1-r10, v0.58.0 in 1.26.0-r1 to 1.26.0-r4, v0.59.0 in 1.29.0-r0 to 1.30.0-r1. So only 1.20.4-r1 to 1.20.4-r4 carry a golang.org/x/crypto release in the affected range, and 1.21.0-r0 and every later build carry the fixed release. A search of every golang.org/x/crypto/ssh function name in the Go function table (pclntab) of the scout-cli and scout-cli-dev programs for 1.20.4-r1 to 1.20.4-r4 on both architectures (Alpine 3.23; the Debian builds carry the same programs by build ID), and of 1.21.0-r0 (x86_64) and 1.30.0-r1 (aarch64), finds none of golang.org/x/crypto/ssh/agent.ServeAgent, ForwardToAgent, parseEd25519Key or parseEd25519Cert, while it finds the agent client (golang.org/x/crypto/ssh/agent.NewClient and (*client).Add) and runtime.main in every one; go tool nm of the scout-cli 1.20.4-r1 (x86_64) and scout-cli-dev 1.20.4-r4 (aarch64) programs confirms that none of those four functions is linked, and the only parseEd25519 names there belong to a different library (github.com/ProtonMail/go-crypto/openpgp). The Docker Scout CLI links the SSH agent client, not the agent server that parses the keys a client sends, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa (minor issue) for its own golang-go.crypto in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46598); this decision rests on the function-table evidence above, not on that."
     },
     {
       "vulnerability": {
@@ -19851,7 +19865,9 @@
           "@id": "pkg:apk/dhi/scout-cli-fips-dev@1.30.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Static inspection of the published Scout CLI binaries on both supported architectures found no compiled copy of the affected SSH agent routines. The Docker CLI plugin companion uses the same binary. See https://pkg.go.dev/vuln/GO-2026-5033."
     },
     {
       "vulnerability": {
@@ -19937,7 +19953,9 @@
           "@id": "pkg:apk/dhi/scout-cli-fips@1.30.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Static inspection of the published Scout CLI binaries on both supported architectures found no compiled copy of the affected SSH agent routines. The Docker CLI plugin companion uses the same binary. See https://pkg.go.dev/vuln/GO-2026-5033."
     },
     {
       "vulnerability": {
@@ -20023,7 +20041,9 @@
           "@id": "pkg:apk/dhi/scout-cli@1.30.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46598 (GO-2026-5033): the golang.org/x/crypto/ssh/agent server built an ed25519 private key by casting malformed wire bytes from a client, so a crafted key could crash the agent. golang.org/x/crypto before 0.52.0 is affected (https://pkg.go.dev/vuln/GO-2026-5033, https://go.dev/issue/79596, https://go.dev/cl/781360). The vulnerable code is the agent side of the package: ServeAgent, ForwardToAgent, parseEd25519Key and parseEd25519Cert, the symbols the advisory lists. Checked every scout-cli package published for Alpine 3.23 in the DHI Alpine repository by 2026-11-27: 25 builds, 1.20.4-r1 to 1.30.0-r1, each for x86_64 and aarch64. Each package holds one file, /usr/bin/docker-scout, the Docker Scout CLI, a Go program built with CGO_ENABLED=0. We read the Go build information (Go release and module versions) of that program in every published package; both architectures agree for every build. golang.org/x/crypto is v0.50.0 in 1.20.4-r1 to 1.20.4-r2, v0.51.0 in 1.20.4-r3 to 1.20.4-r4, v0.52.0 in 1.21.0-r0 to 1.21.0-r1, v0.53.0 in 1.21.0-r2, v0.54.0 in 1.23.1-r0 to 1.23.1-r2, v0.55.0 in 1.23.1-r3 to 1.23.1-r7, v0.56.0 in 1.23.1-r8, v0.57.0 in 1.23.1-r9 to 1.23.1-r10, v0.58.0 in 1.26.0-r1 to 1.26.0-r4, v0.59.0 in 1.29.0-r0 to 1.30.0-r1. So only 1.20.4-r1 to 1.20.4-r4 carry a golang.org/x/crypto release in the affected range, and 1.21.0-r0 and every later build carry the fixed release. A search of every golang.org/x/crypto/ssh function name in the Go function table (pclntab) of the scout-cli and scout-cli-dev programs for 1.20.4-r1 to 1.20.4-r4 on both architectures (Alpine 3.23; the Debian builds carry the same programs by build ID), and of 1.21.0-r0 (x86_64) and 1.30.0-r1 (aarch64), finds none of golang.org/x/crypto/ssh/agent.ServeAgent, ForwardToAgent, parseEd25519Key or parseEd25519Cert, while it finds the agent client (golang.org/x/crypto/ssh/agent.NewClient and (*client).Add) and runtime.main in every one; go tool nm of the scout-cli 1.20.4-r1 (x86_64) and scout-cli-dev 1.20.4-r4 (aarch64) programs confirms that none of those four functions is linked, and the only parseEd25519 names there belong to a different library (github.com/ProtonMail/go-crypto/openpgp). The Docker Scout CLI links the SSH agent client, not the agent server that parses the keys a client sends, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa (minor issue) for its own golang-go.crypto in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46598); this decision rests on the function-table evidence above, not on that."
     },
     {
       "vulnerability": {
@@ -25919,6 +25939,9 @@
         },
         {
           "@id": "pkg:deb/dhi/build-dev@2.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/build-dev@2.32.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26140,6 +26163,9 @@
         },
         {
           "@id": "pkg:deb/dhi/build-fips-dev@2.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/build-fips-dev@2.32.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26361,6 +26387,9 @@
         },
         {
           "@id": "pkg:deb/dhi/build-fips@2.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/build-fips@2.32.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26582,6 +26611,9 @@
         },
         {
           "@id": "pkg:deb/dhi/build@2.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/build@2.32.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40673,7 +40705,9 @@
           "@id": "pkg:deb/dhi/scout-cli-dev@1.30.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46598 (GO-2026-5033): the golang.org/x/crypto/ssh/agent server built an ed25519 private key by casting malformed wire bytes from a client, so a crafted key could crash the agent. golang.org/x/crypto before 0.52.0 is affected (https://pkg.go.dev/vuln/GO-2026-5033, https://go.dev/issue/79596, https://go.dev/cl/781360). The vulnerable code is the agent side of the package: ServeAgent, ForwardToAgent, parseEd25519Key and parseEd25519Cert, the symbols the advisory lists. Checked every scout-cli-dev package published for Debian 13 in the DHI Debian repository by 2026-11-27: 25 builds, 1.20.4-1 to 1.30.0-1, each for amd64 and arm64. Each installs one file, /usr/bin/docker-scout, a development build of the Docker Scout CLI, which for every version lists the same Go release and module versions as the scout-cli package of that version; in every build that program carries the same Go build ID (which includes a hash of the linked program) as the Alpine 3.23 scout-cli-dev build of the same version (1.20.4-1 matches 1.20.4-r1, and so on) and architecture, a Go program built with CGO_ENABLED=0 whose Go build information (Go release and module versions) we read. golang.org/x/crypto is v0.50.0 in 1.20.4-1 to 1.20.4-2, v0.51.0 in 1.20.4-3 to 1.20.4-4, v0.52.0 in 1.21.0-0 to 1.21.0-1, v0.53.0 in 1.21.0-2, v0.54.0 in 1.23.1-0 to 1.23.1-2, v0.55.0 in 1.23.1-3 to 1.23.1-7, v0.56.0 in 1.23.1-8, v0.57.0 in 1.23.1-9 to 1.23.1-10, v0.58.0 in 1.26.0-1 to 1.26.0-4, v0.59.0 in 1.29.0-0 to 1.30.0-1. So only 1.20.4-1 to 1.20.4-4 carry a golang.org/x/crypto release in the affected range, and 1.21.0-0 and every later build carry the fixed release. A search of every golang.org/x/crypto/ssh function name in the Go function table (pclntab) of the scout-cli and scout-cli-dev programs for 1.20.4-r1 to 1.20.4-r4 on both architectures (Alpine 3.23; the Debian builds carry the same programs by build ID), and of 1.21.0-r0 (x86_64) and 1.30.0-r1 (aarch64), finds none of golang.org/x/crypto/ssh/agent.ServeAgent, ForwardToAgent, parseEd25519Key or parseEd25519Cert, while it finds the agent client (golang.org/x/crypto/ssh/agent.NewClient and (*client).Add) and runtime.main in every one; go tool nm of the scout-cli 1.20.4-r1 (x86_64) and scout-cli-dev 1.20.4-r4 (aarch64) programs confirms that none of those four functions is linked, and the only parseEd25519 names there belong to a different library (github.com/ProtonMail/go-crypto/openpgp). The Docker Scout CLI links the SSH agent client, not the agent server that parses the keys a client sends, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa (minor issue) for its own golang-go.crypto in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46598); this decision rests on the function-table evidence above, not on that."
     },
     {
       "vulnerability": {
@@ -40759,7 +40793,9 @@
           "@id": "pkg:deb/dhi/scout-cli-fips-dev@1.30.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Static inspection of the published Scout CLI binaries on both supported architectures found no compiled copy of the affected SSH agent routines. The Docker CLI plugin companion uses the same binary. See https://pkg.go.dev/vuln/GO-2026-5033."
     },
     {
       "vulnerability": {
@@ -40845,7 +40881,9 @@
           "@id": "pkg:deb/dhi/scout-cli-fips@1.30.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Static inspection of the published Scout CLI binaries on both supported architectures found no compiled copy of the affected SSH agent routines. The Docker CLI plugin companion uses the same binary. See https://pkg.go.dev/vuln/GO-2026-5033."
     },
     {
       "vulnerability": {
@@ -40931,7 +40969,9 @@
           "@id": "pkg:deb/dhi/scout-cli@1.30.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-46598 (GO-2026-5033): the golang.org/x/crypto/ssh/agent server built an ed25519 private key by casting malformed wire bytes from a client, so a crafted key could crash the agent. golang.org/x/crypto before 0.52.0 is affected (https://pkg.go.dev/vuln/GO-2026-5033, https://go.dev/issue/79596, https://go.dev/cl/781360). The vulnerable code is the agent side of the package: ServeAgent, ForwardToAgent, parseEd25519Key and parseEd25519Cert, the symbols the advisory lists. Checked every scout-cli package published for Debian 13 in the DHI Debian repository by 2026-11-27: 25 builds, 1.20.4-1 to 1.30.0-1, each for amd64 and arm64. Each installs one file, /usr/bin/docker-scout, the Docker Scout CLI; in every build that program carries the same Go build ID (which includes a hash of the linked program) as the Alpine 3.23 scout-cli build of the same version (1.20.4-1 matches 1.20.4-r1, and so on) and architecture, a Go program built with CGO_ENABLED=0 whose Go build information (Go release and module versions) we read. golang.org/x/crypto is v0.50.0 in 1.20.4-1 to 1.20.4-2, v0.51.0 in 1.20.4-3 to 1.20.4-4, v0.52.0 in 1.21.0-0 to 1.21.0-1, v0.53.0 in 1.21.0-2, v0.54.0 in 1.23.1-0 to 1.23.1-2, v0.55.0 in 1.23.1-3 to 1.23.1-7, v0.56.0 in 1.23.1-8, v0.57.0 in 1.23.1-9 to 1.23.1-10, v0.58.0 in 1.26.0-1 to 1.26.0-4, v0.59.0 in 1.29.0-0 to 1.30.0-1. So only 1.20.4-1 to 1.20.4-4 carry a golang.org/x/crypto release in the affected range, and 1.21.0-0 and every later build carry the fixed release. A search of every golang.org/x/crypto/ssh function name in the Go function table (pclntab) of the scout-cli and scout-cli-dev programs for 1.20.4-r1 to 1.20.4-r4 on both architectures (Alpine 3.23; the Debian builds carry the same programs by build ID), and of 1.21.0-r0 (x86_64) and 1.30.0-r1 (aarch64), finds none of golang.org/x/crypto/ssh/agent.ServeAgent, ForwardToAgent, parseEd25519Key or parseEd25519Cert, while it finds the agent client (golang.org/x/crypto/ssh/agent.NewClient and (*client).Add) and runtime.main in every one; go tool nm of the scout-cli 1.20.4-r1 (x86_64) and scout-cli-dev 1.20.4-r4 (aarch64) programs confirms that none of those four functions is linked, and the only parseEd25519 names there belong to a different library (github.com/ProtonMail/go-crypto/openpgp). The Docker Scout CLI links the SSH agent client, not the agent server that parses the keys a client sends, so the vulnerable code is not present in any published build. Debian marks this CVE no-dsa (minor issue) for its own golang-go.crypto in trixie (https://security-tracker.debian.org/tracker/CVE-2026-46598); this decision rests on the function-table evidence above, not on that."
     },
     {
       "vulnerability": {
