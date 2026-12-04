@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:54Z",
-  "last_updated": "2026-12-04T07:45:41Z",
-  "version": 155,
+  "last_updated": "2026-12-04T11:11:55Z",
+  "version": 160,
   "statements": [
     {
       "vulnerability": {
@@ -435,7 +435,9 @@
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 is a potential buffer under-read in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) works on the stream's byte buffer (fp->_IO_read_ptr) instead of its wide-character read pointer, so on a stream whose character set has overlapping single-byte and multibyte encodings ungetwc can read before the buffer, and it can crash when the byte read pointer is unset; upstream notes that the spurious match is not possible in the standard Unicode character sets (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, and https://sourceware.org/bugzilla/show_bug.cgi?id=33998). The fix, https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, changes libio/wgenops.c and adds a test. Debian fixed glibc in trixie in 2.41-12+deb13u4: https://security-tracker.debian.org/tracker/CVE-2026-5928. This owner does not contain glibc's shared library or its ungetwc code. Scope: every alloy-dev package (built from the alloy source) for Debian 13 in the DHI Debian repository on 2026-12-03: 45 versions, 1.18.1-0 to the current 1.22.0-17, each published for amd64 and arm64 except 1.21.2-0, which is published for arm64 only, 89 packages in all; the index lists no debug-symbol package built from the alloy source. On 2026-12-03 we downloaded every one of them, checked it against its index SHA256 and its file against its md5sums list, and read the program's Go build information, its ELF headers and dynamic section, its symbol table and the function names in its Go line table (.gopclntab), and searched its bytes. Every package holds one file and no links, the program /usr/bin/alloy, which keeps its DWARF debug sections. /usr/bin/alloy is a Go program built with Go 1.26.6 to 1.27.4 and cgo (CGO_ENABLED=1) and dynamically linked: in all 89 packages its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64), its only NEEDED entries are libc.so.6 and that loader, and it has no RPATH or RUNPATH. Besides Go code it contains the C code of Go's runtime/cgo package and the wrapper functions cgo generates for the Go packages that call C; C code that Go modules it uses compile in through cgo: the PostgreSQL query parser of pg_query_go with protobuf-c, the ODPI-C library of godror with godror's own C helper functions, the Zstandard library of DataDog/zstd and xxHash, in 1.18.1-0 to 1.19.2-7 also the Zstandard 0.5.0 library of DataDog/zstd_0, and, in the 1.18.1 builds only, the small C wrappers of go-systemd's journal reader, which calls libsystemd through functions it looks up at run time with dlopen and dlsym; GCC's crtstuff startup code; in the amd64 programs, the __popcountdi2 helper from GCC's libgcc; in the arm64 programs, the branch veneers the linker adds; glibc's C startup objects (crt1.o, crti.o and crtn.o), whose _start hands control to __libc_start_main in libc.so.6; and the atexit function from glibc's libc_nonshared.a, which passes the call on to __cxa_atexit in libc.so.6. It also imports dlopen, so it can load further libraries at run time. None of the symbols its dynamic symbol table imports is ungetwc, another wide-character stream input function (getwc, fgetwc, getwchar, fgetws, wscanf, fwscanf, swscanf or vfwscanf) or fwide, and its symbol table defines no C function of those names. None of the 89 programs contains the byte strings 'GNU C Library', 'ungetwc' or '_IO_wdefault_pbackfail', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on amd64 and arm64, and every one of the 89 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -581,7 +583,9 @@
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/alloy/debian-13/1.yaml and package/main/alloy/debian-13/.alloy.inc.yaml as the alloy-fips variant of the same build matrix as alloy, with the same VERSION, REL counter, source ref (the grafana/alloy release tag at the pinned commit), Go toolchain package and version (golang-1.26 or golang-1.27 at the pinned GOLANG_VERSION), Go dependency bumps, cgo setting and build tags as the alloy packages. The FIPS variant differs only in the fips flag of its two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the enterprise entitlement and the -fips package names; the matrix declares no other value for it. alloy-fips-dev is built from the same matrix entry by a separate go/build step that reuses the alloy-fips build settings with strip set to false, so, as alloy-dev is from alloy, it is built without the -w linker flag and without -trimpath. This holds in every revision of those two files since the package was added on 2026-08-17 (45 commits, one per REL). The security repositories are not readable here, so no alloy-fips or alloy-fips-dev build was inspected. Checked: (1) same source, toolchain and module pins; (2) same version stream: both variants take VERSION and REL from the same leaf, so a version named for alloy-dev is the same version string for alloy-fips-dev; (3) this advisory concerns glibc's ungetwc implementation, not cryptographic code; GOFIPS140 selects the version of the Go Cryptographic Module linked into the program and turns FIPS 140-3 mode on by default (https://go.dev/doc/security/fips140), and both variants are built with cgo enabled from the same source, module pins and build tags. Base decision, for the alloy-dev packages: CVE-2026-5928 is a potential buffer under-read in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) works on the stream's byte buffer (fp->_IO_read_ptr) instead of its wide-character read pointer, so on a stream whose character set has overlapping single-byte and multibyte encodings ungetwc can read before the buffer, and it can crash when the byte read pointer is unset; upstream notes that the spurious match is not possible in the standard Unicode character sets (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, and https://sourceware.org/bugzilla/show_bug.cgi?id=33998). The fix, https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, changes libio/wgenops.c and adds a test. Debian fixed glibc in trixie in 2.41-12+deb13u4: https://security-tracker.debian.org/tracker/CVE-2026-5928. The alloy-dev packages do not contain glibc's shared library or its ungetwc code. Scope: every alloy-dev package (built from the alloy source) for Debian 13 in the DHI Debian repository on 2026-12-03: 45 versions, 1.18.1-0 to the current 1.22.0-17, each published for amd64 and arm64 except 1.21.2-0, which is published for arm64 only, 89 packages in all; the index lists no debug-symbol package built from the alloy source. On 2026-12-03 we downloaded every one of them, checked it against its index SHA256 and its file against its md5sums list, and read the program's Go build information, its ELF headers and dynamic section, its symbol table and the function names in its Go line table (.gopclntab), and searched its bytes. Every package holds one file and no links, the program /usr/bin/alloy, which keeps its DWARF debug sections. /usr/bin/alloy is a Go program built with Go 1.26.6 to 1.27.4 and cgo (CGO_ENABLED=1) and dynamically linked: in all 89 packages its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64), its only NEEDED entries are libc.so.6 and that loader, and it has no RPATH or RUNPATH. Besides Go code it contains the C code of Go's runtime/cgo package and the wrapper functions cgo generates for the Go packages that call C; C code that Go modules it uses compile in through cgo: the PostgreSQL query parser of pg_query_go with protobuf-c, the ODPI-C library of godror with godror's own C helper functions, the Zstandard library of DataDog/zstd and xxHash, in 1.18.1-0 to 1.19.2-7 also the Zstandard 0.5.0 library of DataDog/zstd_0, and, in the 1.18.1 builds only, the small C wrappers of go-systemd's journal reader, which calls libsystemd through functions it looks up at run time with dlopen and dlsym; GCC's crtstuff startup code; in the amd64 programs, the __popcountdi2 helper from GCC's libgcc; in the arm64 programs, the branch veneers the linker adds; glibc's C startup objects (crt1.o, crti.o and crtn.o), whose _start hands control to __libc_start_main in libc.so.6; and the atexit function from glibc's libc_nonshared.a, which passes the call on to __cxa_atexit in libc.so.6. It also imports dlopen, so it can load further libraries at run time. None of the symbols its dynamic symbol table imports is ungetwc, another wide-character stream input function (getwc, fgetwc, getwchar, fgetws, wscanf, fwscanf, swscanf or vfwscanf) or fwide, and its symbol table defines no C function of those names. None of the 89 programs contains the byte strings 'GNU C Library', 'ungetwc' or '_IO_wdefault_pbackfail', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on amd64 and arm64, and every one of the 89 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -727,7 +731,9 @@
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/alloy/debian-13/1.yaml and package/main/alloy/debian-13/.alloy.inc.yaml as the alloy-fips variant of the same build matrix as alloy, with the same VERSION, REL counter, source ref (the grafana/alloy release tag at the pinned commit), Go toolchain package and version (golang-1.26 or golang-1.27 at the pinned GOLANG_VERSION), Go dependency bumps, cgo setting and build tags as the alloy packages. The FIPS variant differs only in the fips flag of its two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the enterprise entitlement and the -fips package names; the matrix declares no other value for it. alloy-fips-dev is built from the same matrix entry by a separate go/build step that reuses the alloy-fips build settings with strip set to false, so, as alloy-dev is from alloy, it is built without the -w linker flag and without -trimpath. This holds in every revision of those two files since the package was added on 2026-08-17 (45 commits, one per REL). The security repositories are not readable here, so no alloy-fips or alloy-fips-dev build was inspected. Checked: (1) same source, toolchain and module pins; (2) same version stream: both variants take VERSION and REL from the same leaf, so a version named for alloy is the same version string for alloy-fips; (3) this advisory concerns glibc's ungetwc implementation, not cryptographic code; GOFIPS140 selects the version of the Go Cryptographic Module linked into the program and turns FIPS 140-3 mode on by default (https://go.dev/doc/security/fips140), and both variants are built with cgo enabled from the same source, module pins and build tags. Base decision, for the alloy packages: CVE-2026-5928 is a potential buffer under-read in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) works on the stream's byte buffer (fp->_IO_read_ptr) instead of its wide-character read pointer, so on a stream whose character set has overlapping single-byte and multibyte encodings ungetwc can read before the buffer, and it can crash when the byte read pointer is unset; upstream notes that the spurious match is not possible in the standard Unicode character sets (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, and https://sourceware.org/bugzilla/show_bug.cgi?id=33998). The fix, https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, changes libio/wgenops.c and adds a test. Debian fixed glibc in trixie in 2.41-12+deb13u4: https://security-tracker.debian.org/tracker/CVE-2026-5928. The alloy packages do not contain glibc's shared library or its ungetwc code. Scope: every alloy package for Debian 13 in the DHI Debian repository on 2026-12-03: 45 versions, 1.18.1-0 to the current 1.22.0-17, each published for amd64 and arm64 except 1.21.2-0, which is published for arm64 only, 89 packages in all; the index lists no debug-symbol package built from the alloy source. On 2026-12-03 we downloaded every one of them, checked it against its index SHA256 and each file against its md5sums list, and read the program's Go build information, its ELF headers and dynamic section, its symbol table and the function names in its Go line table (.gopclntab), and searched its bytes. Every package holds three files and no links: the program /usr/bin/alloy, the example configuration /etc/alloy/config.alloy and an SPDX JSON software bill of materials for the web UI under /opt/docker/sbom/alloy-ui. /usr/bin/alloy is a Go program built with Go 1.26.6 to 1.27.4 and cgo (CGO_ENABLED=1) and dynamically linked: in all 89 packages its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64), its only NEEDED entries are libc.so.6 and that loader, and it has no RPATH or RUNPATH. Besides Go code it contains the C code of Go's runtime/cgo package and the wrapper functions cgo generates for the Go packages that call C; C code that Go modules it uses compile in through cgo: the PostgreSQL query parser of pg_query_go with protobuf-c, the ODPI-C library of godror with godror's own C helper functions, the Zstandard library of DataDog/zstd and xxHash, in 1.18.1-0 to 1.19.2-7 also the Zstandard 0.5.0 library of DataDog/zstd_0, and, in the 1.18.1 builds only, the small C wrappers of go-systemd's journal reader, which calls libsystemd through functions it looks up at run time with dlopen and dlsym; GCC's crtstuff startup code; in the amd64 programs, the __popcountdi2 helper from GCC's libgcc; in the arm64 programs, the branch veneers the linker adds; glibc's C startup objects (crt1.o, crti.o and crtn.o), whose _start hands control to __libc_start_main in libc.so.6; and the atexit function from glibc's libc_nonshared.a, which passes the call on to __cxa_atexit in libc.so.6. It also imports dlopen, so it can load further libraries at run time. None of the symbols its dynamic symbol table imports is ungetwc, another wide-character stream input function (getwc, fgetwc, getwchar, fgetws, wscanf, fwscanf, swscanf or vfwscanf) or fwide, and its symbol table defines no C function of those names. None of the 89 programs contains the byte strings 'GNU C Library', 'ungetwc' or '_IO_wdefault_pbackfail', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on amd64 and arm64, and every one of the 89 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -873,7 +879,9 @@
           "@id": "pkg:deb/dhi/alloy@1.22.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 is a potential buffer under-read in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) works on the stream's byte buffer (fp->_IO_read_ptr) instead of its wide-character read pointer, so on a stream whose character set has overlapping single-byte and multibyte encodings ungetwc can read before the buffer, and it can crash when the byte read pointer is unset; upstream notes that the spurious match is not possible in the standard Unicode character sets (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, and https://sourceware.org/bugzilla/show_bug.cgi?id=33998). The fix, https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, changes libio/wgenops.c and adds a test. Debian fixed glibc in trixie in 2.41-12+deb13u4: https://security-tracker.debian.org/tracker/CVE-2026-5928. This owner does not contain glibc's shared library or its ungetwc code. Scope: every alloy package for Debian 13 in the DHI Debian repository on 2026-12-03: 45 versions, 1.18.1-0 to the current 1.22.0-17, each published for amd64 and arm64 except 1.21.2-0, which is published for arm64 only, 89 packages in all; the index lists no debug-symbol package built from the alloy source. On 2026-12-03 we downloaded every one of them, checked it against its index SHA256 and each file against its md5sums list, and read the program's Go build information, its ELF headers and dynamic section, its symbol table and the function names in its Go line table (.gopclntab), and searched its bytes. Every package holds three files and no links: the program /usr/bin/alloy, the example configuration /etc/alloy/config.alloy and an SPDX JSON software bill of materials for the web UI under /opt/docker/sbom/alloy-ui. /usr/bin/alloy is a Go program built with Go 1.26.6 to 1.27.4 and cgo (CGO_ENABLED=1) and dynamically linked: in all 89 packages its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64), its only NEEDED entries are libc.so.6 and that loader, and it has no RPATH or RUNPATH. Besides Go code it contains the C code of Go's runtime/cgo package and the wrapper functions cgo generates for the Go packages that call C; C code that Go modules it uses compile in through cgo: the PostgreSQL query parser of pg_query_go with protobuf-c, the ODPI-C library of godror with godror's own C helper functions, the Zstandard library of DataDog/zstd and xxHash, in 1.18.1-0 to 1.19.2-7 also the Zstandard 0.5.0 library of DataDog/zstd_0, and, in the 1.18.1 builds only, the small C wrappers of go-systemd's journal reader, which calls libsystemd through functions it looks up at run time with dlopen and dlsym; GCC's crtstuff startup code; in the amd64 programs, the __popcountdi2 helper from GCC's libgcc; in the arm64 programs, the branch veneers the linker adds; glibc's C startup objects (crt1.o, crti.o and crtn.o), whose _start hands control to __libc_start_main in libc.so.6; and the atexit function from glibc's libc_nonshared.a, which passes the call on to __cxa_atexit in libc.so.6. It also imports dlopen, so it can load further libraries at run time. None of the symbols its dynamic symbol table imports is ungetwc, another wide-character stream input function (getwc, fgetwc, getwchar, fgetws, wscanf, fwscanf, swscanf or vfwscanf) or fwide, and its symbol table defines no C function of those names. None of the 89 programs contains the byte strings 'GNU C Library', 'ungetwc' or '_IO_wdefault_pbackfail', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on amd64 and arm64, and every one of the 89 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -9454,7 +9462,9 @@
           "@id": "pkg:deb/dhi/configurable-http-proxy@5.4.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998) is a potential buffer under-read in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code, _IO_wdefault_pbackfail in libio/wgenops.c, works on the stream's byte read pointer instead of its wide-character read pointer, which can crash the program or, with a character set whose single-byte and multibyte encodings overlap, read bytes before the buffer. It is fixed by commit https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, which names the CVE and changes libio/wgenops.c, and Debian fixed it for trixie in glibc 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5928). This package does not contain glibc or any other native code. We read the trixie package index of the DHI Debian repository on 2026-12-04: it publishes 14 configurable-http-proxy builds, 5.3.0-0 through 5.3.0-10 and 5.4.0-0 through the current 5.4.0-2, each for amd64 and arm64 (28 packages), and no other binary package (no -dbgsym package) for this owner. We unpacked all 28 packages, each checked against its index checksum. Each package holds the JupyterHub configurable-http-proxy Node.js application under /usr/lib/configurable-http-proxy and no file outside that directory: its JavaScript sources and error-page HTML templates, its production node_modules (none of its devDependencies), documentation, test files, and files from the upstream repository such as package.json, package-lock.json, a Dockerfile, GitHub workflow files and lint and pre-commit configuration. The two files with an executable mode are bin/configurable-http-proxy, a Node.js script, and chp-docker-entrypoint, a POSIX shell script; the test directory also carries a Python helper script and a test certificate and key. Every regular file in every package is UTF-8 text with no NUL byte, except one PNG image, doc/_static/chp.png. No file in any package is an ELF file, a static archive, a PE or Mach-O file, or a zip, gzip, xz, bzip2, zstd, 7z, tar or WebAssembly file (checked by file signature); no package contains a symbolic link or a hard link; no file is named like libc, the dynamic loader or libpthread; and the strings GNU C Library and GLIBC_2 occur in none of them, while the same search finds the text configurable-http-proxy in 18 files of each package. The packages declare no dependencies, carry no maintainer scripts and do not include a Node.js runtime. The strings ungetwc and _IO_wdefault_pbackfail occur in no file of any package. As a control, the same byte search over the current amd64 libc6 package of the DHI Debian repository (the DHI rebuild of Debian's glibc 2.41-12+deb13u5) finds GNU C Library, GLIBC_2, ungetwc and _IO_wdefault_pbackfail in its libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and the glibc packages are assessed on their own."
     },
     {
       "vulnerability": {
@@ -9600,6 +9610,9 @@
           "@id": "pkg:deb/dhi/containerd.io@2.3.8-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/containerd.io@2.3.8-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/containerd.io@2.4.0-0?distro=dhi-13"
         },
         {
@@ -9697,6 +9710,9 @@
         },
         {
           "@id": "pkg:deb/dhi/containerd.io@2.4.3-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/containerd.io@2.4.3-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -11133,6 +11149,9 @@
           "@id": "pkg:deb/dhi/datahub-gms@1.7.0.1-46?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/datahub-gms@1.7.0.1-47?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/datahub-gms@1.7.0.1-4?distro=dhi-13"
         },
         {
@@ -11829,7 +11848,8 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-5928 (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998): in the GNU C Library 2.43 and earlier, the wide-character pushback code behind ungetwc (_IO_wdefault_pbackfail in libio/wgenops.c) works on the stream's byte buffer pointer (fp->_IO_read_ptr) instead of its wide-character read pointer, so ungetwc on a wide stream can read bytes before an allocated buffer, disclosing neighbouring heap data, or crash when that byte pointer was never set; the advisory notes that the under-read needs a character set whose single-byte and multibyte encodings overlap, which no standard Unicode character set has. The fix is https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 ('libio: Fix ungetwc operating on byte stream [BZ #33998]'), which names this CVE and changes libio/wgenops.c, and the Debian tracker lists glibc as fixed in trixie in 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5928). The glibc version this request matched, 2.41-12+deb13u3, is Debian 13's system glibc, which is not part of this owner: glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own. This package contains its own copy of the GNU C Library. We read the md5sums manifest in the control archive of every datascience-notebook package published for Debian 13 in the DHI Debian repository as of 2026-12-03: 26 revisions, 2026.07.28-0 to 2026.07.28-25, on each of amd64 and arm64, 52 .deb files (the packages carry no Source field, and no datascience-notebook-dbgsym package is published); the package payloads were not unpacked. Every one of those packages installs the conda-forge compiler sysroot that the conda-forge GCC toolchain in the package compiles and links against, at /opt/conda/x86_64-conda-linux-gnu/sysroot in the amd64 packages and /opt/conda/aarch64-conda-linux-gnu/sysroot in the arm64 packages: every regular file under that directory in the public conda-forge packages sysroot_linux-64-2.39-hc4b9eeb_6 (851 files) and sysroot_linux-aarch64-2.39-h934ec21_6 (844 files) has the same MD5 in the manifest of each package for the matching architecture. conda-forge builds the glibc in those packages from Rocky Linux 10.1's glibc 2.39-58.el10_1.2 packages (https://github.com/conda-forge/linux-sysroot-feedstock), and their libc.so.6 reports 'GNU C Library (GNU libc) stable release version 2.39', a release inside the advisory's affected range. In those public conda-forge files for both architectures, the sysroot's libc.so.6 exports ungetwc and _IO_wdefault_pbackfail, and in its libc.a the ioungetwc.o member defines ungetwc and the wgenops.o member defines _IO_wdefault_pbackfail, so the affected code is present in this copy. The changelog of the glibc-2.39-58.el10_1.2 packages for x86_64 and aarch64 (https://dl.rockylinux.org/vault/rocky/10.1/BaseOS/x86_64/os/Packages/g/glibc-2.39-58.el10_1.2.x86_64.rpm, https://dl.rockylinux.org/vault/rocky/10.1/BaseOS/aarch64/os/Packages/g/glibc-2.39-58.el10_1.2.aarch64.rpm) ends with an entry dated 2025-09-23, before this advisory was published on 2026-03-17, and names neither this CVE nor glibc bug 33998, so this copy carries no fix for it. Outside that sysroot, no file named libc.so.6, libc.a, libresolv.*, libpthread.* or ld-linux* appears in any of the 52 manifests. Pending: a maintainer decision on how DHI assesses this second glibc copy, which the conda-forge compiler in this package uses to link the programs it builds, and copies into a program from libc.a when that program is linked statically."
     },
     {
       "vulnerability": {
@@ -11919,6 +11939,9 @@
         },
         {
           "@id": "pkg:deb/dhi/dcgm-exporter-dev@4.6.0-4.8.3-32?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dcgm-exporter-dev@4.6.0-4.8.3-33?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/dcgm-exporter-dev@4.6.0-4.8.3-3?distro=dhi-13"
@@ -12034,6 +12057,9 @@
           "@id": "pkg:deb/dhi/dcgm-exporter-fips-dev@4.6.0-4.8.3-32?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/dcgm-exporter-fips-dev@4.6.0-4.8.3-33?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/dcgm-exporter-fips-dev@4.6.0-4.8.3-3?distro=dhi-13"
         },
         {
@@ -12147,6 +12173,9 @@
           "@id": "pkg:deb/dhi/dcgm-exporter-fips@4.6.0-4.8.3-32?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/dcgm-exporter-fips@4.6.0-4.8.3-33?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/dcgm-exporter-fips@4.6.0-4.8.3-3?distro=dhi-13"
         },
         {
@@ -12258,6 +12287,9 @@
         },
         {
           "@id": "pkg:deb/dhi/dcgm-exporter@4.6.0-4.8.3-32?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dcgm-exporter@4.6.0-4.8.3-33?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/dcgm-exporter@4.6.0-4.8.3-3?distro=dhi-13"
@@ -13881,6 +13913,9 @@
         },
         {
           "@id": "pkg:deb/dhi/docker-buildx-plugin@0.39.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/docker-buildx-plugin@0.39.1-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -14024,6 +14059,9 @@
         },
         {
           "@id": "pkg:deb/dhi/docker-compose-plugin@5.8.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/docker-compose-plugin@5.8.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -19295,7 +19333,9 @@
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The separate system glibc package supplies the GNU C Library ungetwc wide-character pushback code covered by this advisory. The Git MCP package does not bundle glibc. Its native extensions link to the external libc.so.6. Checked published Debian packages on amd64 and arm64. See https://security-tracker.debian.org/tracker/CVE-2026-5928."
     },
     {
       "vulnerability": {
@@ -22332,7 +22372,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The published Grist packages on amd64 and arm64 do not ship the GNU C Library. The affected code in the ungetwc implementation belongs to the separate glibc package. See https://security-tracker.debian.org/tracker/CVE-2026-5928."
     },
     {
       "vulnerability": {
@@ -27666,6 +27708,9 @@
           "@id": "pkg:deb/dhi/homepage@1.13.2-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/homepage@1.13.2-20?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/homepage@1.13.2-2?distro=dhi-13"
         },
         {
@@ -27763,6 +27808,9 @@
         },
         {
           "@id": "pkg:deb/dhi/homepage@2.8.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/homepage@2.9.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -27862,7 +27910,9 @@
           "@id": "pkg:deb/dhi/hub-mcp@0.19.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The package ships JavaScript source and associated data. Its Node.js runtime and system C library are supplied separately. The published packages on amd64 and arm64 do not include the affected GNU C Library code. See https://security-tracker.debian.org/tracker/CVE-2026-5928."
     },
     {
       "vulnerability": {
@@ -28835,7 +28885,9 @@
           "@id": "pkg:deb/dhi/k8s-sidecar@2.14.3-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 is a buffer under-read in the GNU C Library (glibc) 2.43 and earlier: calling ungetwc on a wide-character stream whose character set overlaps single-byte and multi-byte encodings can read bytes before an allocated buffer. Sources: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998, https://security-tracker.debian.org/tracker/CVE-2026-5928. This package does not contain glibc. We read every k8s-sidecar package published in the DHI Debian repository as of 2026-11-28: 25 builds, 2.10.1-0 to the current 2.14.3-10, each for amd64 and arm64, each checked against the index SHA-256 (no other binary package and no debug-symbol package is published for this source). We walked every file in each package, including the members of python-dateutil's zoneinfo tarball, the only archive file, which the builds before 2.14.1-1 carry; both architectures agree for every build. Each package holds the k8s-sidecar Python application in a virtual environment under /usr/lib/k8s-sidecar, whose python entries are symbolic links to /usr/bin/python3.14, which is not part of this package; it has no Python interpreter binary of its own. Its ELF files are Python extension modules, the same count on amd64 and arm64: 5 per package up to 2.13.3-0, 13 in 2.14.1-0 and 14 from 2.14.1-1. All of them are shared objects with libc.so.6 in NEEDED and no program interpreter; none lacks libc.so.6. The packages up to 2.14.1-0 also carry pip, whose vendored distlib holds six native Windows launcher executables (t32.exe, t64.exe, t64-arm.exe, w32.exe, w64.exe and w64-arm.exe, none with a .NET CLR header), and python-dateutil's dateutil-zoneinfo.tar.gz, which holds TZif time-zone files and a METADATA file; later packages include neither. No package contains a static archive, a Mach-O file, a zip, wheel or jar archive, or a file named like libc.so.6, libc.a, libpthread or the dynamic loader, and the only occurrence of the text GNU C Library in any package is a documentation link in python-dateutil's tz.py. glibc reaches an image only through glibc's own packages, such as libc6, which are not part of this owner."
     },
     {
       "vulnerability": {
@@ -30557,7 +30609,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-apiserver-dev@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010): in the GNU C Library (glibc) 2.43 and earlier, ungetwc on a wide-character stream can read before an allocated buffer or crash, because the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) uses the stream's byte read pointer instead of its wide read pointer; the under-read needs a character set whose single-byte and multibyte encodings overlap, which the standard Unicode character sets do not. Advisory: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010 (bug https://sourceware.org/bugzilla/show_bug.cgi?id=33998); Debian fixed it in trixie in glibc 2.41-12+deb13u4 with https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 (https://security-tracker.debian.org/tracker/CVE-2026-5928). This owner does not contain glibc's ungetwc code. Scope: every kubeflow-pipelines-apiserver-dev package (built from the kubeflow-pipelines-apiserver source) published in the DHI Debian repository by 2026-12-04, 36 builds (2.17.0-1 to -4, 2.17.1-0 to -2, 2.17.2-0 to -4, 2.17.3-0 and -1, 2.18.0-0 to -17, 2.18.1-0, 2.18.2-0 and -1, and the current 2.18.3-0), each for amd64 and arm64, 72 packages in all, and the 72 kubeflow-pipelines-apiserver packages built from the same source at the same versions (no debug-symbol packages are published). We downloaded all 144 packages on 2026-12-04, checked each against its index checksum and unpacked it. Each kubeflow-pipelines-apiserver package holds /usr/bin/apiserver, two JSON configuration files and two sample pipeline YAML files under /usr/share/kubeflow-pipelines-apiserver, and declares a dependency on libc6; each kubeflow-pipelines-apiserver-dev package holds one file, a separately built /usr/bin/apiserver, and declares no dependencies. No package contains any other ELF file, a static archive, a PE or Mach-O file, or a zip, tar or gzip archive. /usr/bin/apiserver is the Kubeflow Pipelines API server, a Go program built with CGO_ENABLED=1 and Go 1.26.6 to 1.27.4 that also contains the SQLite C library compiled into the Go driver github.com/mattn/go-sqlite3, which every build lists. It is dynamically linked: its interpreter is /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64, its only NEEDED library is libc.so.6, and its symbol version references name only libc.so.6. Apart from glibc's C startup objects (crt1.o, crti.o and crtn.o, whose _start hands control to __libc_start_main) and GCC's crtstuff helper functions (frame_dummy, register_tm_clones, deregister_tm_clones and __do_global_dtors_aux), the glibc code the program loads at start-up is in that dynamic loader and libc.so.6. Every one of the 144 programs imports the same 111 symbol names from libc.so.6 other than weak references (__gmon_start__, and in the arm64 programs also _ITM_deregisterTMCloneTable and _ITM_registerTMCloneTable), and none of them is ungetwc, and no program's symbol table defines ungetwc or _IO_wdefault_pbackfail. None of the 144 programs contains the byte strings 'ungetwc', '_IO_wdefault_pbackfail' or 'GNU C Library', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on both amd64 and arm64, and every one of the 144 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -30676,7 +30730,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-apiserver-fips-dev@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/kubeflow-pipelines-apiserver/debian-13/.kubeflow-pipelines-apiserver.inc.yaml and package/main/kubeflow-pipelines-apiserver/debian-13/2.yaml as the kubeflow-pipelines-apiserver-fips variant of the same build matrix as kubeflow-pipelines-apiserver (the kubeflow-pipelines-apiserver-fips-dev package is that variant's counterpart of kubeflow-pipelines-apiserver-dev), with the same VERSION, REL counter, source ref (the kubeflow/pipelines tag at the pinned commit), Go dependency bumps and replace directives as the kubeflow-pipelines-apiserver package. The recipe differs between the two variants only in the fips flag of the two go/build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value and a package_suffix value for each entry, which no build step uses), and the matrix block is the same in all 13 revisions of that build file since the package was added on 2026-08-06. The security repositories are not readable here. Checked: (1) same source and module pins; (2) same version stream, so a FIPS build made from a leaf revision carries the same version string as the base build made from that revision; (3) this advisory concerns glibc's ungetwc (_IO_wdefault_pbackfail), not cryptographic code, and both variants build the program with cgo enabled in the same two go/build steps, which differ only in their fips input. Base decision, made from the kubeflow-pipelines-apiserver and kubeflow-pipelines-apiserver-dev packages: CVE-2026-5928 (GLIBC-SA-2026-0010): in the GNU C Library (glibc) 2.43 and earlier, ungetwc on a wide-character stream can read before an allocated buffer or crash, because the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) uses the stream's byte read pointer instead of its wide read pointer; the under-read needs a character set whose single-byte and multibyte encodings overlap, which the standard Unicode character sets do not. Advisory: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010 (bug https://sourceware.org/bugzilla/show_bug.cgi?id=33998); Debian fixed it in trixie in glibc 2.41-12+deb13u4 with https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 (https://security-tracker.debian.org/tracker/CVE-2026-5928). The base packages do not contain glibc's ungetwc code. Scope: every kubeflow-pipelines-apiserver-dev package (built from the kubeflow-pipelines-apiserver source) published in the DHI Debian repository by 2026-12-04, 36 builds (2.17.0-1 to -4, 2.17.1-0 to -2, 2.17.2-0 to -4, 2.17.3-0 and -1, 2.18.0-0 to -17, 2.18.1-0, 2.18.2-0 and -1, and the current 2.18.3-0), each for amd64 and arm64, 72 packages in all, and the 72 kubeflow-pipelines-apiserver packages built from the same source at the same versions (no debug-symbol packages are published). We downloaded all 144 packages on 2026-12-04, checked each against its index checksum and unpacked it. Each kubeflow-pipelines-apiserver package holds /usr/bin/apiserver, two JSON configuration files and two sample pipeline YAML files under /usr/share/kubeflow-pipelines-apiserver, and declares a dependency on libc6; each kubeflow-pipelines-apiserver-dev package holds one file, a separately built /usr/bin/apiserver, and declares no dependencies. No package contains any other ELF file, a static archive, a PE or Mach-O file, or a zip, tar or gzip archive. /usr/bin/apiserver is the Kubeflow Pipelines API server, a Go program built with CGO_ENABLED=1 and Go 1.26.6 to 1.27.4 that also contains the SQLite C library compiled into the Go driver github.com/mattn/go-sqlite3, which every build lists. It is dynamically linked: its interpreter is /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64, its only NEEDED library is libc.so.6, and its symbol version references name only libc.so.6. Apart from glibc's C startup objects (crt1.o, crti.o and crtn.o, whose _start hands control to __libc_start_main) and GCC's crtstuff helper functions (frame_dummy, register_tm_clones, deregister_tm_clones and __do_global_dtors_aux), the glibc code the program loads at start-up is in that dynamic loader and libc.so.6. Every one of the 144 programs imports the same 111 symbol names from libc.so.6 other than weak references (__gmon_start__, and in the arm64 programs also _ITM_deregisterTMCloneTable and _ITM_registerTMCloneTable), and none of them is ungetwc, and no program's symbol table defines ungetwc or _IO_wdefault_pbackfail. None of the 144 programs contains the byte strings 'ungetwc', '_IO_wdefault_pbackfail' or 'GNU C Library', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on both amd64 and arm64, and every one of the 144 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -30795,7 +30851,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-apiserver-fips@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/kubeflow-pipelines-apiserver/debian-13/.kubeflow-pipelines-apiserver.inc.yaml and package/main/kubeflow-pipelines-apiserver/debian-13/2.yaml as the kubeflow-pipelines-apiserver-fips variant of the same build matrix as kubeflow-pipelines-apiserver (the kubeflow-pipelines-apiserver-fips package is that variant's counterpart of kubeflow-pipelines-apiserver), with the same VERSION, REL counter, source ref (the kubeflow/pipelines tag at the pinned commit), Go dependency bumps and replace directives as the kubeflow-pipelines-apiserver package. The recipe differs between the two variants only in the fips flag of the two go/build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value and a package_suffix value for each entry, which no build step uses), and the matrix block is the same in all 13 revisions of that build file since the package was added on 2026-08-06. The security repositories are not readable here. Checked: (1) same source and module pins; (2) same version stream, so a FIPS build made from a leaf revision carries the same version string as the base build made from that revision; (3) this advisory concerns glibc's ungetwc (_IO_wdefault_pbackfail), not cryptographic code, and both variants build the program with cgo enabled in the same two go/build steps, which differ only in their fips input. Base decision, made from the kubeflow-pipelines-apiserver and kubeflow-pipelines-apiserver-dev packages: CVE-2026-5928 (GLIBC-SA-2026-0010): in the GNU C Library (glibc) 2.43 and earlier, ungetwc on a wide-character stream can read before an allocated buffer or crash, because the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) uses the stream's byte read pointer instead of its wide read pointer; the under-read needs a character set whose single-byte and multibyte encodings overlap, which the standard Unicode character sets do not. Advisory: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010 (bug https://sourceware.org/bugzilla/show_bug.cgi?id=33998); Debian fixed it in trixie in glibc 2.41-12+deb13u4 with https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 (https://security-tracker.debian.org/tracker/CVE-2026-5928). The base packages do not contain glibc's ungetwc code. Scope: every kubeflow-pipelines-apiserver package published in the DHI Debian repository by 2026-12-04, 36 builds (2.17.0-1 to -4, 2.17.1-0 to -2, 2.17.2-0 to -4, 2.17.3-0 and -1, 2.18.0-0 to -17, 2.18.1-0, 2.18.2-0 and -1, and the current 2.18.3-0), each for amd64 and arm64, 72 packages in all, and the 72 kubeflow-pipelines-apiserver-dev packages built from the kubeflow-pipelines-apiserver source at the same versions (no debug-symbol packages are published). We downloaded all 144 packages on 2026-12-04, checked each against its index checksum and unpacked it. Each kubeflow-pipelines-apiserver package holds /usr/bin/apiserver, two JSON configuration files and two sample pipeline YAML files under /usr/share/kubeflow-pipelines-apiserver, and declares a dependency on libc6; each kubeflow-pipelines-apiserver-dev package holds one file, a separately built /usr/bin/apiserver, and declares no dependencies. No package contains any other ELF file, a static archive, a PE or Mach-O file, or a zip, tar or gzip archive. /usr/bin/apiserver is the Kubeflow Pipelines API server, a Go program built with CGO_ENABLED=1 and Go 1.26.6 to 1.27.4 that also contains the SQLite C library compiled into the Go driver github.com/mattn/go-sqlite3, which every build lists. It is dynamically linked: its interpreter is /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64, its only NEEDED library is libc.so.6, and its symbol version references name only libc.so.6. Apart from glibc's C startup objects (crt1.o, crti.o and crtn.o, whose _start hands control to __libc_start_main) and GCC's crtstuff helper functions (frame_dummy, register_tm_clones, deregister_tm_clones and __do_global_dtors_aux), the glibc code the program loads at start-up is in that dynamic loader and libc.so.6. Every one of the 144 programs imports the same 111 symbol names from libc.so.6 other than weak references (__gmon_start__, and in the arm64 programs also _ITM_deregisterTMCloneTable and _ITM_registerTMCloneTable), and none of them is ungetwc, and no program's symbol table defines ungetwc or _IO_wdefault_pbackfail. None of the 144 programs contains the byte strings 'ungetwc', '_IO_wdefault_pbackfail' or 'GNU C Library', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on both amd64 and arm64, and every one of the 144 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -30914,7 +30972,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-apiserver@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010): in the GNU C Library (glibc) 2.43 and earlier, ungetwc on a wide-character stream can read before an allocated buffer or crash, because the wide-character pushback code (_IO_wdefault_pbackfail in libio/wgenops.c) uses the stream's byte read pointer instead of its wide read pointer; the under-read needs a character set whose single-byte and multibyte encodings overlap, which the standard Unicode character sets do not. Advisory: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010 (bug https://sourceware.org/bugzilla/show_bug.cgi?id=33998); Debian fixed it in trixie in glibc 2.41-12+deb13u4 with https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 (https://security-tracker.debian.org/tracker/CVE-2026-5928). This owner does not contain glibc's ungetwc code. Scope: every kubeflow-pipelines-apiserver package published in the DHI Debian repository by 2026-12-04, 36 builds (2.17.0-1 to -4, 2.17.1-0 to -2, 2.17.2-0 to -4, 2.17.3-0 and -1, 2.18.0-0 to -17, 2.18.1-0, 2.18.2-0 and -1, and the current 2.18.3-0), each for amd64 and arm64, 72 packages in all, and the 72 kubeflow-pipelines-apiserver-dev packages built from the kubeflow-pipelines-apiserver source at the same versions (no debug-symbol packages are published). We downloaded all 144 packages on 2026-12-04, checked each against its index checksum and unpacked it. Each kubeflow-pipelines-apiserver package holds /usr/bin/apiserver, two JSON configuration files and two sample pipeline YAML files under /usr/share/kubeflow-pipelines-apiserver, and declares a dependency on libc6; each kubeflow-pipelines-apiserver-dev package holds one file, a separately built /usr/bin/apiserver, and declares no dependencies. No package contains any other ELF file, a static archive, a PE or Mach-O file, or a zip, tar or gzip archive. /usr/bin/apiserver is the Kubeflow Pipelines API server, a Go program built with CGO_ENABLED=1 and Go 1.26.6 to 1.27.4 that also contains the SQLite C library compiled into the Go driver github.com/mattn/go-sqlite3, which every build lists. It is dynamically linked: its interpreter is /lib64/ld-linux-x86-64.so.2 on amd64 and /lib/ld-linux-aarch64.so.1 on arm64, its only NEEDED library is libc.so.6, and its symbol version references name only libc.so.6. Apart from glibc's C startup objects (crt1.o, crti.o and crtn.o, whose _start hands control to __libc_start_main) and GCC's crtstuff helper functions (frame_dummy, register_tm_clones, deregister_tm_clones and __do_global_dtors_aux), the glibc code the program loads at start-up is in that dynamic loader and libc.so.6. Every one of the 144 programs imports the same 111 symbol names from libc.so.6 other than weak references (__gmon_start__, and in the arm64 programs also _ITM_deregisterTMCloneTable and _ITM_registerTMCloneTable), and none of them is ungetwc, and no program's symbol table defines ungetwc or _IO_wdefault_pbackfail. None of the 144 programs contains the byte strings 'ungetwc', '_IO_wdefault_pbackfail' or 'GNU C Library', while libc.so.6 in the DHI rebuild of Debian's libc6 2.41-12+deb13u5 contains all three and exports ungetwc and _IO_wdefault_pbackfail on both amd64 and arm64, and every one of the 144 programs contains 'runtime.main'. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -31564,6 +31624,9 @@
         },
         {
           "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33135,6 +33198,9 @@
           "@id": "pkg:deb/dhi/mongodb-mcp@1.14.0-12?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mongodb-mcp@1.14.0-13?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mongodb-mcp@1.14.0-1?distro=dhi-13"
         },
         {
@@ -33181,6 +33247,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mongodb-mcp@2.1.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mongodb-mcp@2.1.2-10?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mongodb-mcp@2.1.2-1?distro=dhi-13"
@@ -38281,7 +38350,9 @@
           "@id": "pkg:deb/dhi/python3-wheel@0.48.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998) is a flaw in the GNU C Library: in glibc 2.43 and earlier, ungetwc on a wide-character stream works on the regular read pointer (fp->_IO_read_ptr) instead of the wide-stream read pointer in _IO_wdefault_pbackfail (libio/wgenops.c), which can crash the program when that pointer is not initialised, or read bytes before an allocated buffer when the stream's character set has overlapping single-byte and multibyte encodings, which the standard Unicode character sets do not (https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010). Debian fixed it for trixie in glibc 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5928). This owner ships no compiled code, and so no part of the GNU C Library. Every package of this owner published for Debian 13 in the DHI Debian repository on 2026-12-04 was downloaded and unpacked: python3-wheel and python3-wheel-whl (built from the python3-wheel source) at 0.47.0-0, 0.47.0-1, 0.47.0-2, 0.47.0-3, 0.48.0-0 and 0.48.0-1, twelve .deb files, each built for architecture all and listed with the same SHA-256 in the amd64 and arm64 indexes; no -dbgsym package is published for them, and none of them has maintainer scripts. In every build python3-wheel installs 15 Python source files of the wheel module and five dist-info files (METADATA, RECORD, WHEEL, entry_points.txt and licenses/LICENSE.txt), and python3-wheel-whl installs one wheel archive, wheel-<version>-py3-none-any.whl, whose 20 members are byte-identical to the files python3-wheel installs for the same version. Checked by file magic, including inside each wheel archive, no file is an ELF, PE or Mach-O binary or a static archive, so the owner carries no libc.so.6, no dynamic loader, no libc.a and no other compiled code. A byte search of every file, inside the wheel archives too, finds none of GNU C Library, ungetwc and _IO_wdefault_pbackfail, while the same search finds all three in libc.so.6 from the DHI rebuild of Debian libc6 2.41-12+deb13u5 for amd64. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -39554,7 +39625,9 @@
           "@id": "pkg:deb/dhi/selenium-node-chromium@4.54.0-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The package ships a Java archive. Its embedded Linux Selenium Manager binaries are statically built with musl. The published packages on amd64 and arm64 do not include the affected GNU C Library code. See https://security-tracker.debian.org/tracker/CVE-2026-5928."
     },
     {
       "vulnerability": {
@@ -41913,7 +41986,9 @@
           "@id": "pkg:deb/dhi/wiremock@3.13.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The published WireMock Debian packages on amd64 and arm64 contain a Java archive and launcher. They do not include the GNU C Library, which is supplied separately. See https://security-tracker.debian.org/tracker/CVE-2026-5928."
     },
     {
       "vulnerability": {
@@ -42122,7 +42197,9 @@
           "@id": "pkg:deb/dhi/zscaler-mcp@0.15.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010; https://sourceware.org/bugzilla/show_bug.cgi?id=33998): in the GNU C Library (glibc) 2.43 and earlier, _IO_wdefault_pbackfail() in libio/wgenops.c, which ungetwc() uses to push a wide character back onto a FILE stream, compares the character with the stream's byte buffer (fp->_IO_read_ptr) instead of its wide-character buffer, so ungetwc() can read before the start of an allocated buffer, disclosing neighbouring heap data, or crash when that pointer is NULL; the out-of-bounds read needs a character set whose single-byte and multibyte encodings overlap, which the advisory says is not possible in the standard Unicode character sets. The fix is glibc commit https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285 ('libio: Fix ungetwc operating on byte stream [BZ #33998]'); Debian fixed glibc in trixie in 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5928). The vulnerable code is glibc's wide-character stdio implementation in libc.so.6, and no zscaler-mcp package contains it. We read all 62 zscaler-mcp packages published for Debian 13 in the DHI Debian repository as of 2026-12-03: versions 0.13.1-0, 0.13.3-0, 0.13.4-0, 0.14.0-0 to 0.14.0-2, 0.15.0-0, 0.15.0-1, 0.15.2-0, 0.15.2-1, 0.15.3-0 and 0.15.4-0 to 0.15.4-19, each for amd64 and arm64 (the packages carry no Source field, and no zscaler-mcp-dbgsym package is published); each was downloaded, checked against the repository index checksum and unpacked in full. Each package installs the Zscaler MCP server Python application in a virtual environment under /opt/zscaler-mcp, whose python links resolve to /usr/bin/python3, which this package does not ship (it depends on python3). A check of the leading bytes of every file found ELF files, gettext message catalogs, time-zone files, one PDF document (aenum's manual), dateutil's dateutil-zoneinfo.tar.gz (time-zone data), in 0.13.1-0 to 0.14.0-1 the compressed Debian changelog, empty files and text files, and no static archive, PE or Mach-O file, zip, wheel or jar file, or xz, bzip2, zstd or WebAssembly file. The ELF files are Python extension modules, between 23 and 27 per amd64 package and between 16 and 20 per arm64 package (151 distinct files, 83 for amd64 and 68 for arm64); all are shared objects with libc.so.6 in NEEDED and no program interpreter, and each defines its PyInit_ entry point. None of the 151 defines or imports ungetwc, and apart from wcslen (imported by grpcio's modules) none imports any function whose name contains wc, ws, wprintf or wscanf, so none imports glibc's wide-character stdio functions such as fgetwc, getwc, fputwc or fwprintf; no file in any package contains the strings ungetwc or _IO_wdefault_pbackfail; the same searches find ungetwc and _IO_wdefault_pbackfail defined in, and both strings in, libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5, along with its 'GNU C Library' banner. The string 'GNU C Library' appears in no ELF file of any package (only in a docstring in dateutil's tz.py and in pycountry's license text). The modules do carry small pieces of glibc's link-time code: all 151 have .init and .fini sections from glibc's crti.o and crtn.o startup objects, and 36 of them (from hf-xet, jiter, pydantic-core, rpds-py, tiktoken, uuid-utils and watchfiles) import glibc's __xstat64 and __fxstat64 (the hf-xet and watchfiles modules also import __lxstat64 and __fxstatat64, and the hf-xet modules also __xstat), which the small stat-family wrappers from glibc's libc_nonshared.a call; the 28 of those that keep a symbol table define those wrappers by name as stat64 and fstat64 (and also lstat64 and fstatat64 in the hf-xet and watchfiles modules, and stat in the hf-xet modules), and the pydantic-core modules are stripped; none of that is wide-character stdio code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     }
   ]
 }
