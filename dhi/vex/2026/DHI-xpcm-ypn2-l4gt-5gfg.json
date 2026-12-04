@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-04T12:42:15Z",
-  "version": 120,
+  "last_updated": "2026-12-04T18:32:42Z",
+  "version": 122,
   "statements": [
     {
       "vulnerability": {
@@ -2729,7 +2729,9 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-dev@1.13.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We checked every aws-sigv4-proxy-dev package published for Alpine 3.23 in the DHI Alpine repository as of 2026-12-04: 15 revisions on each of x86_64 and aarch64 (30 packages), 1.11.1-r3 to the current 1.13.1-r4, each checked against its index checksum. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy-dev package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, without -trimpath and without the -w linker flag. The aws-sigv4-proxy-dev program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-r3 to 1.11.1-r5 and v1.55.8 in 1.12-r0 to 1.13.1-r4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures; the program was built with Go 1.26.4 to 1.26.11 across these builds. Its function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -2785,7 +2787,9 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-dev@1.13.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We checked every aws-sigv4-proxy-dev package published for Alpine 3.24 in the DHI Alpine repository as of 2026-12-04: 15 revisions on each of x86_64 and aarch64 (30 packages), 1.11.1-r3 to the current 1.13.1-r4, each checked against its index checksum. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 packages of the same version and architecture, which we downloaded in full; so the programs are the ones described here. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy-dev package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, without -trimpath and without the -w linker flag. The aws-sigv4-proxy-dev program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-r3 to 1.11.1-r5 and v1.55.8 in 1.12-r0 to 1.13.1-r4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures; the program was built with Go 1.26.4 to 1.26.11 across these builds. Its function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -2841,7 +2845,8 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-fips-dev@1.13.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips-dev packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -2897,7 +2902,8 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-fips-dev@1.13.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips-dev packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -2953,7 +2959,8 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-fips@1.13.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -3009,7 +3016,8 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy-fips@1.13.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -3065,7 +3073,9 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy@1.13.1-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We checked every aws-sigv4-proxy package published for Alpine 3.23 in the DHI Alpine repository as of 2026-12-04: 15 revisions on each of x86_64 and aarch64 (30 packages), 1.11.1-r3 to the current 1.13.1-r4, each checked against its index checksum. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, -trimpath and the -w linker flag. The aws-sigv4-proxy program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-r3 to 1.11.1-r5 and v1.55.8 in 1.12-r0 to 1.13.1-r4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures; the program was built with Go 1.26.4 to 1.26.11 across these builds. Its function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -3121,7 +3131,9 @@
           "@id": "pkg:apk/dhi/aws-sigv4-proxy@1.13.1-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We checked every aws-sigv4-proxy package published for Alpine 3.24 in the DHI Alpine repository as of 2026-12-04: 15 revisions on each of x86_64 and aarch64 (30 packages), 1.11.1-r3 to the current 1.13.1-r4, each checked against its index checksum. The Alpine 3.24 packages have the same index checksums as the Alpine 3.23 packages of the same version and architecture, which we downloaded in full; so the programs are the ones described here. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, -trimpath and the -w linker flag. The aws-sigv4-proxy program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-r3 to 1.11.1-r5 and v1.55.8 in 1.12-r0 to 1.13.1-r4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures; the program was built with Go 1.26.4 to 1.26.11 across these builds. Its function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -5341,6 +5353,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.2-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -5403,6 +5418,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.2-r9?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -5465,6 +5483,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.2-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -5527,6 +5548,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.2-r9?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -5589,6 +5613,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.2-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -5651,6 +5678,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.2-r9?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -5713,6 +5743,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry@3.1.2-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry@3.1.3-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -5775,6 +5808,9 @@
         },
         {
           "@id": "pkg:apk/dhi/distribution-registry@3.1.2-r9?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/distribution-registry@3.1.3-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -38291,7 +38327,9 @@
           "@id": "pkg:deb/dhi/aws-sigv4-proxy-dev@1.13.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We downloaded every aws-sigv4-proxy-dev package (built from the aws-sigv4-proxy source) published for Debian 13 in the DHI Debian repository as of 2026-12-04: 15 revisions on each of amd64 and arm64 (30 packages), 1.11.1-3 to the current 1.13.1-4, each checked against its index checksum; there are no -dbgsym packages. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy-dev package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, without -trimpath and without the -w linker flag. The aws-sigv4-proxy-dev program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-3 to 1.11.1-5 and v1.55.8 in 1.12-0 to 1.13.1-4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures; the program was built with Go 1.26.4 to 1.26.11 across these builds. Its function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. Each Debian program is byte-identical (same MD5 sum) to the program in the Alpine 3.23 package of the same version, release number and architecture. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -38347,7 +38385,8 @@
           "@id": "pkg:deb/dhi/aws-sigv4-proxy-fips-dev@1.13.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips-dev packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -38403,7 +38442,8 @@
           "@id": "pkg:deb/dhi/aws-sigv4-proxy-fips@1.13.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "Pending: a per-build read of the aws-sigv4-proxy-fips packages. They are not in the DHI main repositories, and the security repository that carries them could not be read for this assessment. For aws-sigv4-proxy and aws-sigv4-proxy-dev this advisory is NOT_AFFECTED: in every public build on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-04, the program /usr/bin/aws-sigv4-proxy lists github.com/aws/aws-sdk-go in its Go build information, but its function table lists no function of service/s3 or service/s3/s3crypto and the strings s3crypto, NewEncryptionClient and NewDecryptionClient occur nowhere in it, while the same reads of a control program that calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, built with Go 1.27.1 against aws-sdk-go v1.55.8, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto., the string s3crypto 130 times and each entry-point name 4 times. That decision is not carried over to the FIPS packages by inference, because this advisory concerns a client-side encryption library and the FIPS packages are built with different cryptographic settings (against the Go toolchain's FIPS 140-3 cryptographic module). CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US, which says nothing about these packages (https://security-tracker.debian.org/tracker/CVE-2020-8912)."
     },
     {
       "vulnerability": {
@@ -38459,7 +38499,9 @@
           "@id": "pkg:deb/dhi/aws-sigv4-proxy@1.13.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8912 (GHSA-7f33-f4f5-xwgw, GO-2022-0635) is an in-band key negotiation weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: an attacker who can write to the bucket can change an object's recorded content encryption algorithm from AES-GCM to AES-CTR and, with a decryption oracle, recover the GCM authentication key. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-7f33-f4f5-xwgw, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0635). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8912). We downloaded every package of the aws-sigv4-proxy source published for Debian 13 in the DHI Debian repository as of 2026-12-04: aws-sigv4-proxy and aws-sigv4-proxy-dev, 15 revisions each on each of amd64 and arm64 (60 packages), 1.11.1-3 to the current 1.13.1-4, each checked against its index checksum; there are no -dbgsym packages. We read the Go build information and the function table (pclntab) of every program, with runtime.main found in each as a control, and searched each whole program for the byte strings s3crypto, NewEncryptionClient and NewDecryptionClient. The same reads of a control program built with Go 1.27.1 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.8, which creates a session with session.NewSession and session.Must, builds a key generator with kms.New and s3crypto.NewKMSKeyGenerator, passes it through s3crypto.AESGCMContentCipherBuilder to s3crypto.NewEncryptionClient, calls s3crypto.NewDecryptionClient and prints both clients with fmt.Println, find 1855 functions whose names start with github.com/aws/aws-sdk-go/service/s3. and 21 whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. on each architecture; in it the string s3crypto occurs 130 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times (98, 2 and 2 times when built with -trimpath and the -s and -w linker flags; occurrences counted like grep -a -o -F <string> <file> | wc -l), so they would find the package and both entry points if they were linked. Each aws-sigv4-proxy package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, -trimpath and the -w linker flag. Each aws-sigv4-proxy-dev package holds one file, /usr/bin/aws-sigv4-proxy, a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0, without -trimpath and without the -w linker flag. In both, the program's Go build information gives github.com/aws/aws-sdk-go v1.55.7 in 1.11.1-3 to 1.11.1-5 and v1.55.8 in 1.12-0 to 1.13.1-4, with no replace directive for that module and the same Go release and aws-sdk-go version on both architectures and in both packages; the programs were built with Go 1.26.4 to 1.26.11 across these builds. Each program's function table lists 1593 functions, closures included, whose names start with github.com/aws/aws-sdk-go/ (35 packages of the aws-sdk-go module, not counting compiler-generated type:.eq. helpers), whose service clients are service/sso, service/ssooidc and service/sts, and no function of service/s3 or service/s3/s3crypto; none of the three strings occurs anywhere in any of these programs. Each Debian program is byte-identical (same MD5 sum) to the program in the Alpine 3.23 package of the same version, release number and architecture. No file in the aws-sigv4-proxy v1.11.1, v1.12, v1.13 or v1.13.1 source tree (https://github.com/awslabs/aws-sigv4-proxy), including its vendor directory, mentions s3crypto, and in aws-sdk-go v1.55.7 and v1.55.8 no file outside service/s3/s3crypto imports it, tests included. So the aws-sdk-go module that the scanner matched is present, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -44971,6 +45013,9 @@
         },
         {
           "@id": "pkg:deb/dhi/distribution-registry-dev@3.1.2-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/distribution-registry-dev@3.1.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -45033,6 +45078,9 @@
         },
         {
           "@id": "pkg:deb/dhi/distribution-registry-fips-dev@3.1.2-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/distribution-registry-fips-dev@3.1.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -45095,6 +45143,9 @@
         },
         {
           "@id": "pkg:deb/dhi/distribution-registry-fips@3.1.2-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/distribution-registry-fips@3.1.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -45157,6 +45208,9 @@
         },
         {
           "@id": "pkg:deb/dhi/distribution-registry@3.1.2-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/distribution-registry@3.1.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
