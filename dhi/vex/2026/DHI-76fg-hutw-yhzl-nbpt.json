@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:55:48Z",
-  "last_updated": "2026-12-04T02:11:10Z",
-  "version": 59,
+  "last_updated": "2026-12-04T06:32:08Z",
+  "version": 62,
   "statements": [
     {
       "vulnerability": {
@@ -1214,7 +1214,8 @@
           "@id": "pkg:deb/dhi/certbot@5.9.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-59890 (GHSA-h35f-9h28-mq5c, https://github.com/pypa/setuptools/security/advisories/GHSA-h35f-9h28-mq5c) is a setuptools bug: when it builds a source distribution, setuptools matched MANIFEST.in exclude, global-exclude, recursive-exclude and prune patterns against file names without Unicode normalization, so on macOS APFS or HFS+ file systems a file whose name uses a different normalization could escape an exclusion and be included. It affects setuptools before 83.0.0 and is fixed by commit dd9f436a36486b4cb8a4c70a2321548b0be09b8f (https://github.com/pypa/setuptools/commit/dd9f436a36486b4cb8a4c70a2321548b0be09b8f), first released in 83.0.0; see https://security-tracker.debian.org/tracker/CVE-2026-59890. Checked the contents of all 50 certbot packages published in the DHI Debian repository on 2026-12-03, 25 revisions from 5.7.0-0 to the current 5.10.0-9 on each of amd64 and arm64 (no debug-symbol packages are published for this package). Each holds the Certbot ACME client in a Python virtual environment under /usr/lib/certbot/.venv, whose python links to the separately packaged /usr/bin/python3.14; the package has no Python interpreter binary of its own. Only the packages from 5.7.0-0 to 5.8.0-3 carry setuptools, all of them setuptools 84.0.0: their setuptools/command/egg_info.py and setuptools/unicode_utils.py are byte-identical to the files at the upstream v84.0.0 tag, which contains the fix commit, and egg_info.py has the _NormalizedMatcher class the fix adds. From 5.8.0-4 on, the packages carry no setuptools files: they have no egg_info.py or filelist.py file and no file that defines translate_pattern or global_exclude. The only setuptools 70.3.0 in these packages is pip's vendored copy of pkg_resources, in the same packages from 5.7.0-0 to 5.8.0-3: pip/_vendor/vendor.txt lists it as setuptools==70.3.0, and from 5.7.0-1 pip's bundled software bill of materials, pip/_vendor/bom.cdx.json, lists it as pkg:pypi/setuptools@70.3.0; that copy is a single Python module, pip/_vendor/pkg_resources/__init__.py (next to its LICENSE file), with no FileList class, no translate_pattern function and none of the MANIFEST.in matching code this advisory is about. Every published package that ships setuptools ships the fixed release, so the fixed version is the first published package, 5.7.0-0, and no published package is affected."
     },
     {
       "vulnerability": {
@@ -1565,7 +1566,8 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-59890 (GHSA-h35f-9h28-mq5c, https://github.com/pypa/setuptools/security/advisories/GHSA-h35f-9h28-mq5c): when setuptools builds a source distribution, its FileList applies MANIFEST.in exclude, global-exclude, recursive-exclude and prune rules by matching the pattern against file names without Unicode normalization, so on a file system that preserves the normalization form, notably macOS APFS and HFS+, a file whose name is stored in NFD is not excluded by a rule written in NFC and can be published in the sdist. The advisory lists versions before 83.0.0 as affected and 83.0.0 as patched. The fix, upstream commit https://github.com/pypa/setuptools/commit/dd9f436a36486b4cb8a4c70a2321548b0be09b8f ('Normalize Unicode form when matching MANIFEST.in patterns'), whose only changes outside tests and the release note are to setuptools/command/egg_info.py, which gains a _NormalizedMatcher class, and setuptools/unicode_utils.py, which gains a normalize function, is contained in the v83.0.0 tag and not in v82.0.1 (https://github.com/pypa/setuptools/releases/tag/v83.0.0). We read the md5sums manifest in the control archive of every datascience-notebook package published for Debian 13 in the DHI Debian repository as of 2026-12-03: 26 revisions, 2026.07.28-0 to 2026.07.28-25, on each of amd64 and arm64, 52 .deb files (the packages carry no Source field, and no datascience-notebook-dbgsym package is published); the package payloads were not unpacked. Every build installs setuptools from conda-forge under /opt/conda/lib/python3.13/site-packages/setuptools: setuptools 84.0.0 in 2026.07.28-0 to 2026.07.28-6, 84.2.0 in 2026.07.28-7 and 84.2.1 in 2026.07.28-8 to 2026.07.28-25, on both architectures, as named by its conda-meta record and egg-info directory. In every build each file of that setuptools directory, other than setuptools/_distutils/compilers/C/msvc.py and the INSTALLER files of its vendored dist-info directories, has the same MD5 as the file in the PyPI setuptools wheel of that version, including setuptools/command/egg_info.py and setuptools/unicode_utils.py, whose shipped copies define _NormalizedMatcher and normalize. The setuptools 70.3.0 this request matched is the release that pip's vendor list names for the copy of pkg_resources pip vendors: 2026.07.28-0 to 2026.07.28-13 ship pip/_vendor/pkg_resources (its __init__.py and LICENSE, with the same MD5 as in the PyPI pip 26.2.1 and 26.2.2 wheels), later builds do not, and every build also ships the unmodified PyPI pip 26.2.1 or 26.2.2 wheel under /opt/conda/lib/python3.13/ensurepip/_bundled, which carries the same two files; that pkg_resources/__init__.py has no FileList class and no translate_pattern or global_exclude function, so it holds none of the manifest matching this CVE is about. Apart from setuptools' own files, the only files named egg_info.py or filelist.py in any manifest are IDLE's idlelib/filelist.py, which manages IDLE's open editor windows and is not setuptools code. setuptools 83.0.0 was released on 2026-07-04, before the first datascience-notebook build, and every published build ships a fixed setuptools, so the range ends at the first build, 2026.07.28-0."
     },
     {
       "vulnerability": {
@@ -2277,7 +2279,8 @@
           "@id": "pkg:deb/dhi/mlflow@3.18.0-8?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "The first published MLflow package, 3.15.1-0, ships setuptools 84.0.0 with the MANIFEST.in normalization fix. The reported setuptools 70.3.0 match is pip’s vendored pkg_resources subset, which does not ship the affected command. Later MLflow packages omit setuptools. Checked the installed files on both architectures. See https://github.com/pypa/setuptools/security/advisories/GHSA-h35f-9h28-mq5c."
     },
     {
       "vulnerability": {
@@ -2703,7 +2706,8 @@
           "@id": "pkg:deb/dhi/superset@6.1.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Superset first shipped with the setuptools manifest normalization fix in 6.1.0-0. We matched the corrected code against upstream releases in all 94 published Debian 13 packages on amd64 and arm64. The older pip vendor attribution refers to pkg_resources and does not include the affected manifest code. See https://github.com/pypa/setuptools/security/advisories/GHSA-h35f-9h28-mq5c."
     }
   ]
 }
