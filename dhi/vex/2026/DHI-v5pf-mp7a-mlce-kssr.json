@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-12-03T10:42:37Z",
-  "version": 78,
+  "last_updated": "2026-12-04T13:20:40Z",
+  "version": 80,
   "statements": [
     {
       "vulnerability": {
@@ -2626,6 +2626,9 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -2778,6 +2781,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mise@2026.12.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mise@2026.12.3-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mise@2026.9.10-0?distro=dhi-13"
@@ -3637,7 +3643,9 @@
           "@id": "pkg:deb/dhi/uv@0.13.9-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0399: in the Rust zstd-safe crate 3.0.0 to before 7.4.0 and 8.0.0 to before 8.2.0, the deprecated CCtx::init_using_cdict and DCtx::init_using_ddict functions (experimental feature) did not tie the dictionary borrow to the context, so safe code could drop the dictionary while the context still pointed at it (use after free). zstd-safe 8.2.0 fixes it with https://github.com/gyscos/zstd-rs/commit/e00e7928e3e98953fc43418af6d73f6aae2378fb (https://github.com/gyscos/zstd-rs/pull/384) and zstd-safe 7.4.0 with its backport https://github.com/gyscos/zstd-rs/commit/a6d74beb7738fed273a79b2dfca9429054fe7b98: https://rustsec.org/advisories/RUSTSEC-2026-0399.html . We downloaded every uv package that the DHI Debian repository lists for Debian 13 as of 2026-12-04: 50 versions from 0.11.22-0 to 0.13.12-0, each for amd64 and arm64 (100 packages: the 96 published by 2026-11-30 were downloaded on that day and 0.13.11-0 and 0.13.12-0 on 2026-12-04, each checked against the SHA-256 in the 2026-12-04 index); the repository has no uv debug-symbol package. Every package holds two ELF programs, /usr/bin/uv and /usr/bin/uvx, built for x86-64 (amd64) or AArch64 (arm64); its other files are shell completions, man pages, documentation and, in the builds before 0.13.8-1, the Cargo install records /usr/.crates.toml and /usr/.crates2.json. We decoded the crate list that cargo-auditable embeds in the uv program (/usr/bin/uv) of every package. Every package up to 0.13.7-1 names zstd-safe 7.2.4, and those from 0.12.24-0 to 0.13.7-1 also name zstd-safe 8.0.0; both are inside the affected ranges. Every package from 0.13.7-2 to 0.13.12-0 names zstd-safe 7.4.0 and 8.2.0 and no other zstd-safe version. In those lists zstd-safe 7.x is used by zstd 0.13.3 or 0.13.4 (and, before 0.12.24-0, also by async-compression 0.4.19), zstd-safe 8.x by zstd 0.14.0 or 0.14.3 and compression-codecs 0.4.45, and zstd only by async-compression, compression-codecs, uv-python and uv-python-managed. The uv program of every package contains the src/lib.rs source path of each zstd-safe version its list names, so that crate is compiled into uv. In zstd-safe 7.2.4 and 8.0.0, and in the fixed 7.4.0 and 8.2.0, CCtx::init_using_cdict and DCtx::init_using_ddict, the only functions the advisory names, are compiled only when zstd-safe's experimental feature is enabled (src/lib.rs). No crate in any of these builds enables the experimental feature. It is not a default feature of zstd-safe or zstd. We read every Cargo.toml in the uv source at each upstream tag DHI built, 0.11.22 to 0.13.12 (feature resolver 2 at every one). From 0.12.22 on, the workspace Cargo.toml declares zstd as a dependency with default features off, and uv-python (0.12.22 and 0.12.23) or uv-python-managed (from 0.12.24) takes it from there with no extra features; at the earlier tags no Cargo.toml in the workspace declares a zstd dependency at all, and at no tag does a crate in the workspace request a feature of zstd or zstd-safe. The crates.io manifests of every crate version that uses zstd or zstd-safe in these builds (zstd 0.13.3, 0.13.4, 0.14.0 and 0.14.3, async-compression 0.4.19, compression-codecs 0.4.45, uv-python 0.0.89 and 0.0.90, and uv-python-managed 0.0.91 to 0.0.104) declare those dependencies with default features off and request no feature of them except std (zstd's own dependency on zstd-safe), and the features of async-compression and compression-codecs forward only the zstd and zstd-safe dependencies themselves and zstd-safe's zstdmt feature, which enables neither experimental nor zdict_builder. The Cargo install record /usr/.crates2.json in the builds before 0.13.8-1 shows uv installed with no extra features (features [], all_features false), and the later builds are made with the same cargo auditable install command with no --features option. These deprecated wrappers add no text that a search of a stripped program could find, so their absence rests on the feature settings above, not on a binary marker; the same scan does find the zstd-safe src/lib.rs paths in every uv program, so the crate itself is compiled in. The affected functions are therefore not compiled into any build of this package."
     },
     {
       "vulnerability": {
