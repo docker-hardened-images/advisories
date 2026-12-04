@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-24T11:43:32Z",
-  "last_updated": "2026-12-04T15:10:41Z",
-  "version": 2,
+  "last_updated": "2026-12-04T17:59:20Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -55,7 +55,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "QEMU's NBD client block driver (block/nbd.c) assembled structured read replies without checking that the server's chunks covered the whole requested range, so a malicious NBD server could send an incomplete reply marked done and QEMU returned the uncovered part of its read buffer, uninitialized host heap memory, to the guest or other consumer of the disk (upstream issue https://gitlab.com/qemu-project/qemu/-/work_items/3815). The code came with https://gitlab.com/qemu-project/qemu/-/commit/f140e3000371e67ff4e00df3213e2d576d9c91be (QEMU 2.11.0). Upstream fixed it on the 10.0 branch with https://gitlab.com/qemu-project/qemu/-/commit/a2c1bbb2e1c61b42802e25dfcf24f05d44d31253 ('nbd/client: Don't leak uninitialized memory on malicious server', which names this CVE; the Debian tracker lists it as released in QEMU 10.0.16, beside the master and 11.1 commits), which tracks the highest offset the server's chunks covered in nbd_co_receive_cmdread_reply and zeroes any part of the buffer they skipped. Debian lists trixie as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-126657). The DHI Debian repository publishes three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1 (as listed on 2026-12-04), each for amd64 and arm64, all built from QEMU 10.0.13: in each build the qemu-system-* emulator programs carry the version banner 'QEMU emulator version 10.0.13', and the qemu-utils programs, qemu-pr-helper and qemu-ga carry 10.0.13 in their version strings. QEMU 10.0.13 does not have this fix: nbd_co_receive_cmdread_reply in its block/nbd.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/block/nbd.c/), keeps no record of which parts of the buffer the server filled, and the DHI builds do not change that file. The NBD client is compiled into every qemu-system program (30 per build on amd64 and 29 on arm64, which has no qemu-system-x86_64-microvm) and into qemu-img, qemu-io, qemu-nbd and qemu-storage-daemon of every build on both architectures: its read entry point nbd_client_co_preadv is in the symbol tables of their debug files in the -dbgsym packages. No published build carries a fix, so every build is affected; earlier DHI builds that are no longer in the repository were built from QEMU 10.0.8 to 10.0.13 and read as affected too."
     }
   ]
 }
