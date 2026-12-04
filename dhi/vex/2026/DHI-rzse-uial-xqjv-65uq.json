@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:44:18Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-3442 is a heap buffer over-read in the GNU linker's XCOFF support: when xcoff_link_add_symbols in bfd/xcofflink.c checks the relocations of an XCOFF input for function symbols that need glue code, which it does when the output is in the same XCOFF format as the input, it uses each relocation's r_symndx to index the object's symbol hash array without checking that r_symndx is smaller than the number of symbols, so a crafted XCOFF object can make ld read past the end of that array. Report: https://bugzilla.redhat.com/show_bug.cgi?id=2443828. Upstream commit c2bf7de1eb77a91d7a3c86d56408bf57de540faf, 'xcofflink buffer overflows' (https://sourceware.org/git/?p=binutils-gdb.git;a=commit;h=c2bf7de1eb77a91d7a3c86d56408bf57de540faf, in binutils 2.47), committed two days before the report, makes exactly the changes the reports for this CVE and CVE-2026-3441 describe: it bounds the XTY_LD x_scnlen index by the number of symbols and checks r_symndx before it indexes the symbol hashes. The CVE record lists binutils before 2.47 as affected. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-3442). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-03); both are built from Debian's binutils 2.44-3 source. Neither build carries the fix: in the source tree each build ships in its binutils-source package, xcoff_link_add_symbols still indexes the symbol hash array with r_symndx without that check. The XCOFF linker code is compiled into the libbfd shared library of binutils-multiarch and of the powerpc-linux-gnu, powerpc64-linux-gnu (published for amd64 only) and powerpc64le-linux-gnu cross packages: in both builds, on both architectures, each of those libraries contains the xcofflink.c message 'has missing aux entries', and no other libbfd shared library or static archive in these builds contains it. Every published build is affected, and no published build carries the fix."
     }
   ]
 }

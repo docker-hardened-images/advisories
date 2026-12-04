@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:21:39Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2025-66862 is a heap buffer over-read in gnu_special in libiberty's cplus-dem.c, part of the old demangler for GCC 2.x era mangled names, reached when c++filt demangles a crafted name. The CVE record describes it for binutils 2.26 and cites https://github.com/caozhzh/CRGF-Vul/blob/main/cxxfilt/crash3.md, whose reproducer pipes the input file https://github.com/caozhzh/CRGF-Vul/raw/refs/heads/main/pocs/poc3 into c++filt. Debian lists binutils 2.44-3 in trixie as vulnerable with urgency unimportant and notes that these CVEs were assigned for a very old binutils release (https://security-tracker.debian.org/tracker/CVE-2025-66862); this decision does not rest on that. The vulnerable code is not in what this owner ships. On 2018-12-22 libiberty removed support for demangling GCC 2.x era mangling schemes (GCC commit 6c8120c5ff130e03d32ff15a8f0d0e703592a2af, https://github.com/gcc-mirror/gcc/commit/6c8120c5ff130e03d32ff15a8f0d0e703592a2af, in binutils from release 2.32): cplus-dem.c lost internal_cplus_demangle and all of its subroutines, gnu_special among them, and the demangling style table lost the old GNU, Lucid, ARM, HP and EDG styles. The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-02); both are built from Debian's binutils 2.44-3 source, a snapshot of the upstream 2.44 branch dated 2025-03-03. In the source tree each build ships in its binutils-source package, libiberty/cplus-dem.c is 462 lines, no source file defines or calls gnu_special or internal_cplus_demangle (the names appear only in ChangeLog files), and libiberty/ChangeLog has the 2018-12-22 entry for the removal. We searched every ELF file in the binutils, binutils-common, libbinutils, libctf0, libctf-nobfd0, libsframe1, libgprofng0, binutils-x86-64-linux-gnu and binutils-aarch64-linux-gnu packages of both builds (52 ELF files per build on each of amd64 and arm64): none contains the description the old demangler's style table carried, 'GNU (g++) style demangling', while 4 files per build on each architecture contain the description of the current style, 'GNU (g++) V3 (Itanium C++ ABI) style demangling'. As a control we compiled cplus-dem.c and the demangler files it uses from binutils-gdb with AddressSanitizer (clang, -O0, as in the report) into a small driver that, like c++filt, passes each word of the input to cplus_demangle with c++filt's default options: with the report's input the demangler from the binutils-2_26 tag fails with a heap buffer overflow in gnu_special, as the report shows, while the one from the binutils-2_31 tag, which still has the old demangler, handles it without an error. The c++filt of both DHI builds (x86_64-linux-gnu-c++filt on amd64, aarch64-linux-gnu-c++filt on arm64) reads the report's input to the end and exits with status 0 on both architectures. We chose NOT_AFFECTED rather than FIXED because no build of this owner contains gnu_special or any other part of the old demangler: it was removed upstream years before the binutils 2.44 source these builds use."
     }
   ]
 }

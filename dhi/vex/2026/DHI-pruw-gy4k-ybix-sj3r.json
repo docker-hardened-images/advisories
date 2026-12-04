@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T07:29:16Z",
-  "version": 1,
+  "last_updated": "2026-12-04T05:57:42Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -21,7 +22,9 @@
           "@id": "pkg:deb/dhi/net-tools@2.10-1.3%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2002-1976: on Linux, ifconfig does not show that a network interface is in promiscuous mode when a packet capture program, such as one built on libpcap, put it there with the PACKET_MR_PROMISC packet-socket option, so traffic can be sniffed without ifconfig revealing it (https://www.cve.org/CVERecord?id=CVE-2002-1976). The Debian security tracker lists net-tools as vulnerable in bookworm, trixie, forky and sid, with no fixed version and urgency unimportant, and notes that ifconfig does report the flag when it is set with 'ifconfig promisc' (https://security-tracker.debian.org/tracker/CVE-2002-1976). That is a decision not to ship a change, not evidence that the behaviour is absent. The behaviour follows from how ifconfig reads the flag. In net-tools 2.10, if_fetch() in lib/interface.c reads the interface flags with the SIOCGIFFLAGS ioctl, and ife_print_long() prints PROMISC only when IFF_PROMISC is set in them (https://github.com/ecki/net-tools/blob/v2.10/lib/interface.c). The Linux kernel's dev_get_flags() takes the IFF_PROMISC bit it reports from dev->gflags, which changes only when the flag is set through the interface flags, while a PACKET_MR_PROMISC membership calls dev_set_promiscuity(), which raises the interface's promiscuity count and does not change dev->gflags (https://github.com/torvalds/linux/blob/v6.12/net/core/dev.c, https://github.com/torvalds/linux/blob/v6.12/net/packet/af_packet.c). No net-tools release changes this: 2.10 is the latest release, and the current upstream source reads and prints the flag the same way (https://github.com/ecki/net-tools/blob/master/lib/interface.c). The DHI Debian repository publishes one build of net-tools for Debian 13, a rebuild of Debian's 2.10-1.3, and none of Debian's patches for 2.10-1.3 changes if_fetch() or ife_print_long(). We checked its net-tools and net-tools-dbgsym packages on amd64 and arm64, each verified against the index checksum: /usr/sbin/ifconfig carries the 'PROMISC,' flag label, and its debug symbols, matched by build ID, contain ife_print_long. This owner carries no change to this code, so every published build is affected."
     }
   ]
 }
