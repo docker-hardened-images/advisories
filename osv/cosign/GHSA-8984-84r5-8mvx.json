@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-03T15:40:32Z",
+  "published": "2026-12-03T15:40:32Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-8984-84r5-8mvx",
+  "details": "With the new bundle format, `cosign verify` reports an image as signed when the only thing\r\nattached to it is an attestation from the trusted signer, for example an SPDX SBOM attestation.\r\nWe reproduced it with cosign v3.0.6 and v3.1.3, key-based, against a local registry:\r\n\r\n```\r\ncosign generate-key-pair\r\ndocker push localhost:5000/t/img:1        # any image; take its digest D\r\ncosign verify --key cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry localhost:5000/t/img@D\r\n#   -\u003e exit 10, no signatures found\r\ncosign attest --yes --key cosign.key --use-signing-config=false --tlog-upload=false \\\r\n  --allow-insecure-registry --type spdxjson --predicate sbom.json localhost:5000/t/img@D\r\ncosign verify --key cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry localhost:5000/t/img@D\r\n#   -\u003e exit 0, \"The cosign claims were validated\"\r\ncosign verify-attestation --key cosign.pub --insecure-ignore-tlog=true --allow-insecure-registry \\\r\n  --type https://sigstore.dev/cosign/sign/v1 localhost:5000/t/img@D\r\n#   -\u003e exit 1, none of the attestations matched the predicate type\r\n```\r\n\r\nThe image's one referrer is a bundle v0.3 with a DSSE envelope whose predicateType is\r\nhttps://spdx.dev/Document. cosign 3's own signatures are DSSE bundles with predicateType\r\nhttps://sigstore.dev/cosign/sign/v1 under the same artifactType, and the signature path appears\r\nnot to check the predicate type (GetBundles lists referrers without a filter; issue #5154\r\ndescribes the same path as a download-cost problem).\r\n\r\nConsequence: a policy admitting images signed by an identity also admits images that identity\r\nonly attested, for example SBOM or scan attestations a CI identity makes for builds it does not\r\nendorse, or an organisation-wide identity regexp covering such a workflow. We have not tested the\r\nkeyless path, Kyverno or policy-controller.\r\n\r\nA fix would be to accept, on the signature path, only bundles whose statement predicateType is\r\nthe cosign signature type (and, for bundles without the annotation, to read the predicate type\r\nfrom the envelope before accepting it).\r\n\r\nWe found this while building signed releases for Polaris (https://github.com/EgorKhaklin/polaris-id).\r\nWe are glad to test a fix.\r\n\r\nEgor Khaklin, Khaklin Technologies",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "cosign",
+        "purl": "pkg:dhi/cosign"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.1.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/sigstore/cosign/v3"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/cosign-2",
+        "purl": "pkg:apk/alpine/cosign-2?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.1.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/sigstore/cosign/v3"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/cosign-3",
+        "purl": "pkg:apk/alpine/cosign-3?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.1.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/sigstore/cosign/v3"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/sigstore/cosign/security/advisories/GHSA-8984-84r5-8mvx"
+    }
+  ]
+}
