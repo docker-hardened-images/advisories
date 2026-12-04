@@ -1,0 +1,483 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-5syw-tb6k-s4sl-dafl",
+  "modified": "2026-12-04T14:13:52Z",
+  "published": "2026-12-04T14:13:52Z",
+  "upstream": [
+    "GHSA-vv3j-mww7-7h5p"
+  ],
+  "summary": "# GitHub Security Lab (GHSL) Vulnerability Report, cosign: `GHSL-2026-236`",
+  "details": "# GitHub Security Lab (GHSL) Vulnerability Report, cosign: `GHSL-2026-236`\r\n\r\nThe [GitHub Security Lab](https://securitylab.github.com) team has identified a potential security vulnerability in [cosign](https://github.com/sigstore/cosign).\r\n\r\nWe are committed to working with you to help resolve this issue. In this report you will find everything you need to effectively coordinate a resolution of this issue with the GHSL team.\r\n\r\nIf at any point you have concerns or questions about this process, please do not hesitate to reach out to us at `securitylab@github.com` (please include `GHSL-2026-236` as a reference). See also [this blog post](https://github.blog/2022-04-22-removing-the-stigma-of-a-cve/) written by GitHub's Advisory Curation team which explains what CVEs and advisories are, why they are important to track vulnerabilities and keep downstream users informed, the CVE assigning process, and how they are used to keep open source software secure.\r\n\r\nIf you are _NOT_ the correct point of contact for this report, please let us know!\r\n\r\n## Summary\r\n\r\nIn `pkg/cosign/verify.go`, `VerifyRFC3161Timestamp` selects the bytes compared against the TSA MessageImprint based on the attacker-controlled `dev.cosignproject.cosign/signature` annotation, while attestation verification (`verifyOCIAttestation`) only verifies the DSSE envelope from `Payload()`. The RFC3161 timestamp is therefore not bound to the verified attestation, allowing reuse of a leaked, expired ephemeral Fulcio key to produce attestations that verify in TSA-only mode.\r\n\r\n## Project\r\n\r\ncosign\r\n\r\n## Tested Version\r\n\r\n0238975\r\n\r\n## Details\r\n### RFC3161 timestamp is not bound to the verified DSSE envelope on the attestation path (`GHSL-2026-236`)\r\n\r\n`VerifyRFC3161Timestamp` (https://github.com/sigstore/cosign/blob/0238975/pkg/cosign/verify.go#L1401-L1458) picks the timestamped bytes from attacker-supplied data:\r\n\r\n```go\r\nb64Sig := sig.Base64Signature()        // verify.go:1412-1415 — attacker-controlled annotation\r\n...\r\nif len(b64Sig) == 0 {                  // verify.go:1418-1432\r\n    tsBytes = sig.Payload()\r\n} else {\r\n    tsBytes = base64Decode(b64Sig)\r\n}\r\n// verify.go:1452-1457 (legacy branch)\r\ntsaverification.VerifyTimestampResponse(ts.SignedRFC3161Timestamp, bytes.NewReader(tsBytes), ...)\r\n```\r\n\r\nBut `verifyOCIAttestation` (https://github.com/sigstore/cosign/blob/0238975/pkg/cosign/verify.go#L292-L314) only reads `att.Payload()`, unmarshals it to a `ssldsse.Envelope` and runs `dssev.Verify(...)`; it never consults `Base64Signature()`. Neither does `IntotoSubjectClaimVerifier` (`pkg/cosign/verifiers.go#L58-L94`).\r\n\r\n`verifyInternal` (https://github.com/sigstore/cosign/blob/0238975/pkg/cosign/verify.go#L815-L963) stores the TSA time at L821-828 and then uses it at L933-939 in `CheckExpiry(cert, chain, *acceptableRFC3161Time)`.\r\n\r\nThe annotation is attacker-controlled: `pkg/oci/internal/signature/layer.go#L92-L99` returns `desc.Annotations[\"dev.cosignproject.cosign/signature\"]`, and `pkg/oci/static/signature.go#L61-L116` (`static.Copy`) copies it verbatim into the object passed to `verifyInternal`.\r\n\r\nPlain image signatures are not affected, because `verifyOCISignature` (verify.go:316-330) verifies the same `Base64Signature` bytes used for `tsBytes`.\r\n\r\n#### Proof of concept\r\n\r\nPreconditions: verifier uses the attestation path (`cosign verify-attestation` / `VerifyImageAttestations`) with `co.UseSignedTimestamps=true` and `co.IgnoreTlog=true`; attacker has push access to the attestation location and a leaked ephemeral Fulcio key `K` plus its now-expired leaf cert `C` matching the verifier's identity policy.\r\n\r\nAttack:\r\n1. Take any trusted-TSA token `T_old` whose MessageImprint covers known bytes `E_old` (the original legitimate attestation's serialized DSSE envelope alone, which is what `Payload()` returns and therefore the only input this code hashes) and whose signed time `t0` falls inside `C`'s validity window.\r\n2. Build a new in-toto Statement whose subject digest is the malicious image digest, wrap it in DSSE envelope `E_mal`, and sign it with `K`.\r\n3. Push a layer to `<malicious-digest>.att` with payload `E_mal`, annotation `dev.cosignproject.cosign/signature = base64(E_old)` (non-empty), `dev.sigstore.cosign/certificate = PEM(C)`, `dev.sigstore.cosign/rfc3161timestamp = JSON(T_old)`.\r\n4. Run `cosign verify-attestation --use-signed-timestamps --ignore-tlog ...` against the malicious image: the TSA check verifies `T_old` against `E_old`, `verifyOCIAttestation` verifies `E_mal` with `C.PublicKey`, the subject claim matches the malicious digest, and `CheckExpiry(C, chain, t0)` passes. The attestation is reported as verified.\r\n\r\nAn equivalent in-module Go test reproduces this with a local Fulcio-like CA, local TSA chain and a mock TSA client issuing a token at `t0 = now-2h`, with a leaf cert valid only `[t0-5m, t0+5m]` (expired at verification time):\r\n\r\n```go\r\nstatic.NewSignature(eMal, base64(eOld),\r\n    static.WithCertChain(expiredLeaf, chain),\r\n    static.WithRFC3161Timestamp(tokenOverEOld))\r\n// -> verifyInternal(..., verifyOCIAttestation, co) with\r\n//    UseSignedTimestamps=true, IgnoreTlog=true, Identities=[trusted@example.com]\r\n// ACCEPTS.\r\n```\r\n\r\nThe control leg — identical but with an empty `Base64Signature` (the honest layout) — makes `tsBytes = Payload()` and is correctly rejected with `unable to verify RFC3161 timestamp bundle: hashed messages don't match`.\r\n\r\n#### Impact\r\n\r\nAn attacker who obtains a leaked ephemeral Fulcio key and its expired certificate can forge arbitrary in-toto attestations for arbitrary images that cosign-based verifiers and admission controllers running in TSA-only mode accept as validly signed within the certificate's validity window. This grants unlimited reuse of a leaked ephemeral key past its intended ~10-minute lifetime, defeating the short-lived-certificate security model that the timestamp binding exists to enforce.\r\n\r\n#### Remediation\r\n\r\nOn the attestation path, derive the bytes fed to the TSA MessageImprint comparison from the entity that is actually cryptographically verified: always use the serialized DSSE envelope returned by `sig.Payload()` regardless of whether the `dev.cosignproject.cosign/signature` annotation is set. That is already the input on the honest attestation path, so retaining it keeps existing attestation timestamps verifiable; selecting the raw signature bytes out of the envelope's `signatures` field instead would change the MessageImprint input and invalidate every attestation timestamped to date, and/or reject attestations that carry a non-empty `Base64Signature` annotation.\r\n\r\n#### CWEs\r\n\r\n- CWE-345: Insufficient Verification of Data Authenticity\r\n- CWE-347: Improper Verification of Cryptographic Signature\r\n- CWE-298: Improper Validation of Certificate Expiration\r\n## GitHub Security Advisories\r\n\r\nThis report was submitted through private vulnerability reporting, so it already exists as a draft [repository security advisory](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories) on this repository. Accepting it lets you collaborate with the GHSL team in private, add the affected package and version range, request a CVE, and [publish](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/publishing-a-repository-security-advisory) once a fix is available.\r\n\r\n## Credit\r\n\r\nThis issue was discovered with the [GitHub Security Lab Taskflow Agent](https://github.com/GitHubSecurityLab/seclab-taskflow-agent) as part of [Project Glasswing](https://www.anthropic.com/glasswing), a cross-industry initiative to secure critical open-source software using frontier AI models, and manually verified by [@anticomputer (Bas)](https://github.com/anticomputer).\r\n\r\n## Contact\r\n\r\nYou can contact the GHSL team at `securitylab@github.com`, please include a reference to `GHSL-2026-236` in any communication regarding this issue.\r\n\r\n## Disclosure Policy\r\n\r\nThis report is subject to a 90-day disclosure deadline, as described in more detail in our [coordinated disclosure policy](https://securitylab.github.com/advisories#policy).\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-2-dev",
+        "purl": "pkg:apk/dhi/cosign-2-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.6.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.6.2-r0",
+        "2.6.2-r1",
+        "2.6.2-r2",
+        "2.6.2-r3",
+        "2.6.3-r0",
+        "2.6.3-r1",
+        "2.6.3-r10",
+        "2.6.3-r2",
+        "2.6.3-r3",
+        "2.6.3-r4",
+        "2.6.3-r5",
+        "2.6.3-r6",
+        "2.6.3-r7",
+        "2.6.3-r8",
+        "2.6.3-r9",
+        "2.6.4-r0",
+        "2.6.4-r1",
+        "2.6.5-r0",
+        "2.6.5-r1",
+        "2.6.5-r10",
+        "2.6.5-r11",
+        "2.6.5-r12",
+        "2.6.5-r13",
+        "2.6.5-r14",
+        "2.6.5-r2",
+        "2.6.5-r3",
+        "2.6.5-r4",
+        "2.6.5-r5",
+        "2.6.5-r6",
+        "2.6.5-r7",
+        "2.6.5-r8",
+        "2.6.5-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-2-fips-dev",
+        "purl": "pkg:apk/dhi/cosign-2-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.6.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.6.2-r0",
+        "2.6.2-r1",
+        "2.6.2-r2",
+        "2.6.2-r3",
+        "2.6.3-r0",
+        "2.6.3-r1",
+        "2.6.3-r10",
+        "2.6.3-r2",
+        "2.6.3-r3",
+        "2.6.3-r4",
+        "2.6.3-r5",
+        "2.6.3-r6",
+        "2.6.3-r7",
+        "2.6.3-r8",
+        "2.6.3-r9",
+        "2.6.4-r0",
+        "2.6.4-r1",
+        "2.6.5-r0",
+        "2.6.5-r1",
+        "2.6.5-r10",
+        "2.6.5-r11",
+        "2.6.5-r12",
+        "2.6.5-r13",
+        "2.6.5-r14",
+        "2.6.5-r2",
+        "2.6.5-r3",
+        "2.6.5-r4",
+        "2.6.5-r5",
+        "2.6.5-r6",
+        "2.6.5-r7",
+        "2.6.5-r8",
+        "2.6.5-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-2-fips",
+        "purl": "pkg:apk/dhi/cosign-2-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.6.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.6.2-r0",
+        "2.6.2-r1",
+        "2.6.2-r2",
+        "2.6.2-r3",
+        "2.6.3-r0",
+        "2.6.3-r1",
+        "2.6.3-r10",
+        "2.6.3-r2",
+        "2.6.3-r3",
+        "2.6.3-r4",
+        "2.6.3-r5",
+        "2.6.3-r6",
+        "2.6.3-r7",
+        "2.6.3-r8",
+        "2.6.3-r9",
+        "2.6.4-r0",
+        "2.6.4-r1",
+        "2.6.5-r0",
+        "2.6.5-r1",
+        "2.6.5-r10",
+        "2.6.5-r11",
+        "2.6.5-r12",
+        "2.6.5-r13",
+        "2.6.5-r14",
+        "2.6.5-r2",
+        "2.6.5-r3",
+        "2.6.5-r4",
+        "2.6.5-r5",
+        "2.6.5-r6",
+        "2.6.5-r7",
+        "2.6.5-r8",
+        "2.6.5-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-2",
+        "purl": "pkg:apk/dhi/cosign-2"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.6.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.6.2-r0",
+        "2.6.2-r1",
+        "2.6.2-r2",
+        "2.6.2-r3",
+        "2.6.3-r0",
+        "2.6.3-r1",
+        "2.6.3-r10",
+        "2.6.3-r2",
+        "2.6.3-r3",
+        "2.6.3-r4",
+        "2.6.3-r5",
+        "2.6.3-r6",
+        "2.6.3-r7",
+        "2.6.3-r8",
+        "2.6.3-r9",
+        "2.6.4-r0",
+        "2.6.4-r1",
+        "2.6.5-r0",
+        "2.6.5-r1",
+        "2.6.5-r10",
+        "2.6.5-r11",
+        "2.6.5-r12",
+        "2.6.5-r13",
+        "2.6.5-r14",
+        "2.6.5-r2",
+        "2.6.5-r3",
+        "2.6.5-r4",
+        "2.6.5-r5",
+        "2.6.5-r6",
+        "2.6.5-r7",
+        "2.6.5-r8",
+        "2.6.5-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-3-dev",
+        "purl": "pkg:apk/dhi/cosign-3-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.0.4-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.0.4-r0",
+        "3.0.5-r0",
+        "3.0.5-r1",
+        "3.0.5-r2",
+        "3.0.5-r3",
+        "3.0.6-r0",
+        "3.0.6-r1",
+        "3.0.6-r2",
+        "3.0.6-r3",
+        "3.0.6-r4",
+        "3.0.6-r5",
+        "3.0.6-r6",
+        "3.1.1-r0",
+        "3.1.1-r1",
+        "3.1.1-r2",
+        "3.1.2-r0",
+        "3.1.2-r1",
+        "3.1.3-r0",
+        "3.1.3-r1",
+        "3.1.3-r10",
+        "3.1.3-r11",
+        "3.1.3-r12",
+        "3.1.3-r13",
+        "3.1.3-r2",
+        "3.1.3-r3",
+        "3.1.3-r4",
+        "3.1.3-r5",
+        "3.1.3-r6",
+        "3.1.3-r7",
+        "3.1.3-r8",
+        "3.1.3-r9",
+        "3.1.4-r0",
+        "3.1.4-r1",
+        "3.1.4-r2",
+        "3.1.4-r3",
+        "3.1.4-r4",
+        "3.1.4-r5",
+        "3.1.5-r0",
+        "3.1.6-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-3-fips-dev",
+        "purl": "pkg:apk/dhi/cosign-3-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.0.4-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.0.4-r0",
+        "3.0.5-r0",
+        "3.0.5-r1",
+        "3.0.5-r2",
+        "3.0.5-r3",
+        "3.0.6-r0",
+        "3.0.6-r1",
+        "3.0.6-r2",
+        "3.0.6-r3",
+        "3.0.6-r4",
+        "3.0.6-r5",
+        "3.0.6-r6",
+        "3.1.1-r0",
+        "3.1.1-r1",
+        "3.1.1-r2",
+        "3.1.2-r0",
+        "3.1.2-r1",
+        "3.1.3-r0",
+        "3.1.3-r1",
+        "3.1.3-r10",
+        "3.1.3-r11",
+        "3.1.3-r12",
+        "3.1.3-r13",
+        "3.1.3-r2",
+        "3.1.3-r3",
+        "3.1.3-r4",
+        "3.1.3-r5",
+        "3.1.3-r6",
+        "3.1.3-r7",
+        "3.1.3-r8",
+        "3.1.3-r9",
+        "3.1.4-r0",
+        "3.1.4-r1",
+        "3.1.4-r2",
+        "3.1.4-r3",
+        "3.1.4-r4",
+        "3.1.4-r5",
+        "3.1.5-r0",
+        "3.1.6-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-3-fips",
+        "purl": "pkg:apk/dhi/cosign-3-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.0.4-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.0.4-r0",
+        "3.0.5-r0",
+        "3.0.5-r1",
+        "3.0.5-r2",
+        "3.0.5-r3",
+        "3.0.6-r0",
+        "3.0.6-r1",
+        "3.0.6-r2",
+        "3.0.6-r3",
+        "3.0.6-r4",
+        "3.0.6-r5",
+        "3.0.6-r6",
+        "3.1.1-r0",
+        "3.1.1-r1",
+        "3.1.1-r2",
+        "3.1.2-r0",
+        "3.1.2-r1",
+        "3.1.3-r0",
+        "3.1.3-r1",
+        "3.1.3-r10",
+        "3.1.3-r11",
+        "3.1.3-r12",
+        "3.1.3-r13",
+        "3.1.3-r2",
+        "3.1.3-r3",
+        "3.1.3-r4",
+        "3.1.3-r5",
+        "3.1.3-r6",
+        "3.1.3-r7",
+        "3.1.3-r8",
+        "3.1.3-r9",
+        "3.1.4-r0",
+        "3.1.4-r1",
+        "3.1.4-r2",
+        "3.1.4-r3",
+        "3.1.4-r4",
+        "3.1.4-r5",
+        "3.1.5-r0",
+        "3.1.6-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "cosign-3",
+        "purl": "pkg:apk/dhi/cosign-3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "3.0.4-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "3.0.4-r0",
+        "3.0.5-r0",
+        "3.0.5-r1",
+        "3.0.5-r2",
+        "3.0.5-r3",
+        "3.0.6-r0",
+        "3.0.6-r1",
+        "3.0.6-r2",
+        "3.0.6-r3",
+        "3.0.6-r4",
+        "3.0.6-r5",
+        "3.0.6-r6",
+        "3.1.1-r0",
+        "3.1.1-r1",
+        "3.1.1-r2",
+        "3.1.2-r0",
+        "3.1.2-r1",
+        "3.1.3-r0",
+        "3.1.3-r1",
+        "3.1.3-r10",
+        "3.1.3-r11",
+        "3.1.3-r12",
+        "3.1.3-r13",
+        "3.1.3-r2",
+        "3.1.3-r3",
+        "3.1.3-r4",
+        "3.1.3-r5",
+        "3.1.3-r6",
+        "3.1.3-r7",
+        "3.1.3-r8",
+        "3.1.3-r9",
+        "3.1.4-r0",
+        "3.1.4-r1",
+        "3.1.4-r2",
+        "3.1.4-r3",
+        "3.1.4-r4",
+        "3.1.4-r5",
+        "3.1.5-r0",
+        "3.1.6-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-5syw-tb6k-s4sl-dafl"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/sigstore/cosign/security/advisories/GHSA-vv3j-mww7-7h5p"
+    }
+  ]
+}
