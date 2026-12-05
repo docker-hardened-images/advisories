@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-13T17:05:28Z",
-  "last_updated": "2026-12-04T16:26:40Z",
-  "version": 89,
+  "last_updated": "2026-12-05T03:14:01Z",
+  "version": 90,
   "statements": [
     {
       "vulnerability": {
@@ -1341,7 +1341,9 @@
           "@id": "pkg:deb/dhi/datadog-agent-process-7-fips@7.86.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/datadog-agent/debian-13/7.yaml and package/main/datadog-agent/debian-13/.datadog-agent.inc.yaml with the same VERSION, CORE_REL counter and Datadog Agent source tag and commit as datadog-agent-process-7; the security repositories are not readable here. Checked: (1) same source: both packages come from one build entry in that include whose core_variants matrix expands into one build per variant, and each build builds ./cmd/process-agent with the same build tags, cgo setting and linker flags. The recipe gives both packages the same three files (the process-agent program, its SPDX SBOM document and a copyright file, whose directory carries the -fips package name in the FIPS package). The matrix fields the build consumes differently are the fips input of its four go/build steps, the enterprise entitlement and the -fips package names. The matrix block and the process-agent build step are the same in all nine revisions of the include since the process-agent packages were added on 2026-11-04. (2) same version stream: both variants publish with the leaf's VERSION and CORE_REL. (3) this advisory concerns a Rust serialization crate, not cryptographic code, and the fips input changes only how the Go programs are built. RUSTSEC-2025-0141 is an informational advisory: it reports that the Rust bincode crate is no longer maintained, and names no vulnerability and no fixed version (https://rustsec.org/advisories/RUSTSEC-2025-0141.html). Every datadog-agent-process-7 build published on 2026-12-04 (20 revisions on each of amd64 and arm64) was inspected and has no 'bincode' string, none of the Rust markers searched for (rustc source paths, .cargo/registry paths, rust_panic, rust_begin_unwind) and no Cargo crate in its SBOM document, while, as a positive control, the same searches on the separate datadog-agent-integrations-7 package (7.86.0-9, amd64) find rustc source paths 333 times, .cargo/registry paths 959 times, rust_panic 8 times and rust_begin_unwind 5 times in its six Rust-built Python extension modules; the FIPS packages follow that result."
     },
     {
       "vulnerability": {
@@ -1412,7 +1414,9 @@
           "@id": "pkg:deb/dhi/datadog-agent-process-7@7.86.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "RUSTSEC-2025-0141 is an informational advisory: it reports that the Rust bincode crate is no longer maintained, and names no vulnerability and no fixed version (https://rustsec.org/advisories/RUSTSEC-2025-0141.html). The bincode crate is not part of this package. We inspected every datadog-agent-process-7 build published in the DHI Debian repository on 2026-12-04, 20 revisions (7.85.1-0 to 7.86.0-2) on each of amd64 and arm64, 40 .deb files in all. Each holds three files: the process-agent program, its SPDX SBOM document and a copyright file. process-agent is a dynamically linked Go program whose dynamic section lists only libzstd.so.1 and libc.so.6. It contains no 'bincode' string and none of the Rust markers we searched for (rustc source paths, .cargo/registry paths, rust_panic, rust_begin_unwind), while the same string search finds runtime.main in it. The SBOM document lists one package, the Datadog Agent Go module, and no Cargo crate. As a positive control, the same searches run on the separate datadog-agent-integrations-7 package (7.86.0-9, amd64), which is not part of this owner, find pkg:cargo/bincode@1.3.3 once in its Cargo SBOM document, and in its six Rust-built Python extension modules find rustc source paths (/rustc/) 333 times, .cargo/registry paths 959 times, rust_panic 8 times and rust_begin_unwind 5 times (occurrences, summed over the six files). The string bincode occurs in none of those six modules, so its absence alone does not show the crate is absent; the decision rests on process-agent containing no Rust code."
     },
     {
       "vulnerability": {
