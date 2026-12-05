@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-05T04:16:53Z",
-  "version": 327,
+  "last_updated": "2026-12-05T08:38:14Z",
+  "version": 329,
   "statements": [
     {
       "vulnerability": {
@@ -21099,6 +21099,9 @@
         },
         {
           "@id": "pkg:deb/dhi/forklift-console-plugin@2.12.12-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/forklift-console-plugin@2.12.12-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -52351,7 +52354,9 @@
           "@id": "pkg:deb/dhi/zscaler-mcp@0.15.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010024 reports that an attacker who can leak the address of a finished thread's stack or heap may bypass address space layout randomization (ASLR), because the GNU C Library (glibc) caches the stacks and heaps of finished threads and reuses them for new threads (https://security-tracker.debian.org/tracker/CVE-2019-1010024; upstream report https://sourceware.org/bugzilla/show_bug.cgi?id=22852, status UNCONFIRMED, flagged security- by a glibc maintainer as a request for additional hardening). Debian lists glibc in trixie as vulnerable, urgency unimportant, with no fix; this decision does not rest on that. The code in question is glibc's thread stack cache and malloc heaps, which ship in glibc's shared C library; no zscaler-mcp package contains glibc's shared C library or its thread or malloc code. Checked the contents of all 62 zscaler-mcp packages listed in the DHI Debian repository index on 2026-12-05: 31 versions (0.13.1-0, 0.13.3-0, 0.13.4-0, 0.14.0-0 to 0.14.0-2, 0.15.0-0, 0.15.0-1, 0.15.2-0, 0.15.2-1, 0.15.3-0 and 0.15.4-0 to 0.15.4-19), each for amd64 and arm64, as published on that date. Some versions were rebuilt and republished under the same version number; copies replaced before that date could not be downloaded and were not re-read. No debug-symbol packages are published for zscaler-mcp. Each package installs the directory /opt/zscaler-mcp and a /usr/bin/zscaler-mcp link into it; the ten packages 0.13.1-0 to 0.14.0-1 also install a compressed Debian changelog. That directory is a Python virtual environment holding the Zscaler MCP server and its dependencies, with no Python interpreter binary of its own: its python links resolve to /usr/bin/python3, which this package does not ship (it declares a dependency on python3). Its ELF files are Python extension modules, 16 to 28 per package (160 distinct files, 92 for amd64 and 68 for arm64): from cffi, charset-normalizer, cryptography, grpcio, protobuf, pydantic-core, PyYAML, regex, rpds-py, tiktoken and websockets in every package, python-box in the amd64 packages, caio and watchfiles in 0.13.1-0 to 0.14.0-2, a mypyc runtime module in 0.13.1-0 to 0.15.0-1, and hf-xet, jiter, orjson, uuid-utils, xxhash and zstandard from 0.15.0-0 on. All 160 are shared objects with no program interpreter, and every one lists libc.so.6 in NEEDED; some also list libpthread.so.0, libdl.so.2, librt.so.1, libm.so.6 or glibc's dynamic loader, which ship in the libc6 package, and GCC's libgcc_s.so.1 or libstdc++.so.6, which ship in GCC's runtime library packages. None of those libraries is in any zscaler-mcp package, and no package contains a file named like libc.so, libc.a, ld-linux, libpthread, ldd or ldconfig. Every other file is text (Python source and type stubs, package metadata, protocol buffer definitions, C and C++ sources and headers, scripts, licences and documentation) or an empty marker file such as py.typed, apart from, in every package, 614 compiled gettext message catalogs (.mo) from pycountry, 1,196 compiled time-zone data files (TZif) from tzdata and pytz, one PDF manual (aenum/doc/aenum.pdf) and dateutil's dateutil-zoneinfo.tar.gz, a gzip-compressed tar archive whose members are 353 TZif files, 245 hard links to them, one JSON metadata file and 20 directories, and the compressed changelog in the ten packages that install it. No package contains a static archive, a PE or Mach-O file, a zip, wheel or jar file, an xz, bzip2 or zstd file, or a WebAssembly file. Each module has .init and .fini sections, which come from the small crti.o and crtn.o startup objects of the glibc it was linked against (the grpcio, orjson and pydantic-core modules are stripped and keep only their dynamic symbol tables). The hf-xet, jiter, rpds-py, tiktoken, uuid-utils and watchfiles modules define the stat64 and fstat64 wrappers from glibc's libc_nonshared.a (hf-xet also stat, lstat64 and fstatat64, watchfiles also lstat64 and fstatat64), and the stripped pydantic-core module has two unnamed functions of the same shape, each of which only moves its arguments into place and jumps to __xstat64 or __fxstat64; these wrappers pass the call on to glibc's __xstat-family functions in its shared C library, while the grpcio module calls __xstat directly and carries no such wrapper. None of this is thread-stack or malloc code. No module's dynamic symbol table, or full symbol table where it keeps one, defines pthread_create, malloc, start_thread, _int_malloc or __nptl_free_stacks, and a byte search (grep -a) finds the strings allocate_stack, __nptl_free_stacks and GNU C Library in none of them, while the same search finds GLIBC_2 and PyInit_ in every module. As a control, the same checks on glibc 2.41 (the DHI rebuild of Debian 2.41-12+deb13u5, amd64 and arm64) find pthread_create and malloc defined in its libc.so.6 and GNU C Library, GLIBC_2 and allocate_stack in its libc.so.6, and start_thread, _int_malloc and __nptl_free_stacks defined in, and allocate_stack, __nptl_free_stacks and GNU C Library in, libc6-dev's libc.a. Many of the modules import malloc, and the caio, cryptography, grpcio, hf-xet, watchfiles and zstandard modules import pthread_create; at run time these resolve to glibc's shared libraries. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     }
   ]
 }
