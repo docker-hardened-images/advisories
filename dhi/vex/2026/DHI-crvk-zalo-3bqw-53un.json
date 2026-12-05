@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:10Z",
-  "last_updated": "2026-12-04T23:59:34Z",
-  "version": 178,
+  "last_updated": "2026-12-05T06:54:14Z",
+  "version": 179,
   "statements": [
     {
       "vulnerability": {
@@ -90234,7 +90234,9 @@
           "@id": "pkg:deb/dhi/datadog-agent-process-7-fips@7.86.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the datadog-agent-process-7-fips packages are built by the same core build stage in package/main/datadog-agent/debian-13/.datadog-agent.inc.yaml (leaf package/main/datadog-agent/debian-13/7.yaml) as datadog-agent-process-7, from the same datadog-agent source ref and commit, with the same build tags, VERSION and CORE_REL counter; the security repositories are not readable here. Checked: (1) same source: both variants come from one build matrix, and the only differences the recipe states are the fips input of the stage's go/build steps (true for the FIPS variant, including the step that builds process-agent), the enterprise entitlement and the -fips package names; (2) same version stream: both packages take version VERSION and rel CORE_REL; (3) the CVE is not about code that differs in FIPS builds: it is in Docker CLI plugin discovery on Windows, not crypto code. The base package decision rests on this: CVE-2025-15558 (GHSA-p436-gjf2-799p) affects only Windows builds of the github.com/docker/cli/cli-plugins/manager package, which searched %PROGRAMDATA%\\Docker\\cli-plugins (defined in manager_windows.go, compiled only for Windows; fixed upstream in Docker CLI 29.2.0 by https://github.com/docker/cli/pull/6713). Every published datadog-agent-process-7 build (7.85.1-0 to 7.86.0-2 on amd64 and arm64) ships process-agent as a Linux ELF Go program that links no github.com/docker/cli code: its build information lists no such module and its function table names no function or source file from it."
     },
     {
       "vulnerability": {
@@ -90305,7 +90307,9 @@
           "@id": "pkg:deb/dhi/datadog-agent-process-7@7.86.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2025-15558 (GHSA-p436-gjf2-799p) is in the Windows-only plugin discovery of the github.com/docker/cli/cli-plugins/manager package: on Windows it searched %PROGRAMDATA%\\Docker\\cli-plugins, a path defined in cli-plugins/manager/manager_windows.go, which Go compiles only for Windows (other platforms use manager_unix.go, built with !windows). Upstream fixed it in Docker CLI 29.2.0 by removing that path (https://github.com/docker/cli/pull/6713, commit 13759330b1f7e7cb0d67047ea42c5482548ba7fa). Every datadog-agent-process-7 package published in the DHI Debian repository on 2026-12-04 was inspected: 20 revisions, 7.85.1-0 to 7.86.0-2, on each of amd64 and arm64. Each holds one Go program, /opt/datadog-agent/embedded/bin/process-agent, plus an SPDX document and a copyright file. In every one, process-agent is a Linux ELF program whose Go build information records GOOS=linux and lists no github.com/docker/cli module, and its Go function table names no function and no source file from github.com/docker/cli, while the same read finds 66 functions (the 17 revisions of 7.85) or 71 functions (the three revisions of 7.86.0) whose names start with github.com/moby/moby/client. (with the trailing dot). The docker/cli versions a scanner reports (29.8.2 and 29.9.2) are indirect requirements in the upstream datadog-agent go.mod (29.8.2 at tags 7.85.1 to 7.85.5, 29.9.2 at 7.86.0) that are not compiled into this program; both are also later than the 29.2.0 fix."
     },
     {
       "vulnerability": {
