@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T16:49:34Z",
-  "last_updated": "2026-12-05T04:01:50Z",
-  "version": 46,
+  "last_updated": "2026-12-05T04:37:59Z",
+  "version": 47,
   "statements": [
     {
       "vulnerability": {
@@ -1072,7 +1072,8 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "GHSA-6v7p-g79w-8964 (CVE-2026-57585) is an out-of-bounds read and crash in the C extension of MessagePack for Python (msgpack) when a streaming Unpacker is reused after a caught error. It affects msgpack up to 1.2.0 and is fixed in 1.2.1 (https://github.com/msgpack/msgpack-python/releases/tag/v1.2.1) by commit 2c56ddb (https://github.com/msgpack/msgpack-python/commit/2c56ddb5d0025ed481d962c0f5d62d19dec7476d), whose only changes outside tests and requirements.txt are to the Cython and C sources msgpack/_unpacker.pyx and msgpack/unpack_template.h; msgpack/fallback.py, the pure-Python implementation, is identical at v1.2.0 and v1.2.1. We read the installed-file list (md5sums) of every datascience-notebook build published by 2026-12-04: 26 revisions, 2026.07.28-0 to 2026.07.28-25, on each of amd64 and arm64. In every one, the msgpack installed in the conda environment's site-packages, with its _cmsgpack C extension, is 1.2.1 or later: 1.2.1 in 2026.07.28-0 and -1, 1.2.2 in -2 and -3, 1.2.3 in -4 to -10, and 1.2.4 from -11 on (in -11 and -12 the conda metadata still names msgpack-python 1.2.3 while the installed files are 1.2.4); its __init__.py and fallback.py match the upstream tag of that version. From 2026.07.28-13 on, pip's vendored msgpack in that environment is a copy of the same 1.2.4 files, C extension included. Up to 2026.07.28-12, pip's vendored msgpack is the msgpack 1.1.2 that pip 26.2.1 and 26.2.2 vendor, and every build also carries pip's wheel under ensurepip with that same vendored copy. Those copies match the pip 26.2.1 and 26.2.2 wheels on PyPI file for file, and they hold Python source files and pip's COPYING license file but no C extension, so they always use the pure-Python fallback, which does not contain the code this fix changes. The libmsgpack-c library, the Julia MsgPack.jl package and Pluto's msgpack-lite JavaScript, which also ship in every build, are separate MessagePack implementations, not msgpack for Python. Every published build therefore ships the fixed msgpack C extension, so the fixed boundary is the first published build, 2026.07.28-0."
     },
     {
       "vulnerability": {
