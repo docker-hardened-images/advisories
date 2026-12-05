@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-12T02:28:09Z",
-  "last_updated": "2026-11-24T15:32:16Z",
-  "version": 2,
+  "last_updated": "2026-12-04T19:09:19Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -31,13 +31,7 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi3?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
@@ -52,7 +46,30 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update qemu to 1:10.0.13+ds-0+deb13u1+dhi4 or later.",
+      "status_notes": "In QEMU's virtio-gpu device (hw/display/virtio-gpu.c), virtio_gpu_scanout_blob_to_fb checked that a blob scanout's offset plus stride times height fit in its blob and virtio_gpu_do_set_scanout checked the scanout rectangle against the framebuffer's width and height, but neither checked that the stride covered the width, so a guest that set a small stride with a large width made QEMU read past the end of the resource on the heap and render that host memory to the display (upstream issue https://gitlab.com/qemu-project/qemu/-/work_items/3989). Upstream fixed it with https://gitlab.com/qemu-project/qemu/-/commit/861372428b05f74a1cf9a8af22a863aa7b46c7ce ('hw/display/virtio-gpu: validate stride against width on scanout', which names this CVE), which makes both functions reject a stride smaller than the width times the bytes per pixel; the 10.0 stable branch carries it as https://github.com/qemu/qemu/commit/d2dfdbfc8448fc1e8d5476d9c246e47658157e03, first released in QEMU 10.0.13, and Debian fixed trixie in qemu 1:10.0.13+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-63109). The DHI Debian repository publishes three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1 (as listed on 2026-12-04), each for amd64 and arm64, all built from QEMU 10.0.13: in each build the qemu-system-* emulator programs carry the version banner 'QEMU emulator version 10.0.13', and the qemu-img, qemu-io, qemu-nbd and qemu-storage-daemon programs in qemu-utils carry 10.0.13 in their version strings. QEMU 10.0.13 has the fix: both functions in its hw/display/virtio-gpu.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/display/virtio-gpu.c/), carry that check, and the DHI builds do not change that file. Both functions are in hw/display/virtio-gpu.c, which is compiled into the hw-display-virtio-gpu.so module of the qemu-system-common package and into the qemu-system-x86_64-microvm program on amd64; the other virtio-gpu modules (hw-display-virtio-gpu-pci.so, hw-display-virtio-vga.so and hw-s390x-virtio-gpu-ccw.so in qemu-system-common, and hw-display-virtio-gpu-gl.so, hw-display-virtio-gpu-pci-gl.so and hw-display-virtio-vga-gl.so in qemu-system-modules-opengl) hold other virtio-gpu device code. In every build on both architectures the hw-display-virtio-gpu.so module, and on amd64 the qemu-system-x86_64-microvm program, contain the message the fix adds, 'stride %u too small for width %u at %u bpp', which QEMU 10.0.12's hw/display/virtio-gpu.c does not have. Earlier DHI builds, made from Debian qemu 10.0.8, 10.0.11 and 10.0.13 and no longer in the DHI Debian repository, could not be re-checked and read as affected, although the last 10.0.11 build was built with a DHI backport of this fix and the earlier 10.0.13 builds were made from QEMU 10.0.13, which includes the upstream fix. The boundary is the lowest build still published."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-3a5s-3esz-c5f3-bbei",
+        "aliases": [
+          "CVE-2026-63109"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "In QEMU's virtio-gpu device (hw/display/virtio-gpu.c), virtio_gpu_scanout_blob_to_fb checked that a blob scanout's offset plus stride times height fit in its blob and virtio_gpu_do_set_scanout checked the scanout rectangle against the framebuffer's width and height, but neither checked that the stride covered the width, so a guest that set a small stride with a large width made QEMU read past the end of the resource on the heap and render that host memory to the display (upstream issue https://gitlab.com/qemu-project/qemu/-/work_items/3989). Upstream fixed it with https://gitlab.com/qemu-project/qemu/-/commit/861372428b05f74a1cf9a8af22a863aa7b46c7ce ('hw/display/virtio-gpu: validate stride against width on scanout', which names this CVE), which makes both functions reject a stride smaller than the width times the bytes per pixel; the 10.0 stable branch carries it as https://github.com/qemu/qemu/commit/d2dfdbfc8448fc1e8d5476d9c246e47658157e03, first released in QEMU 10.0.13, and Debian fixed trixie in qemu 1:10.0.13+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-63109). The DHI Debian repository publishes three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1 (as listed on 2026-12-04), each for amd64 and arm64, all built from QEMU 10.0.13: in each build the qemu-system-* emulator programs carry the version banner 'QEMU emulator version 10.0.13', and the qemu-img, qemu-io, qemu-nbd and qemu-storage-daemon programs in qemu-utils carry 10.0.13 in their version strings. QEMU 10.0.13 has the fix: both functions in its hw/display/virtio-gpu.c, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/display/virtio-gpu.c/), carry that check, and the DHI builds do not change that file. Both functions are in hw/display/virtio-gpu.c, which is compiled into the hw-display-virtio-gpu.so module of the qemu-system-common package and into the qemu-system-x86_64-microvm program on amd64; the other virtio-gpu modules (hw-display-virtio-gpu-pci.so, hw-display-virtio-vga.so and hw-s390x-virtio-gpu-ccw.so in qemu-system-common, and hw-display-virtio-gpu-gl.so, hw-display-virtio-gpu-pci-gl.so and hw-display-virtio-vga-gl.so in qemu-system-modules-opengl) hold other virtio-gpu device code. In every build on both architectures the hw-display-virtio-gpu.so module, and on amd64 the qemu-system-x86_64-microvm program, contain the message the fix adds, 'stride %u too small for width %u at %u bpp', which QEMU 10.0.12's hw/display/virtio-gpu.c does not have. Earlier DHI builds, made from Debian qemu 10.0.8, 10.0.11 and 10.0.13 and no longer in the DHI Debian repository, could not be re-checked and read as affected, although the last 10.0.11 build was built with a DHI backport of this fix and the earlier 10.0.13 builds were made from QEMU 10.0.13, which includes the upstream fix. The boundary is the lowest build still published."
     }
   ]
 }
