@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-05T03:03:54Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "GNU ld from binutils 2.44, which every build of this owner ships (the DHI rebuilds of Debian 2.44-3), still crashes on the malformed input objects behind this CVE. Sourceware bug 34448 (https://sourceware.org/bugzilla/show_bug.cgi?id=34448) reports NULL pointer dereferences in the x86 dynamic relocation sizing of bfd/elfxx-x86.c, in elf_x86_allocate_dynrelocs and its caller _bfd_x86_elf_late_size_sections, when ld links a crafted object file; upstream fixed it for binutils 2.48 with five commits (d1268210b6f6, 471130b39c03, 283d3198beda, 0a84e5602163 and a692a633d407). In the 2.44 source, elf_x86_allocate_dynrelocs asserts at bfd/elfxx-x86.c line 544 that the section's dynamic relocation section is not NULL and then writes through it. We ran the reporter's three proof-of-concept objects from bug 34448, with the reporter's ld options, through x86_64-linux-gnu-ld.bfd from the amd64 packages of both builds currently in the DHI Debian repository. bug_18.o (the caller's crash) now ends in a link error with the message that commit 0a84e5602163 adds, and bug_1.o, which the reporter links with -w, prints a message that its TLS descriptor relocation is against a symbol that is not thread-local and the link then completes with exit status 0, but bug_4.o (ld --shared --gc-sections) prints a BFD assertion failure at elfxx-x86.c:544 and then crashes with a segmentation fault. Neither current build carries the complete upstream fix, and the earlier builds of this owner were rebuilds of the same Debian 2.44-3 source with no more of it, so every build is affected. Debian lists the CVE as unimportant and unfixed in trixie: https://security-tracker.debian.org/tracker/CVE-2026-91782"
     }
   ]
 }
