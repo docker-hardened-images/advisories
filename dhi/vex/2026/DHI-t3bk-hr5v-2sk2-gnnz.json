@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-05T03:00:21Z",
-  "version": 321,
+  "last_updated": "2026-12-05T05:12:09Z",
+  "version": 322,
   "statements": [
     {
       "vulnerability": {
@@ -8796,7 +8796,9 @@
           "@id": "pkg:deb/dhi/certbot@5.9.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010023 reports that running ldd from the GNU C Library (glibc) on a crafted ELF file can execute code from it, because the dynamic loader does not protect against a program whose segments overlap the loader itself (https://sourceware.org/bugzilla/show_bug.cgi?id=22851, still open, with no fix released): https://security-tracker.debian.org/tracker/CVE-2019-1010023. Checked the contents of all 50 certbot packages published in the DHI Debian repository on 2026-12-04, 25 revisions from 5.7.0-0 to the current 5.10.0-9 on each of amd64 and arm64 (no debug-symbol packages are published for this package). Each holds the Certbot ACME client in a Python virtual environment under /usr/lib/certbot/.venv, whose python links to the separately packaged /usr/bin/python3.14; the package has no Python interpreter binary of its own. Its ELF files are four Python extension modules in every package (the cffi backend _cffi_backend, the cryptography Rust bindings _rust.abi3.so, and the charset_normalizer md and cd modules), all shared objects with libc.so.6 in NEEDED; none lacks it, and none has a program interpreter. The packages from 5.7.0-0 to 5.8.0-3 also carry pip, setuptools and wheel, with 14 native Windows launcher executables and no .NET CLR header among them (t32.exe, t64.exe, t64-arm.exe, w32.exe, w64.exe and w64-arm.exe in pip's vendored distlib; cli.exe, cli-32.exe, cli-64.exe, cli-arm64.exe, gui.exe, gui-32.exe, gui-64.exe and gui-arm64.exe in setuptools); later packages include none of the three. No package contains a static archive, a Mach-O file, a zip, wheel, jar or compressed archive, or a file named like libc.so.6, the dynamic loader, ldd or libc.a, and no file contains the text 'GNU C Library', which the same search finds in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5. This package does not contain the GNU C Library itself. Each of its four extension modules carries the small crti.o and crtn.o startup objects of the glibc it was linked against, which hold none of the dynamic loader or ldd code this CVE is about. None of the four extension modules is an executable, and none defines a dynamic-loader function (no symbol whose name begins with _dl_ is in the full or dynamic symbol table of any module; as a control, the same search finds _dl_find_object, _dl_mcount_wrapper and _dl_mcount_wrapper_check defined in the amd64 libc.so.6 of the DHI rebuild of Debian libc6 2.41-12+deb13u5); the amd64 cffi and cryptography modules in every package, and the arm64 cryptography module from 5.10.0-3 to 5.10.0-9, list glibc's dynamic loader (ld-linux-x86-64.so.2 or ld-linux-aarch64.so.1) in NEEDED, which is a file of the libc6 package, not of this one. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
