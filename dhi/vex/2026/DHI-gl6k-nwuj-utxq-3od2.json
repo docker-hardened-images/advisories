@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T16:49:34Z",
-  "last_updated": "2026-12-05T04:01:14Z",
-  "version": 46,
+  "last_updated": "2026-12-05T06:43:57Z",
+  "version": 47,
   "statements": [
     {
       "vulnerability": {
@@ -1072,7 +1072,8 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "FIXED from the first published build: the vulnerable C unpacker ships in every build, already at a fixed msgpack release. GHSA-6v7p-g79w-8964 (https://github.com/msgpack/msgpack-python/security/advisories/GHSA-6v7p-g79w-8964) affects msgpack for Python up to 1.2.0: reusing a streaming Unpacker after it raised an error could read out of bounds and crash the process. The fix, commit 2c56ddb (https://github.com/msgpack/msgpack-python/commit/2c56ddb5d0025ed481d962c0f5d62d19dec7476d), changes the C extension's unpacker (msgpack/unpack_template.h and msgpack/_unpacker.pyx) so that the unpacker state is cleared after an error, and first shipped in msgpack 1.2.1; it does not change the pure-Python msgpack/fallback.py. The md5sums manifests of all 26 published datascience-notebook revisions, 2026.07.28-0 to 2026.07.28-25, on each of amd64 and arm64 (read on 2026-12-05) list the msgpack package at /opt/conda/lib/python3.13/site-packages/msgpack, with its compiled _cmsgpack extension, at 1.2.1 in -0 and -1, 1.2.2 in -2 and -3, 1.2.3 in -4 to -10 and 1.2.4 from -11 on, per its dist-info. In -0 to -10 and from -13 on it is the conda-forge msgpack-python package of the same version, per the conda metadata, built from the unmodified PyPI msgpack source archive with no patches (https://github.com/conda-forge/msgpack-python-feedstock). In -11 and -12 the conda metadata still lists msgpack-python 1.2.3, but pip replaced that package with msgpack 1.2.4 from PyPI: its INSTALLER file names pip, and its five files, the compiled extension included, are MD5-identical to those in the PyPI msgpack 1.2.4 cp313 manylinux wheel for each architecture. Each of the msgpack 1.2.1 to 1.2.4 releases carries the fix: its unpack_clear resets the unpacker state and the Unpacker calls unpack_clear when unpacking fails. From -13 on, pip's vendored copy at site-packages/pip/_vendor/msgpack is a copy of that same package, compiled extension included. In -0 to -12 pip's vendored copy is the msgpack 1.1.2 that pip 26.2.1 and 26.2.2 vendor, and the bundled pip wheel under ensurepip/_bundled, MD5-identical to the PyPI pip 26.2.1 or 26.2.2 wheel, carries the same copy in every build. That copy is pure Python: its __init__.py and fallback.py are identical to msgpack v1.1.2 and it has no _cmsgpack extension, so it always uses fallback.py and contains none of the C unpacker code the fix changes. No other msgpack 1.1.2 code appears in the manifests or in those wheels. The headers under /opt/conda/include/msgpack and libmsgpack-c.so belong to the separate msgpack-c C library (conda package libmsgpack-c 6.1.0), which this advisory does not cover. Archives inside the packages other than the pip wheel were not unpacked for this assessment."
     },
     {
       "vulnerability": {
