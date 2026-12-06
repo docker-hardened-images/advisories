@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T14:02:02Z",
-  "version": 11,
+  "last_updated": "2026-12-06T14:43:49Z",
+  "version": 12,
   "statements": [
     {
       "vulnerability": {
@@ -7515,7 +7515,9 @@
           "@id": "pkg:deb/dhi/filesystem-mcp@2026.8.31-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137197 (GHSA-w3gc-668g-rf8f) is a Windows-only flaw in cross-spawn: on Windows, when a command runs through cmd.exe, cross-spawn could miss that cmd.exe would resolve a batch file and escape the arguments as if for a regular program, so cmd.exe could interpret metacharacters in an argument. The fix is pull request https://github.com/moxystudio/node-cross-spawn/pull/196 (merge commit https://github.com/moxystudio/node-cross-spawn/commit/d0ead352a7380492cbb0f6548fa86f19448323c9, released in 7.1.1). Outside its tests and README, it changes lib/parse.js, lib/util/escape.js and lib/util/resolveCommand.js, and every change affects only cross-spawn's Windows path: lib/parse.js sets isWin from process.platform === 'win32' and parseNonShell returns the command and arguments unchanged when isWin is false; in lib/parse.js the fix widens a regular expression used only by the batch-file detection, which runs after that check, and adds a step to parseNonShell after that check; and escape.js and resolveCommand.js are reached only through parseNonShell after that check, directly or through its helper detectShebang (and, from 7.1.0 on, its helper isBatchFile). The lib/parse.js of every cross-spawn 6.x and 7.x release tag, 6.0.0 to 7.1.2, has the same check. This owner is a Linux package for Debian 13. We inspected every filesystem-mcp package in the DHI Debian repository as of 2026-12-06, nine revisions (2026.7.10-0 to 2026.8.31-7) on each of amd64 and arm64; each revision installs the same files on both architectures. Each installs one copy of cross-spawn, in /usr/lib/filesystem-mcp/node_modules/cross-spawn, whose files are byte-identical to the npm release of cross-spawn 7.0.6 (2026.7.10-0 to 2026.8.31-5), 7.1.0 (2026.8.31-6) or 7.1.1 (2026.8.31-7). A search of every installed file for two literals from cross-spawn's Windows code, the regular expression text (?:com|exe) and the cmd.exe argument list that starts with '/d' and has '/s', '/c' just before the command, finds them only in that copy's lib/parse.js, so no other copy of this code is bundled. The 7.1.1 copy in 2026.8.31-7 carries the upstream fix, and its parseNonShell has the same isWin check; this decision rests on that check, not on the upgrade. Running lib/parse.js of cross-spawn 7.0.6, 7.1.0 and 7.1.1 with Node.js 24 on Linux, the four command forms the advisory lists (a command in double quotes, a command containing a space or another character where cmd.exe ends the command name, a command ending in a tab or other whitespace, and a PATHEXT passed in options.env), with arguments carrying cmd.exe metacharacters, came back unchanged and cmd.exe was not used; the same calls with process.platform overridden to win32 produced the cmd.exe command line. Node.js sets process.platform from the operating system it runs on, so no configuration or input of this package on Linux reaches the vulnerable code."
     },
     {
       "vulnerability": {
