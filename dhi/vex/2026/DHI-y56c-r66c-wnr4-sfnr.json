@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-06T07:05:58Z",
-  "version": 1,
+  "last_updated": "2026-12-06T08:10:01Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -24,7 +25,9 @@
           "@id": "pkg:deb/dhi/libvirt@11.3.0-3%2Bdeb13u3%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-119151 is a pre-authentication NULL pointer dereference in the libvirt daemons' SASL authentication: a client that sends the SASL step call after SASL init, without the SASL start call, makes virNetSASLSessionServerStep() call sasl_server_step() on a session that was never started, which crashes the daemon (https://gitlab.com/libvirt/libvirt/-/work_items/940). Upstream fixed it in commit 4ed73304c42c22f7d6233d1577281515ff04b369 (https://gitlab.com/libvirt/libvirt/-/commit/4ed73304c42c22f7d6233d1577281515ff04b369), first released in libvirt 12.10.0, and the Debian security tracker lists trixie 11.3.0-3+deb13u3 as vulnerable with no fixed version (https://security-tracker.debian.org/tracker/CVE-2026-119151). On 2026-12-06 the only libvirt build in the DHI Debian repository is the DHI rebuild of Debian libvirt 11.3.0-3+deb13u3, and it carries no backport of the fix. In its libvirt0 package on amd64 and arm64, libvirt.so.0 defines virNetSASLSessionServerStep and imports sasl_server_step from libsasl2.so.2; a byte search finds the existing message 'Failed to step SASL negotiation' in it but not the 'unexpected state of SASL session' message the fix adds. In its libvirt-daemon package on both architectures, libvirtd and virtqemud contain remoteDispatchAuthSaslStep and the message 'client tried invalid SASL start request', but not the 'client tried invalid SASL step request' message the fix adds. The vulnerable code is reached by any daemon socket configured for SASL authentication (auth_tcp, auth_unix_rw or auth_unix_ro set to sasl; the libvirtd.conf of libvirt 11.3.0 documents sasl as the auth_tcp default), so every published build of this owner is affected until a build carries the fix."
     }
   ]
 }
