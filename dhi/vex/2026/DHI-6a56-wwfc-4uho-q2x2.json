@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:10:55Z",
-  "last_updated": "2026-12-06T12:29:40Z",
-  "version": 3,
+  "last_updated": "2026-12-06T14:20:06Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -848,7 +848,9 @@
           "@id": "pkg:deb/dhi/airflow@3.4.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-144389 (GHSA-6hxh-7x44-pwfg) is a Windows-only issue in the filelock package: on Windows, a local account with read access to a stale soft-lock marker can hold a read-handle opportunistic lock (oplock) on it and delay the recovery of a SoftFileLock, MarkerSoftFileLock or SoftFileLease past the caller's acquisition timeout. The CVE record lists every version before 4.3.0 and the project's advisory names 4.2.12 as the version confirmed affected. The fix is commit 59d46b0c2c2b8f66bd7342c304e8bbea5250df09 (https://github.com/tox-dev/filelock/pull/984, released in 4.3.0), whose only changes outside tests and documentation are to src/filelock/_util.py and src/filelock/_windows.py: it adds cancelling_oplock_wait to _windows.py, which cancels the stale-marker rename's wait every half second until the rename returns, and makes _pinned_for_rename in _util.py use it. Both functions are defined only inside a check that sys.platform is win32. The Debian security tracker marks python-filelock not affected because the issue only affects filelock on Windows (https://security-tracker.debian.org/tracker/CVE-2026-144389). We read the installed-file list (the md5sums in the control archive) of every airflow build published in the DHI Debian repository by 2026-12-06, 3.3.0-0 to 3.4.0-19, 60 revisions on each of amd64 and arm64. Builds 3.3.0-0 to 3.4.0-0 list no path containing filelock, although their lists include airflow's own files. From 3.4.0-1 every build installs filelock into the airflow environment, 4.2.6 in 3.4.0-1 to 3.4.0-5 and 4.2.7 in 3.4.0-6 to 3.4.0-19, and every file under filelock/ apart from its compiled __pycache__ files has the same MD5 digest as in the upstream filelock 4.2.6 or 4.2.7 wheel on PyPI (the installed dist-info metadata differs from the wheel's). In that upstream code SoftFileLock, MarkerSoftFileLock and SoftFileLease recover a stale marker through SoftFileLock._take_over in filelock/_soft.py. Where the platform can exchange two names in one step, which on Linux is the renameat2 system call with RENAME_EXCHANGE, it swaps the marker out without the rename the advisory is about. Otherwise it calls break_lock_file in filelock/_util.py, which renames the marker aside through _break_by_rename and _pinned_for_rename only when _MOVES_WITHOUT_EXCHANGE is true, a flag defined as sys.platform being win32; on any other platform it leaves the marker in place. Importing the upstream filelock 4.2.7 wheel with CPython 3.14 on Linux x86_64 shows _MOVES_WITHOUT_EXCHANGE as False, no _pinned_for_rename defined, and FileLock resolving to UnixFileLock. CPython on Linux never reports sys.platform as win32, so no setting or input of the packaged Linux program reaches the code this advisory is about. Builds from 3.4.0-1 also install msal_extensions/filelock.py and ray/air/_internal/filelock.py, with the same MD5 digests as those files in msal-extensions 1.3.1 and Ray 2.59.0: the first is the lock module of msal-extensions itself, and the second imports FileLock from the filelock package. Neither is part of the filelock package."
     },
     {
       "vulnerability": {
