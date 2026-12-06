@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T04:53:13Z",
-  "version": 341,
+  "last_updated": "2026-12-06T06:31:41Z",
+  "version": 342,
   "statements": [
     {
       "vulnerability": {
@@ -36690,7 +36690,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-frontend@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 concerns glibc's malloc: when a thread created with pthread_create first allocates memory, glibc gives it a new heap (new_heap in malloc/arena.c) aligned to HEAP_MAX_SIZE, which lowers the address randomisation of that thread's allocations. The CVE record is tagged disputed. In upstream bug https://sourceware.org/bugzilla/show_bug.cgi?id=22853, which is still open, glibc flagged the report as hardening rather than a security bug ('ASLR bypass itself is not a vulnerability'), and the Debian tracker lists glibc as unfixed with urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2019-1010025). This owner is the Kubeflow Pipelines web UI and its Node.js server, and glibc's allocator is not in it. We unpacked every revision published in the DHI Debian repository on 2026-12-06, 22 on each of amd64 and arm64 (44 .deb files, 2.17.0-0 to 2.18.3-0). Every regular file (10,047 to 10,474 per package) sits under /usr/lib/kubeflow-pipelines-frontend or /opt/docker/sbom/kubeflow-pipelines-frontend, there are no hard links, and the 6 or 7 symlinks per package resolve inside /usr/lib/kubeflow-pipelines-frontend. No package has a file named libc.so*, libc.a, ld-linux*, ld.so*, libpthread*, libdl*, ldd or ldconfig, or any .a archive, and by file magic no file is a zip, gzip, xz, bzip2, zstd, ar or wasm archive. A byte search of every regular file finds none of the strings 'GNU C Library', 'GLIBC_PRIVATE', 'new_heap', 'arena_get2', 'shrink_heap', 'heap_trim', '_int_malloc', 'tcache_init', 'pthread_create', 'start_thread', 'malloc(): corrupted top size' or 'free(): invalid pointer', while the same search finds 'kubeflow' in 11 files of every package. As a control, the same search of the DHI rebuild of Debian glibc 2.41-12+deb13u5 on both architectures finds every one of those twelve strings in libc6-dev's libc.a, and finds 'GNU C Library', 'GLIBC_PRIVATE', 'GLIBC_2', 'heap_trim', '_int_malloc', 'pthread_create' and both error messages in libc6's libc.so.6, where new_heap, arena_get2, shrink_heap, tcache_init and start_thread occur 0 times. By file magic each package holds 39 native files, all prebuilt add-ons of the bare-fs, bare-os and bare-url npm packages and byte-identical in every package: 6 Linux ELF shared objects (linux-x64 and linux-arm64), 12 Android ELF shared objects, 15 Mach-O dynamic libraries for macOS and iOS (arm64 and x86_64) and 6 native PE32+ Windows DLLs with no CLR header. None of the ELF files has a program interpreter. The six Linux files list libc.so.6 as their only DT_NEEDED entry, which is where the 8 occurrences of 'GLIBC_2' found in them come from (their symbol-version requirements on libc.so.6). Their dynamic symbol tables import malloc and free (bare-os and bare-url also realloc) and no pthread function, so the allocator their calls reach is the system's C library, not code in this package. Each also carries the small crti.o and crtn.o startup objects of the glibc it was linked against, which hold none of the allocator code this CVE is about. glibc's shared C library reaches an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
