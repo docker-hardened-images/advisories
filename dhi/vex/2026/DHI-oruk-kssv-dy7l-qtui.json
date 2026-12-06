@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:00:28Z",
-  "last_updated": "2026-11-23T23:56:05Z",
-  "version": 2,
+  "last_updated": "2026-12-06T07:05:54Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,9 @@
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2025-7370 was assigned for libsoup issue 430, a NULL pointer dereference reported when soup_cookie_jar_add_cookie() is given a cookie whose domain is NULL and passes that domain to GLib's g_hostname_is_ip_address(); soup_cookie_parse() returns such a cookie for a header with no Domain attribute when it is called with a NULL origin (https://gitlab.gnome.org/GNOME/libsoup/-/issues/430). The CVE has been rejected: Red Hat, the CNA that assigned it, withdrew it because the upstream maintainers found it was not a real issue (https://www.cve.org/CVERecord?id=CVE-2025-7370), and osv.dev lists it as withdrawn. The libsoup maintainer's analysis is that the crash comes from the proof-of-concept program breaking the documented contract of soup_cookie_parse(): with a NULL origin the domain is left NULL, which the documentation says is not a valid state for a SoupCookie, so the caller must set a domain before using the cookie (https://gitlab.gnome.org/GNOME/libsoup/-/issues/430#note_2494090). The maintainer closed the issue without a code change. The DHI libsoup3 packages for Debian 13 are built from Debian's libsoup3 3.6.5-3 source, which is upstream libsoup 3.6.5 with Debian's patches; neither those patches nor the changes DHI applies touch libsoup/cookies/soup-cookie.c or libsoup/cookies/soup-cookie-jar.c, and the soup-cookie.c in that source carries that documentation for soup_cookie_parse(). In that source, libsoup's own cookie handling always parses a cookie against a URI that has a host: soup_cookie_jar_set_cookie() and soup_cookie_jar_set_cookie_with_first_party() return early when the URI has no host, and Set-Cookie response headers are parsed against the message URI, which SoupMessage requires to have a non-empty host; the parser then takes the cookie's domain from that host. A cookie with a NULL domain reaches the cookie jar only when the application itself builds one, for example by calling soup_cookie_parse() with a NULL origin, and adds it without setting a domain, which is the misuse the maintainer identified."
     }
   ]
 }
