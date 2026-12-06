@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:14:30Z",
-  "last_updated": "2026-11-30T23:19:14Z",
-  "version": 2,
+  "last_updated": "2026-12-06T13:41:57Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,59 +17,20 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-1536"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2gay-s3hx-ds7z-ewan",
-        "aliases": [
-          "CVE-2026-1536"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-1536"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2gay-s3hx-ds7z-ewan",
-        "aliases": [
-          "CVE-2026-1536"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-1536"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2gay-s3hx-ds7z-ewan",
-        "aliases": [
-          "CVE-2026-1536"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-1536"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Affected. The flaw, libsoup issue https://gitlab.gnome.org/GNOME/libsoup/-/issues/486, is that the internal routine libsoup uses to set well-known headers did not reject CR or LF in the value, so a CR LF sequence in the value passed to soup_message_headers_set_content_disposition() or soup_message_headers_set_content_type(), or in a parameter value that libsoup does not percent-encode, is written verbatim into the HTTP request or response, injecting headers. Upstream fixed it in commit https://gitlab.gnome.org/GNOME/libsoup/-/commit/5c1a2e9c06a834eb715f60265a877f5b882cc1b1 (first tagged in 3.7.1) and backported it to the 3.6 branch as commit https://gitlab.gnome.org/GNOME/libsoup/-/commit/7609c3095f815ea93bdbaeaa76b433ab7d1fb922, first released in libsoup 3.6.6. This owner builds libsoup 3.6.5 with Debian's 3.6.5-3 patch series. Debian lists trixie as no-DSA (minor issue) with no fixed version and fixed it in unstable in 3.6.5-8 (https://security-tracker.debian.org/tracker/CVE-2026-1536); none of the 3.6.5-3 patches, and none of DHI's own changes to this build, carries the fix. In the 3.6.5 source, set_content_foo() in libsoup/soup-message-headers.c builds the header value and calls soup_message_headers_replace_common(), which stores it with no CR or LF check. For each parameter, append_param_internal() in libsoup/soup-headers.c percent-encodes a value that contains non-ASCII bytes and is valid UTF-8 (RFC 5987, so CR and LF become %0D and %0A), appends a value made only of token characters unquoted, and otherwise only quotes the value, escaping backslash and double quote; CR and LF are not token characters, so a value containing them is quoted and written with them intact unless it is RFC 5987 encoded. The libsoup-3.0-0 packages in the DHI Debian repository on 2026-12-06 (two revisions, each on amd64 and arm64, both of DHI's rebuild of Debian 3.6.5-3) ship one libsoup-3.0.so.0.7.4 per architecture, identical across the two revisions. That library still contains the text of the 3.6.5 soup_message_headers_append() precondition on CR and LF, which the fix removes, and does not contain the string 'Rejecting bad value', which the fixed code always compiles in (the same search finds it once in Debian's unstable libsoup-3.0-0 3.8.1-1 library for amd64). Any application that passes untrusted data to these functions can have headers injected, so every build is affected."
     }
   ]
 }
