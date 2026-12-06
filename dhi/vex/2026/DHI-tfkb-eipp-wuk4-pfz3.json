@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-05T03:06:50Z",
-  "version": 50,
+  "last_updated": "2026-12-06T12:57:47Z",
+  "version": 52,
   "statements": [
     {
       "vulnerability": {
@@ -621,6 +621,9 @@
         },
         {
           "@id": "pkg:apk/dhi/blackbox-exporter-dev@0.29.1-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/blackbox-exporter-dev@0.30.0-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -731,6 +734,9 @@
         },
         {
           "@id": "pkg:apk/dhi/blackbox-exporter-fips-dev@0.29.1-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/blackbox-exporter-fips-dev@0.30.0-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -841,6 +847,9 @@
         },
         {
           "@id": "pkg:apk/dhi/blackbox-exporter-fips@0.29.1-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/blackbox-exporter-fips@0.30.0-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -951,6 +960,9 @@
         },
         {
           "@id": "pkg:apk/dhi/blackbox-exporter@0.29.1-r5?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/blackbox-exporter@0.30.0-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -4991,7 +5003,9 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-dev@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller-dev package in the DHI Alpine 3.23 repository as of 2026-12-04: the 32 revisions 0.17.0-r0 to 0.19.0-r7, on each of x86_64 and aarch64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.45.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into this package."
     },
     {
       "vulnerability": {
@@ -5098,7 +5112,9 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-fips-dev@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the csi-external-health-monitor-controller-fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and package/main/csi-external-health-monitor-controller/alpine-3.23/.csi-external-health-monitor-controller.inc.yaml (under package/apk/main/ before 2026-04-21), the only recipe for this package, with the same VERSION, REL counter, source ref and checksum as csi-external-health-monitor-controller-dev; the security repositories are not readable here. Checked: (1) same source: in every revision of that recipe since the package was added on 2026-03-01, csi-external-health-monitor-controller and csi-external-health-monitor-controller-fips are built from one build entry whose two-item matrix expands into one build per variant. Each build checks out the same kubernetes-csi/external-health-monitor tag and commit, removes the vendor directory, runs the same go/bump step with the same requested module versions (go/bump treats them as minimum versions), runs go/hermetic, then a go/build step and a second go/build step with the same fips input and strip: false for the -dev program, and packages both programs (with sbom and abuild steps until 2026-04-21 and one dhi/build-pkg step since). The Go toolchain is golang-1.25 until 2026-03-17 and a fixed golang-1.26 package version from then on, which both variants install from the one package list they share. The FIPS item differs only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement (from 2026-03-02) and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) same version stream: both variants are packaged with the leaf's one VERSION and REL; (3) this CVE is in golang.org/x/crypto/ssh, SSH protocol code that is the same in both builds: it is not part of Go's FIPS 140-3 module, and GOFIPS140 selects which copy of the Go Cryptographic Module is linked without adding or removing any golang.org/x/crypto/ssh package. The decision for csi-external-health-monitor-controller-dev, which this follows: CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller-dev package in the DHI Alpine 3.23 repository as of 2026-12-04: the 32 revisions 0.17.0-r0 to 0.19.0-r7, on each of x86_64 and aarch64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.45.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into that package."
     },
     {
       "vulnerability": {
@@ -5205,7 +5221,9 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-fips@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the csi-external-health-monitor-controller-fips packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and package/main/csi-external-health-monitor-controller/alpine-3.23/.csi-external-health-monitor-controller.inc.yaml (under package/apk/main/ before 2026-04-21), the only recipe for this package, with the same VERSION, REL counter, source ref and checksum as csi-external-health-monitor-controller; the security repositories are not readable here. Checked: (1) same source: in every revision of that recipe since the package was added on 2026-03-01, csi-external-health-monitor-controller and csi-external-health-monitor-controller-fips are built from one build entry whose two-item matrix expands into one build per variant. Each build checks out the same kubernetes-csi/external-health-monitor tag and commit, removes the vendor directory, runs the same go/bump step with the same requested module versions (go/bump treats them as minimum versions), runs go/hermetic, then a go/build step and a second go/build step with the same fips input and strip: false for the -dev program, and packages both programs (with sbom and abuild steps until 2026-04-21 and one dhi/build-pkg step since). The Go toolchain is golang-1.25 until 2026-03-17 and a fixed golang-1.26 package version from then on, which both variants install from the one package list they share. The FIPS item differs only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement (from 2026-03-02) and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) same version stream: both variants are packaged with the leaf's one VERSION and REL; (3) this CVE is in golang.org/x/crypto/ssh, SSH protocol code that is the same in both builds: it is not part of Go's FIPS 140-3 module, and GOFIPS140 selects which copy of the Go Cryptographic Module is linked without adding or removing any golang.org/x/crypto/ssh package. The decision for csi-external-health-monitor-controller, which this follows: CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller package in the DHI Alpine 3.23 repository as of 2026-12-04: the 32 revisions 0.17.0-r0 to 0.19.0-r7, on each of x86_64 and aarch64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.45.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into that package."
     },
     {
       "vulnerability": {
@@ -5312,7 +5330,9 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller package in the DHI Alpine 3.23 repository as of 2026-12-04: the 32 revisions 0.17.0-r0 to 0.19.0-r7, on each of x86_64 and aarch64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.45.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into this package."
     },
     {
       "vulnerability": {
@@ -25596,6 +25616,9 @@
         },
         {
           "@id": "pkg:deb/dhi/blackbox-exporter-dev@0.29.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/blackbox-exporter-dev@0.30.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25688,6 +25711,9 @@
         },
         {
           "@id": "pkg:deb/dhi/blackbox-exporter-fips-dev@0.29.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/blackbox-exporter-fips-dev@0.30.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25780,6 +25806,9 @@
         },
         {
           "@id": "pkg:deb/dhi/blackbox-exporter-fips@0.29.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/blackbox-exporter-fips@0.30.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25872,6 +25901,9 @@
         },
         {
           "@id": "pkg:deb/dhi/blackbox-exporter@0.29.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/blackbox-exporter@0.30.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -28840,7 +28872,9 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-dev@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller-dev package in the DHI Debian repository (trixie) as of 2026-12-04: the 27 revisions 0.17.0-5 to 0.19.0-7, on each of amd64 and arm64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into this package."
     },
     {
       "vulnerability": {
@@ -28932,7 +28966,9 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-fips-dev@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the csi-external-health-monitor-controller-fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and package/main/csi-external-health-monitor-controller/alpine-3.23/.csi-external-health-monitor-controller.inc.yaml (under package/apk/main/ before 2026-04-21), the only recipe for this package, with the same VERSION, REL counter, source ref and checksum as csi-external-health-monitor-controller-dev; the security repositories are not readable here. Checked: (1) same source: in every revision of that recipe since the package was added on 2026-03-01, csi-external-health-monitor-controller and csi-external-health-monitor-controller-fips are built from one build entry whose two-item matrix expands into one build per variant. Each build checks out the same kubernetes-csi/external-health-monitor tag and commit, removes the vendor directory, runs the same go/bump step with the same requested module versions (go/bump treats them as minimum versions), runs go/hermetic, then a go/build step and a second go/build step with the same fips input and strip: false for the -dev program, and packages both programs (with sbom and abuild steps until 2026-04-21 and one dhi/build-pkg step since). The Go toolchain is golang-1.25 until 2026-03-17 and a fixed golang-1.26 package version from then on, which both variants install from the one package list they share. The FIPS item differs only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement (from 2026-03-02) and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) same version stream: both variants are packaged with the leaf's one VERSION and REL; (3) this CVE is in golang.org/x/crypto/ssh, SSH protocol code that is the same in both builds: it is not part of Go's FIPS 140-3 module, and GOFIPS140 selects which copy of the Go Cryptographic Module is linked without adding or removing any golang.org/x/crypto/ssh package. The decision for csi-external-health-monitor-controller-dev, which this follows: CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller-dev package in the DHI Debian repository (trixie) as of 2026-12-04: the 27 revisions 0.17.0-5 to 0.19.0-7, on each of amd64 and arm64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into that package."
     },
     {
       "vulnerability": {
@@ -29024,7 +29060,9 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-fips@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the csi-external-health-monitor-controller-fips packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and package/main/csi-external-health-monitor-controller/alpine-3.23/.csi-external-health-monitor-controller.inc.yaml (under package/apk/main/ before 2026-04-21), the only recipe for this package, with the same VERSION, REL counter, source ref and checksum as csi-external-health-monitor-controller; the security repositories are not readable here. Checked: (1) same source: in every revision of that recipe since the package was added on 2026-03-01, csi-external-health-monitor-controller and csi-external-health-monitor-controller-fips are built from one build entry whose two-item matrix expands into one build per variant. Each build checks out the same kubernetes-csi/external-health-monitor tag and commit, removes the vendor directory, runs the same go/bump step with the same requested module versions (go/bump treats them as minimum versions), runs go/hermetic, then a go/build step and a second go/build step with the same fips input and strip: false for the -dev program, and packages both programs (with sbom and abuild steps until 2026-04-21 and one dhi/build-pkg step since). The Go toolchain is golang-1.25 until 2026-03-17 and a fixed golang-1.26 package version from then on, which both variants install from the one package list they share. The FIPS item differs only in the fips flag of the two Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement (from 2026-03-02) and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) same version stream: both variants are packaged with the leaf's one VERSION and REL; (3) this CVE is in golang.org/x/crypto/ssh, SSH protocol code that is the same in both builds: it is not part of Go's FIPS 140-3 module, and GOFIPS140 selects which copy of the Go Cryptographic Module is linked without adding or removing any golang.org/x/crypto/ssh package. The decision for csi-external-health-monitor-controller, which this follows: CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller package in the DHI Debian repository (trixie) as of 2026-12-04: the 27 revisions 0.17.0-5 to 0.19.0-7, on each of amd64 and arm64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into that package."
     },
     {
       "vulnerability": {
@@ -29116,7 +29154,9 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-39830 (GO-2026-5017, GHSA-vgwf-h737-ff37, https://pkg.go.dev/vuln/GO-2026-5017) is in the SSH connection code of golang.org/x/crypto/ssh: a malicious SSH peer could send unsolicited global request responses that fill an internal buffer and block the connection's read loop. It is fixed in golang.org/x/crypto v0.52.0 by commits https://github.com/golang/crypto/commit/4e7a7384ecbc8d519f6f4c11b36fa9d761fc8946 and https://github.com/golang/crypto/commit/3c7c86938f4541c333d506f719388d9c42d4763d (https://go.dev/issue/79564), whose only changes outside tests are to ssh/mux.go and ssh/channel.go. We inspected every csi-external-health-monitor-controller package in the DHI Debian repository (trixie) as of 2026-12-04: the 27 revisions 0.17.0-5 to 0.19.0-7, on each of amd64 and arm64. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a Go program whose build information records CGO_ENABLED=0 and that has no program interpreter. Its build information lists golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build, but no function in the program's Go function table has a name containing golang.org/x/crypto/ssh, and the string golang.org/x/crypto/ssh does not occur anywhere in the file. The same search finds runtime.main in every one of these programs, and, in a control program built with Go 1.26.11 and golang.org/x/crypto v0.51.0 whose only call into that module is ssh.Dial (CGO_ENABLED=0), finds 275 functions (T and t symbols in go tool nm) whose names contain golang.org/x/crypto/ssh and the string golang.org/x/crypto/ssh 717 times (occurrences counted with grep -a -o -F), on both amd64 and arm64. The vulnerable code is not compiled into this package."
     },
     {
       "vulnerability": {
