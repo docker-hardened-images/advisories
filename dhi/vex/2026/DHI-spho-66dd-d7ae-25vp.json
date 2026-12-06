@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-06T14:44:48Z",
-  "last_updated": "2026-12-06T15:33:54Z",
-  "version": 2,
+  "last_updated": "2026-12-06T15:47:50Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -38,7 +38,20 @@
         },
         {
           "@id": "pkg:deb/dhi/adminer@6.3.0-2?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update adminer to 6.3.1-0 or later.",
+      "status_notes": "Adminer before 6.3.1 accepted a SQLite database name in check_sqlite_name() when the name had no NUL byte and ended in .db, .sdb or .sqlite, while the PDO_SQLite backend opens a name that starts with file: as a URI whose path ends at the first question mark or hash. A name such as file:/var/www/html/shell.php?mode=rwc&x=.db therefore passed the check and created shell.php, and an authenticated Adminer user who selects the PDO_SQLite backend could then write PHP code into that file with CREATE TABLE and run it as the web server user (GHSA-5xfm-7vgj-3f39, https://github.com/vrana/adminer/security/advisories/GHSA-5xfm-7vgj-3f39, patched in 6.3.1). The fix is two commits, both first released in Adminer 6.3.1: 2f9cac47af080b6bf407ce64502f0decbf050afc (https://github.com/vrana/adminer/commit/2f9cac47af080b6bf407ce64502f0decbf050afc, 'SQLite: Check the file extension in file: URIs'), which makes check_sqlite_name() refuse a file: name unless the PDO_SQLite backend on PHP 8.1 or later is in use and the part of the name after file: and before an optional ? query has no question mark, hash or percent sign and ends in .db, .sdb or .sqlite, runs that check in select_db() for file: names, and adds file_from_uri(), which takes the file path out of such a URI, and uses it in select_db(), create_database(), drop_databases() and rename_database(); and 744b664794fabf119a69241f81bf5963716bb9f8 (https://github.com/vrana/adminer/commit/744b664794fabf119a69241f81bf5963716bb9f8, 'SQLite: Disallow NUL in file: URIs'), which also refuses a NUL byte anywhere in a file: name and anchors the match at the true end of the name (\\z in place of $, which also matched before a final newline). The 6.3.1 release commit, 07e42f0a34814a0fa474d9edb1fff1cb1450d442, is the fixed commit OSV lists and only sets the version, dates the changelog heading and adds 6.3.1 to the docs/versions.csv release table. We read /usr/share/adminer/adminer.php, the compiled Adminer that the package runs and the only file in it that holds Adminer's SQLite driver code, in every adminer package published in the DHI Debian 13 repository on 2026-12-06: ten revisions on each of amd64 and arm64 (6.0.1-0, 6.1.0-0, 6.1.1-0, 6.1.2-0, 6.2.0-0, 6.3.0-0, 6.3.0-1, 6.3.0-2, 6.3.1-0 and 6.3.2-0); both architectures ship the same file in each revision. In 6.0.1-0 to 6.3.0-2 (Adminer 6.0.1 to 6.3.0) check_sqlite_name() tests only that the name has no NUL byte and ends in .db, .sdb or .sqlite, optionally followed by one final newline (the pattern ends in $), with no separate rule for file: names, and the file has no file_from_uri() function, so these builds are affected. In 6.3.1-0 (Adminer 6.3.1) and 6.3.2-0 (Adminer 6.3.2) check_sqlite_name() carries the file: URI pattern from both commits, including the NUL exclusion, and file_from_uri() is defined and used. 6.3.1-0 is the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-spho-66dd-d7ae-25vp",
+        "aliases": [
+          "CVE-2026-145605"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/adminer@6.3.1-0?distro=dhi-13"
         },
@@ -46,7 +59,8 @@
           "@id": "pkg:deb/dhi/adminer@6.3.2-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Adminer before 6.3.1 accepted a SQLite database name in check_sqlite_name() when the name had no NUL byte and ended in .db, .sdb or .sqlite, while the PDO_SQLite backend opens a name that starts with file: as a URI whose path ends at the first question mark or hash. A name such as file:/var/www/html/shell.php?mode=rwc&x=.db therefore passed the check and created shell.php, and an authenticated Adminer user who selects the PDO_SQLite backend could then write PHP code into that file with CREATE TABLE and run it as the web server user (GHSA-5xfm-7vgj-3f39, https://github.com/vrana/adminer/security/advisories/GHSA-5xfm-7vgj-3f39, patched in 6.3.1). The fix is two commits, both first released in Adminer 6.3.1: 2f9cac47af080b6bf407ce64502f0decbf050afc (https://github.com/vrana/adminer/commit/2f9cac47af080b6bf407ce64502f0decbf050afc, 'SQLite: Check the file extension in file: URIs'), which makes check_sqlite_name() refuse a file: name unless the PDO_SQLite backend on PHP 8.1 or later is in use and the part of the name after file: and before an optional ? query has no question mark, hash or percent sign and ends in .db, .sdb or .sqlite, runs that check in select_db() for file: names, and adds file_from_uri(), which takes the file path out of such a URI, and uses it in select_db(), create_database(), drop_databases() and rename_database(); and 744b664794fabf119a69241f81bf5963716bb9f8 (https://github.com/vrana/adminer/commit/744b664794fabf119a69241f81bf5963716bb9f8, 'SQLite: Disallow NUL in file: URIs'), which also refuses a NUL byte anywhere in a file: name and anchors the match at the true end of the name (\\z in place of $, which also matched before a final newline). The 6.3.1 release commit, 07e42f0a34814a0fa474d9edb1fff1cb1450d442, is the fixed commit OSV lists and only sets the version, dates the changelog heading and adds 6.3.1 to the docs/versions.csv release table. We read /usr/share/adminer/adminer.php, the compiled Adminer that the package runs and the only file in it that holds Adminer's SQLite driver code, in every adminer package published in the DHI Debian 13 repository on 2026-12-06: ten revisions on each of amd64 and arm64 (6.0.1-0, 6.1.0-0, 6.1.1-0, 6.1.2-0, 6.2.0-0, 6.3.0-0, 6.3.0-1, 6.3.0-2, 6.3.1-0 and 6.3.2-0); both architectures ship the same file in each revision. In 6.0.1-0 to 6.3.0-2 (Adminer 6.0.1 to 6.3.0) check_sqlite_name() tests only that the name has no NUL byte and ends in .db, .sdb or .sqlite, optionally followed by one final newline (the pattern ends in $), with no separate rule for file: names, and the file has no file_from_uri() function, so these builds are affected. In 6.3.1-0 (Adminer 6.3.1) and 6.3.2-0 (Adminer 6.3.2) check_sqlite_name() carries the file: URI pattern from both commits, including the NUL exclusion, and file_from_uri() is defined and used. 6.3.1-0 is the first published build with the fix."
     },
     {
       "vulnerability": {
