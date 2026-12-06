@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:02:16Z",
-  "last_updated": "2026-11-30T23:20:34Z",
-  "version": 2,
+  "last_updated": "2026-12-06T02:10:28Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -16,29 +16,18 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/capstone@5.0.7-1~deb13u1%2Bdhi0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/capstone@5.0.7-1~deb13u1%2Bdhi1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/capstone@5.0.7-1~deb13u1%2Bdhi2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-sfgq-7gx3-qaaj-rwzu",
-        "aliases": [
-          "CVE-2026-47143"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/capstone@5.0.7-1~deb13u1%2Bdhi0?distro=dhi-13"
-        }
-      ],
       "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-47143"
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Capstone's advisory GHSA-289w-cm54-fgrm (https://github.com/capstone-engine/capstone/security/advisories/GHSA-289w-cm54-fgrm) limits this NULL pointer dereference to builds compiled with CAPSTONE_X86_REDUCE. In Capstone 5.0.7 that compile-time option removes the THREEDNOW_MAP and XOP cases from the switch statements in modRMRequired() and decode() in arch/X86/X86DisassemblerDecoder.c, so a 0F 0F 3DNow! opcode falls through to the default branch and a NULL table pointer is used; the fix (https://github.com/capstone-engine/capstone/commit/fab595205fee206f5c21be6ed8ad2eaf9225f1c7, released in 5.0.8) makes that default branch return. In a build without CAPSTONE_X86_REDUCE each of the eight OpcodeType values, ONEBYTE to THREEDNOW_MAP, has its own case in both functions, so no input reaches the default branch. This owner is built from Debian's capstone 5.0.7-1~deb13u1 source, whose debian/rules does not set CAPSTONE_X86_REDUCE, and the option is off by default in Capstone's config.mk and CMakeLists.txt. We inspected every build of this owner published in the DHI Debian repository on 2026-12-05 (three DHI rebuilds of Debian's 5.0.7-1~deb13u1, on each of amd64 and arm64). In each, the only ELF or archive files outside the -dbgsym packages are libcapstone.so.5 (libcapstone5), the static archive libcapstone.a (libcapstone-dev) and /usr/bin/cstool (capstone-tool), whose only DT_NEEDED entries are glibc's (libc.so.6, and the dynamic loader on arm64), with none for libcapstone, so it carries its own copy of the decoder. All three contain the 3DNow! and XOP instruction names pavgusb, pfrcpit1, pi2fw and vpmacsww, which none of Capstone 5.0.7's reduced x86 tables (the arch/X86/*_reduce.inc files) contains while the same search finds each of them in the full tables X86MappingInsnName.inc and X86GenAsmWriter.inc, and the symbol tables of libcapstone.a and of the debug files in libcapstone5-dbgsym and capstone-tool-dbgsym define x86Disassembler3DNowOpcodes and index_x86Disassembler3DNowOpcodes, the 3DNow! decode tables that only the full x86 build compiles. python3-capstone, which carries the pypi capstone 5.0.7 binding, holds no ELF, PE, Mach-O or archive file (the same file-type check finds libcapstone.so.5 as ELF and libcapstone.a as an ar archive) and loads the system libcapstone.so.5. Debian marks this CVE no-dsa (minor issue) for trixie (https://security-tracker.debian.org/tracker/CVE-2026-47143); this decision rests on the build configuration and package inspection above, not on that rating."
     }
   ]
 }
