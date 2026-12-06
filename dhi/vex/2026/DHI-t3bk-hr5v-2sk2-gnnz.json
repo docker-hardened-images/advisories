@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T05:39:59Z",
-  "version": 334,
+  "last_updated": "2026-12-06T06:21:42Z",
+  "version": 335,
   "statements": [
     {
       "vulnerability": {
@@ -36693,7 +36693,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-frontend@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010023 concerns glibc's dynamic loader and the ldd script: running ldd on a crafted ELF file can execute code from it. The Debian tracker lists glibc as unfixed with urgency unimportant and notes that upstream does not treat it as a security issue (https://security-tracker.debian.org/tracker/CVE-2019-1010023); the CVE record cites upstream bug https://sourceware.org/bugzilla/show_bug.cgi?id=22851. This owner is the Kubeflow Pipelines web UI and its Node.js server, and neither the loader nor ldd is in it. We unpacked every published revision, 22 on each of amd64 and arm64 (44 .deb files, 2.17.0-0 to 2.18.3-0). Every regular file sits under /usr/lib/kubeflow-pipelines-frontend or /opt/docker/sbom/kubeflow-pipelines-frontend, and the 6 or 7 symlinks per package resolve inside /usr/lib/kubeflow-pipelines-frontend. No package has a file named ld-linux*, ld.so*, ldd, ldconfig, libc.so* or libpthread*, or any .a archive, and by file magic no file is a zip, gzip, xz, bzip2, zstd, ar or wasm archive. A byte search of every regular file finds none of the strings 'GNU C Library', 'GLIBC_PRIVATE', 'LD_TRACE_LOADED_OBJECTS', '_dl_map_object', 'failed to map segment from shared object', 'cannot map zero-fill pages', 'ELF load command address/offset not page-aligned', 'ld-linux-x86-64.so.2' or 'ld-linux-aarch64.so.1'. As a control, the same search of the DHI rebuild of Debian glibc 2.41-12+deb13u5 on both architectures finds 'GNU C Library' and 'LD_TRACE_LOADED_OBJECTS' in libc-bin's /usr/bin/ldd, and 'GLIBC_PRIVATE', '_dl_map_object' and the three error messages in libc6's dynamic loader, whose own name (ld-linux-x86-64.so.2 on amd64, ld-linux-aarch64.so.1 on arm64) it also finds in that loader. By file magic each package holds 39 native files, all prebuilt add-ons of the bare-fs, bare-os and bare-url npm packages and byte-identical in every package: 6 Linux ELF shared objects (linux-x64 and linux-arm64), 12 Android ELF shared objects, 15 Mach-O dynamic libraries for macOS and iOS (arm64 and x86_64) and 6 native PE32+ Windows DLLs with no CLR header. None of the ELF files has a program interpreter. The six Linux files list libc.so.6 as their only DT_NEEDED entry, which is where the 'GLIBC_2' strings found in them come from (their symbol-version requirements on libc.so.6), and each carries the small crti.o and crtn.o startup objects of the glibc it was linked against, which hold none of the loader or ldd code this CVE is about. glibc's dynamic loader and ldd reach an image through the separate libc6 and libc-bin packages, built from the glibc source; neither is part of this owner."
     },
     {
       "vulnerability": {
