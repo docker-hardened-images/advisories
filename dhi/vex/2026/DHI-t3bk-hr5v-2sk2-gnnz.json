@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T11:13:44Z",
-  "version": 342,
+  "last_updated": "2026-12-06T11:49:39Z",
+  "version": 343,
   "statements": [
     {
       "vulnerability": {
@@ -37038,7 +37038,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-metadata-writer@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010023 reports that running ldd from the GNU C Library (glibc) on a crafted ELF file can execute code from it, because glibc's dynamic loader can re-map an already loaded library with the content of a malicious ELF file; the CVE record cites the upstream report https://sourceware.org/bugzilla/show_bug.cgi?id=22851. Debian lists glibc in trixie as vulnerable with no fixed version and urgency unimportant: https://security-tracker.debian.org/tracker/CVE-2019-1010023. This decision does not rest on that rating. Checked the contents of all 30 kubeflow-pipelines-metadata-writer packages published in the DHI Debian repository on 2026-12-06, 30 revisions from 2.17.0-0 to the current 2.18.3-0, for amd64 only (none is published for arm64, and no debug-symbol packages are published for this package). Each holds the Kubeflow Pipelines metadata writer under /usr/lib/kubeflow-pipelines-metadata-writer in a Python virtual environment whose python3.11 link points to /usr/bin/python3.11, which this package does not ship; the package has no Python interpreter binary of its own. Its ELF files are x86-64 Python extension modules, 10 in each package from 2.17.0-0 to 2.18.0-8 and 18 in each package from 2.18.1-0 to 2.18.3-0, all shared objects with libc.so.6 in NEEDED; none lacks it, and none has a program interpreter. The packages from 2.17.0-0 to 2.18.0-8 also carry python-dateutil's dateutil-zoneinfo.tar.gz, whose 619 entries include no ELF, PE or Mach-O file and no static archive. No package contains a static archive, a PE or Mach-O file, a zip, wheel or jar, any other compressed archive, a setuid or setgid file, or a file or link named like libc.so.6, the dynamic loader, ldd, ldconfig or libc.a. The text 'GNU C Library' occurs in one file of each package, python-dateutil's dateutil/tz/tz.py, where a docstring links to glibc's manual page on the TZ variable; the same search finds it in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5. This package does not contain glibc's shared C library, dynamic loader or ldd. Each of its extension modules has the .init and .fini sections of the small crti.o and crtn.o startup objects of the glibc it was linked against, and metadata_store_extension.so also defines the stat64, fstat64 and lstat64 wrappers from glibc's libc_nonshared.a; the stripped pydantic-core module in the packages from 2.18.1-0 to 2.18.3-0 carries that archive's stat64 and fstat64 wrappers too (small functions that jump to __xstat64 and __fxstat64, which it imports); none of that is dynamic loader or ldd code, which this CVE is about. None of the extension modules is an executable, and none defines or imports a symbol whose name begins with _dl_ in the symbol tables it carries (only the dynamic one for the grpcio, pydantic-core and yarl modules that have no full symbol table) (as a control, the same search finds _dl_find_object, _dl_mcount_wrapper and _dl_mcount_wrapper_check defined in the amd64 libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5). The cffi, cryptography, grpcio and ml-metadata modules from 2.17.0-0 to 2.18.0-8, and the grpcio, ml-metadata and pydantic-core modules from 2.18.1-0 to 2.18.3-0, list glibc's dynamic loader ld-linux-x86-64.so.2 in NEEDED, which is a file of the libc6 package, not of this one. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
