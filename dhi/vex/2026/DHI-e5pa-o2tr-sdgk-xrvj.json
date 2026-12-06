@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-05T05:31:54Z",
-  "version": 130,
+  "last_updated": "2026-12-06T02:18:15Z",
+  "version": 132,
   "statements": [
     {
       "vulnerability": {
@@ -32940,6 +32940,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-dev@2.2.2-r8?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-dev@2.2.2-r9?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -33029,6 +33032,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-dev@2.2.2-r8?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-dev@2.2.2-r9?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -33118,6 +33124,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-fips-dev@2.2.2-r8?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-fips-dev@2.2.2-r9?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -33207,6 +33216,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-fips-dev@2.2.2-r8?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-fips-dev@2.2.2-r9?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -33296,6 +33308,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-fips@2.2.2-r8?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-fips@2.2.2-r9?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -33385,6 +33400,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault-fips@2.2.2-r8?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault-fips@2.2.2-r9?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -33730,6 +33748,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault@2.2.2-r8?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault@2.2.2-r9?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -33819,6 +33840,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vault@2.2.2-r8?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/vault@2.2.2-r9?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -41189,7 +41213,9 @@
           "@id": "pkg:deb/dhi/cdi-fips@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/cdi/debian-13/1.yaml and its include package/main/cdi/debian-13/.cdi.inc.yaml with the same VERSION, REL counter, source ref (the kubevirt/containerized-data-importer release tag, checked against the commit the leaf names) and source patches as the cdi packages; the security repositories are not readable here, so no cdi-fips build was inspected. We checked the three conditions of that inference against all 13 revisions of that include, from the package's addition on 2026-08-18 to 2026-12-03. Same source: in every revision the recipe builds cdi and cdi-fips from one build entry whose two-item matrix expands into one build per variant; both variants' builds apply the same source patches, run the same go/bump step and install the same pinned Go toolchain package from the one package list they share, and only the cdi build runs the recipe's unit-test step. The go/bump step names minimum versions for Go dependencies and resolves them when each build runs (only its replace directives set an exact version), so the module versions in the cdi-fips programs are not known from the cdi packages. In recipe revisions from 2026-11-10 on, each cdi-fips program, the -dev programs included, is built by its own go/build step with the strictfipsruntime build tag and the fips input, which builds it with Go's FIPS 140-3 module through GOFIPS140; earlier revisions set only the strictfipsruntime tag, and only for the non-dev programs, and built the -dev programs the same way in both variants. The variants also differ in the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses). Same version stream: both variants take the one VERSION and REL of that recipe, so a cdi-fips build carries the same version string as the cdi build from the same recipe. Not in code the FIPS build replaces: this advisory concerns the s3crypto package of github.com/aws/aws-sdk-go, an encryption client library that the FIPS build does not swap; GOFIPS140 selects which copy of the Go Cryptographic Module is linked and does not add or remove aws-sdk-go packages. The strictfipsruntime tag appears in no Go file of the containerized-data-importer v1.66.0 and v1.66.1 source trees, vendored modules included, only in upstream's own build script hack/build/build-go.sh, which passes it to go build, so the tag does not change which Go files are compiled. The decision rests on which packages are imported, not on the resolved module versions: at v1.66.0 and v1.66.1 the source tree's vendor/modules.txt lists, of the service packages of github.com/aws/aws-sdk-go v1.44.302, only s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface; service/s3/s3crypto is not vendored, and the only mention of s3crypto in either tree is a documentation comment in the vendored service/s3 package. None of the three DHI source patches mentions aws-sdk-go. That decision is for the cdi packages: CVE-2020-8911 is a padding-oracle weakness in the Amazon S3 encryption client of the AWS SDK for Go v1 (package github.com/aws/aws-sdk-go/service/s3/s3crypto): objects encrypted with AES-CBC carry no message authentication code, so an attacker with write access to the bucket who can observe whether an endpoint holding the key decrypts a file can recover the plaintext (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, which lists github.com/aws/aws-sdk-go before 1.34.0; the Go vulnerability database entry https://pkg.go.dev/vuln/GO-2022-0646 lists every version of the module and names s3crypto's NewDecryptionClient and NewEncryptionClient). The Debian tracker lists the CVE as NOT-FOR-US (https://security-tracker.debian.org/tracker/CVE-2020-8911), which says nothing about that owner. Scope: every package built from the cdi source for Debian 13 in the DHI Debian repository on 2026-12-05: 35 builds, 1.66.0-0 to 1.66.0-2 and 1.66.1-1 to the current 1.66.1-34 (there is no 1.66.1-0, 1.66.1-5 or 1.66.1-33), each published for amd64 and arm64 as 25 packages, 1,750 packages in all, with no debug-symbol packages. The md5sums files in the control archives of all 1,750 packages, which we read from the repository on 2026-12-05, list the regular files each package installs: the cdi package lists only /usr/share/doc/cdi/README, each of the other 24 (cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-importer, cdi-operator, cdi-source-update-poller, cdi-uploadproxy, cdi-uploadserver, openstack-populator and ovirt-populator, and the -dev package of each) lists one program in /usr/bin, and those of cdi-cloner and cdi-cloner-dev also list the shell script /usr/bin/docker-entrypoint.sh. The md5sums files of the 1,680 packages that hold a program list 740 distinct programs, 370 for each architecture, all Go programs built with Go 1.26.6 to 1.26.11. We downloaded a package carrying each of them (on 2026-12-03 for the 720 published up to 1.66.1-32, and on 2026-12-05 every package of 1.66.1-34, which carries the other 20), checked it against its index checksum and the program against its md5sums entry, read its Go build information and the function names in its Go line table (.gopclntab), and searched its bytes; byte counts in this note are occurrence counts of the exact string over the whole file (non-overlapping matches, as grep -a -o -F | wc -l counts them). The vulnerable s3crypto package is not in any program of that owner. github.com/aws/aws-sdk-go v1.44.302 is listed in the Go build information of 224 of the 740 programs, every build of cdi-importer, cdi-source-update-poller and cdi-uploadserver and their -dev packages, with no replace directive for it. Those programs link functions from the module's core aws packages and its service/s3, service/sso, service/ssooidc and service/sts packages, but no function whose name starts with github.com/aws/aws-sdk-go/service/s3/s3crypto., and 's3crypto' occurs 0 times in every one of the 740 programs. The other 516 programs do not list the module. As a positive control, a program built with Go 1.26.11 against github.com/aws/aws-sdk-go v1.44.302 that creates a session (session.Must and session.NewSession with an aws.Config naming a region), makes a key generator with s3crypto.NewKMSKeyGenerator and a cipher builder with s3crypto.AESGCMContentCipherBuilder, calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient and prints whether both clients are non-nil (CGO_ENABLED=0, -trimpath, -ldflags '-s -w', for linux amd64 and arm64) lists 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. in its line table on each architecture, including NewEncryptionClient and NewDecryptionClient, and 's3crypto' occurs 103 times in it on each architecture; 'runtime.main' occurs in every one of the 740 programs. The cdi-fips packages are therefore taken not to contain the s3crypto package either."
     },
     {
       "vulnerability": {
@@ -44113,7 +44139,9 @@
           "@id": "pkg:deb/dhi/cdi@1.66.1-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 is a padding-oracle weakness in the Amazon S3 encryption client of the AWS SDK for Go v1 (package github.com/aws/aws-sdk-go/service/s3/s3crypto): objects encrypted with AES-CBC carry no message authentication code, so an attacker with write access to the bucket who can observe whether an endpoint holding the key decrypts a file can recover the plaintext (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, which lists github.com/aws/aws-sdk-go before 1.34.0; the Go vulnerability database entry https://pkg.go.dev/vuln/GO-2022-0646 lists every version of the module and names s3crypto's NewDecryptionClient and NewEncryptionClient). The Debian tracker lists the CVE as NOT-FOR-US (https://security-tracker.debian.org/tracker/CVE-2020-8911), which says nothing about this owner. Scope: every package built from the cdi source for Debian 13 in the DHI Debian repository on 2026-12-05: 35 builds, 1.66.0-0 to 1.66.0-2 and 1.66.1-1 to the current 1.66.1-34 (there is no 1.66.1-0, 1.66.1-5 or 1.66.1-33), each published for amd64 and arm64 as 25 packages, 1,750 packages in all, with no debug-symbol packages. The md5sums files in the control archives of all 1,750 packages, which we read from the repository on 2026-12-05, list the regular files each package installs: the cdi package lists only /usr/share/doc/cdi/README, each of the other 24 (cdi-apiserver, cdi-cloner, cdi-containerimage-server, cdi-controller, cdi-image-size-detection, cdi-importer, cdi-operator, cdi-source-update-poller, cdi-uploadproxy, cdi-uploadserver, openstack-populator and ovirt-populator, and the -dev package of each) lists one program in /usr/bin, and those of cdi-cloner and cdi-cloner-dev also list the shell script /usr/bin/docker-entrypoint.sh. The md5sums files of the 1,680 packages that hold a program list 740 distinct programs, 370 for each architecture, all Go programs built with Go 1.26.6 to 1.26.11. We downloaded a package carrying each of them (on 2026-12-03 for the 720 published up to 1.66.1-32, and on 2026-12-05 every package of 1.66.1-34, which carries the other 20), checked it against its index checksum and the program against its md5sums entry, read its Go build information and the function names in its Go line table (.gopclntab), and searched its bytes; byte counts in this note are occurrence counts of the exact string over the whole file (non-overlapping matches, as grep -a -o -F | wc -l counts them). The vulnerable s3crypto package is not in any program of this owner. github.com/aws/aws-sdk-go v1.44.302 is listed in the Go build information of 224 of the 740 programs, every build of cdi-importer, cdi-source-update-poller and cdi-uploadserver and their -dev packages, with no replace directive for it. Those programs link functions from the module's core aws packages and its service/s3, service/sso, service/ssooidc and service/sts packages, but no function whose name starts with github.com/aws/aws-sdk-go/service/s3/s3crypto., and 's3crypto' occurs 0 times in every one of the 740 programs. The other 516 programs do not list the module. As a positive control, a program built with Go 1.26.11 against github.com/aws/aws-sdk-go v1.44.302 that creates a session (session.Must and session.NewSession with an aws.Config naming a region), makes a key generator with s3crypto.NewKMSKeyGenerator and a cipher builder with s3crypto.AESGCMContentCipherBuilder, calls s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient and prints whether both clients are non-nil (CGO_ENABLED=0, -trimpath, -ldflags '-s -w', for linux amd64 and arm64) lists 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. in its line table on each architecture, including NewEncryptionClient and NewDecryptionClient, and 's3crypto' occurs 103 times in it on each architecture; 'runtime.main' occurs in every one of the 740 programs."
     },
     {
       "vulnerability": {
@@ -66317,6 +66345,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vault-dev@2.2.2-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vault-dev@2.2.2-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -66406,6 +66437,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vault-fips-dev@2.2.2-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vault-fips-dev@2.2.2-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -66495,6 +66529,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vault-fips@2.2.2-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vault-fips@2.2.2-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -66712,6 +66749,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vault@2.2.2-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vault@2.2.2-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
