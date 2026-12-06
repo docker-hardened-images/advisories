@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T12:29:40Z",
-  "version": 3,
+  "last_updated": "2026-12-06T14:25:51Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -848,7 +848,9 @@
           "@id": "pkg:deb/dhi/airflow@3.4.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-144404 (GHSA-qhq2-c99f-cqjv) is a Windows-only flaw in the filelock Python library: on Windows, a process with read access to the claim files of a StrictSoftFileLock can hold a handle that makes release() fail, so a published claim keeps blocking later acquisitions. The airflow packages are Linux packages. Of the airflow builds published by 2026-12-06 (3.3.0-0 to 3.4.0-19, on both amd64 and arm64), builds 3.3.0-0 to 3.4.0-0 include no filelock package; builds 3.4.0-1 to 3.4.0-5 include filelock 4.2.6 and builds 3.4.0-6 to 3.4.0-19 include filelock 4.2.7, and in each of those builds every .py file in the filelock package directory has the same MD5 as that file in the PyPI wheel of the same version (each build also installs eight compiled __pycache__ files for filelock, which the wheel does not contain). In those filelock releases the Windows-specific branches of the strict lock's claim handling run only when sys.platform is win32. On Linux, StrictSoftFileLock.release() removes each claim file with os.unlink() relative to a descriptor of the claim directory, and a read handle that another process holds open does not block that. Running the advisory's scenario on Linux with the PyPI filelock 4.2.7 wheel, with a second process holding read handles open on both claim files during release, released the lock, removed both claim files, and let a new StrictSoftFileLock acquire at once. The 4.3.0 fix (https://github.com/tox-dev/filelock/pull/989, commit https://github.com/tox-dev/filelock/commit/51978e4a4bf433ec6c2d21b1b95baf9547f43b91) makes release withdraw the claims through their original handles on the Windows branches, and on Linux still removes each claim with the same os.unlink() call."
     },
     {
       "vulnerability": {
