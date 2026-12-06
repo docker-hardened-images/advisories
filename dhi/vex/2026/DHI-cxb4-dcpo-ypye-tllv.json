@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T06:52:10Z",
-  "version": 344,
+  "last_updated": "2026-12-06T08:54:10Z",
+  "version": 345,
   "statements": [
     {
       "vulnerability": {
@@ -39095,7 +39095,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.3-mongosh@8.3.8-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010024 reports that the GNU C Library (glibc) keeps caches of the stacks of finished threads and of their malloc heaps, in its thread implementation (nptl) and its malloc, so an attacker who leaks such an address could expect a new thread to reuse it, weakening address space layout randomization (ASLR): https://sourceware.org/bugzilla/show_bug.cgi?id=22852 (upstream status unconfirmed, flagged as not a security issue), https://security-tracker.debian.org/tracker/CVE-2019-1010024 (glibc unfixed in Debian, urgency unimportant). That cache code is part of glibc's shared C library, and this package does not contain it. Checked against the DHI Debian repository index on 2026-12-06: mongodb-8.3-mongosh is published for Debian 13 as 37 revisions, 8.3.8-0 to 8.3.17-19, on amd64 only, with no arm64 package and no debug-symbol package. The md5sums list in every revision names a single file, /usr/bin/mongosh, with six distinct checksums across the 37 revisions. One package for each checksum (8.3.11-0, 8.3.13-1, 8.3.13-3, 8.3.13-6, 8.3.17-1 and 8.3.17-19) was downloaded, matched to the index's SHA-256 and unpacked: each holds only /usr/bin/mongosh (and its /usr and /usr/bin directories), and the extracted program matches that revision's listed checksum. In each of the six, mongosh is an x86-64 ELF executable, not stripped and dynamically linked, with interpreter /lib64/ld-linux-x86-64.so.2; its NEEDED entries include libc.so.6, libpthread.so.0, libm.so.6, libdl.so.2 and libresolv.so.2, and the newest glibc symbol version it references is GLIBC_2.17. Its _start hands control to __libc_start_main, which its dynamic symbol table lists as an undefined symbol versioned against glibc, as it does pthread_create, malloc, calloc, free and realloc. The program's full symbol table defines none of pthread_create, __libc_start_main, malloc, calloc, free or realloc (the same search finds its own main and _start), and neither the name __nptl_free_stacks, the nptl stack-cache function that the static libc.a in Debian 13's libc6-dev 2.41-12+deb13u5 defines, nor the string GNU C Library, which the same check finds in that release's libc.so.6, appears anywhere in the file. The program does carry a few small pieces of glibc that are linked into it at build time rather than loaded from libc.so.6: its startup code, and helpers such as __libc_csu_init, atexit, stat64 and pthread_atfork, which its symbol table defines and which older glibc releases supply in static archives next to the shared library. None of these is the thread-stack or malloc cache code this CVE is about. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own. The mongodb-8.3 and mongodb-8.3-tools packages built from the same source are separate owners and are not part of this one either."
     },
     {
       "vulnerability": {
