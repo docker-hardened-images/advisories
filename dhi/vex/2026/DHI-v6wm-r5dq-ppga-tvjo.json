@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:19:14Z",
-  "version": 1,
+  "last_updated": "2026-12-06T13:43:54Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -16,43 +17,17 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-10028"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-v6wm-r5dq-ppga-tvjo",
-        "aliases": [
-          "CVE-2026-10028"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-10028"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-v6wm-r5dq-ppga-tvjo",
-        "aliases": [
-          "CVE-2026-10028"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-10028"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-10028 is an infinite loop in glib-networking's GnuTLS backend. When a TLS peer presents a certificate chain in which two certificates each pass the issuer check for the other, g_tls_certificate_gnutls_build_chain (tls/gnutls/gtlscertificate-gnutls.c) links them into a cycle, and certificate verification then follows the issuer links with no end, using CPU without bound: https://gitlab.gnome.org/GNOME/glib-networking/-/work_items/231 and https://bugzilla.redhat.com/show_bug.cgi?id=2465152. The upstream fix is commit d254cea168a7 (https://gitlab.gnome.org/GNOME/glib-networking/-/commit/d254cea168a7a2c5b594ceb11fea565201d6895f, merge request 279), which adds g_tls_issuer_would_create_cycle in a new file, tls/base/gtlsutils.c, and checks it before setting an issuer. The first release that contains it is the development release glib-networking 2.90.alpha (June 25, 2026), and the first stable release is 2.90.0; no 2.80 release has it. This owner is the DHI rebuild of Debian glib-networking 2.80.1-1, the only version of it the DHI Debian repository publishes on amd64 and arm64 (checked 2026-12-06), and its TLS module is the GnuTLS one, libgiognutls.so. Debian's 2.80.1-1 packaging applies no patches to the upstream source, and the only change DHI makes to it is a backported fix for a different CVE in tls/base/gtlssessioncache.c. So the shipped g_tls_certificate_gnutls_build_chain sets an issuer without any cycle check, and convert_certificate_chain_to_gnutls (tls/gnutls/gtlsdatabase-gnutls.c) walks the issuer links with no depth limit. In the published glib-networking packages for amd64 and arm64, libgiognutls.so and its debug file in glib-networking-dbgsym contain the strings g_tls_certificate_gnutls_build_chain and gtlsdatabase-gnutls.c, but neither g_tls_issuer_would_create_cycle nor gtlsutils.c, the function and the file the fix adds. The code runs on the peer's certificates whenever a GIO TLS connection that uses this module verifies them against a certificate database, which client connections do by default. So every build of this owner is affected, and no fixed build is published yet. Debian lists trixie as vulnerable, has postponed a fix there as a minor issue, and fixes it in unstable with 2.90.0-1: https://security-tracker.debian.org/tracker/CVE-2026-10028."
     }
   ]
 }
