@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T05:05:37Z",
-  "version": 5,
+  "last_updated": "2026-12-06T06:25:58Z",
+  "version": 6,
   "statements": [
     {
       "vulnerability": {
@@ -10340,7 +10340,9 @@
           "@id": "pkg:deb/dhi/mongodb-mcp@3.4.0-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137197 (GHSA-w3gc-668g-rf8f, https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f) is in cross-spawn's Windows handling: when a command runs through cmd.exe, a command written with double quotes, with a space, tab, comma, semicolon or equals sign, with trailing whitespace, or with a PATHEXT passed in options.env could escape batch-file detection, so its arguments were escaped for a regular program and cmd.exe could run metacharacters in them. The advisory says applications are affected if they run on Windows. The fixes are commit d0ead352 (pull request 196, released in 7.1.1) and commit 4a15965b (pull request 197, released in 6.0.8). mongodb-mcp is a Debian package for Linux, published for amd64 and arm64. On 5 December 2026 the DHI trixie indexes list 50 mongodb-mcp revisions on each of amd64 and arm64 (1.14.0-0 to 3.4.0-2). The control-archive file manifests of all 100 artifacts show exactly one cross-spawn package in each, under node_modules/.pnpm/cross-spawn@<version>/node_modules/cross-spawn, and its file hashes match the npm release: cross-spawn 7.0.6 in most revisions, 7.1.0 in 1.14.0-12, 1.14.0-13, 2.1.2-9, 2.1.2-10 and 3.4.0-2, and 7.1.2 in 3.4.0-1. We downloaded all 100 artifacts, checked each against the index SHA256, and byte-searched every file they install, including gzip-compressed ones, for two regular-expression literals from cross-spawn's lib/parse.js and lib/util/escape.js; they occur only in that cross-spawn package's own files, so no other file bundles a copy. In the amd64 1.14.0-13, 2.1.2-10 and 3.4.0-2 artifacts, which we also unpacked, the files that load cross-spawn import its package entry point, and no file outside the package names one of its lib files except Node.js compile-cache data in the 1.x and 2.x revisions, whose cross-spawn entries name files from the build's own pnpm store that the package does not install. In cross-spawn 7.0.6, 7.1.0 and 7.1.2, lib/parse.js sets isWin from process.platform === 'win32', and parseNonShell returns the command and arguments unchanged when isWin is false, before the batch-file detection, cmd.exe selection and argument escaping that the fix changes; those functions and the PATHEXT lookup in lib/util/resolveCommand.js are reached only from there, and the options.shell path skips parseNonShell entirely. Every cross-spawn 7.x release, 7.0.0 to 7.1.2, has the same guard. Running the npm cross-spawn 7.0.6 and 7.1.0 parser under Node.js 20 on Linux with the advisory's four command forms returned each command and its arguments unchanged, with no cmd.exe. process.platform is set by the JavaScript runtime's build target, and no setting of mongodb-mcp changes it, so the vulnerable Windows path cannot execute in any build of this owner, whichever cross-spawn version it ships."
     },
     {
       "vulnerability": {
