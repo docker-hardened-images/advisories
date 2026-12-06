@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T10:26:49Z",
-  "version": 8,
+  "last_updated": "2026-12-06T10:37:51Z",
+  "version": 9,
   "statements": [
     {
       "vulnerability": {
@@ -8052,7 +8052,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "GHSA-w3gc-668g-rf8f is a Windows-only flaw: cross-spawn could escape arguments for a regular program when cmd.exe would in fact run a batch file. In cross-spawn, lib/parse.js sets isWin from process.platform === 'win32', and parseNonShell returns the command and arguments unchanged when isWin is false, before any of its Windows handling: resolving the command, deciding whether cmd.exe must run it, the cmd.exe wrapping and the argument escaping the advisory describes. The escape and resolveCommand helpers that the fixes also change are called only from that branch. The fixes, commit d0ead35 for 7.1.1 (https://github.com/moxystudio/node-cross-spawn/pull/196) and commit 4a15965 for 6.0.8 (https://github.com/moxystudio/node-cross-spawn/pull/197), change, apart from tests and the README, only lib/parse.js, lib/util/escape.js and lib/util/resolveCommand.js, and only code that is used inside that branch. Every grist package published for Debian 13 by 2026-12-06 (46 versions, 1.7.17-0 to 1.7.23-2, on each of amd64 and arm64, 92 packages) lists one cross-spawn copy, at usr/lib/grist/node_modules/cross-spawn, whose nine files match the npm cross-spawn 7.0.6 release by MD5 in each package's md5sums list. We searched every distinct .js, .cjs and .mjs file those packages list for the cmd-shim regular expression and the windowsVerbatimArguments assignment from that branch: they occur only in that copy's lib/parse.js. The only one of those files that requires cross-spawn is foreground-child 3.3.0 (its CommonJS and ESM builds, the same in every package), which uses cross-spawn only when process.platform is 'win32' and Node.js's own spawn otherwise. grist is a Linux package, and on Linux process.platform is 'linux'. Run with Node.js 22 on Linux, the npm cross-spawn 7.0.6 release returned the advisory's command forms (a quoted batch-file name, 'npm install', a trailing tab, a PATHEXT in options.env) with their arguments unchanged, passed them to Node.js's spawn that way and never called cmd.exe or its escaping, so no setting or input of the shipped program reaches the vulnerable code. See https://github.com/advisories/GHSA-w3gc-668g-rf8f."
     },
     {
       "vulnerability": {
