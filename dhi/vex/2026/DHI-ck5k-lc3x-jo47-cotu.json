@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T07:49:40Z",
-  "version": 351,
+  "last_updated": "2026-12-06T08:53:56Z",
+  "version": 352,
   "statements": [
     {
       "vulnerability": {
@@ -23053,7 +23053,9 @@
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2010-4756 is a denial of service (CPU and memory consumption) in the glob implementation of the GNU C Library (glibc): crafted glob expressions that match no pathname, such as ones sent in STAT commands to an FTP server, make glob() consume excessive resources (https://security-tracker.debian.org/tracker/CVE-2010-4756, https://bugzilla.redhat.com/show_bug.cgi?id=681681). Debian lists glibc in trixie as unfixed with urgency unimportant, noting that applications using glob need to impose their own limits; this decision does not rest on that. This package does not contain glibc's glob code. Checked the contents of all 77 git-mcp packages published in the DHI Debian repository by 2026-12-06: 2026.7.10-0 to 2026.7.10-5, 2026.8.18-0 to 2026.8.18-2 and 2026.8.31-0 to the current 2026.8.31-29, for amd64 and arm64 (2026.8.31-18 is published for arm64 only, and no debug-symbol packages are published for it). Each holds the Git MCP server Python application in a virtual environment under /usr/lib/git-mcp, with no Python interpreter binary of its own: the environment's python link points to /usr/bin/python3.14, which ships in the separate python-3.14-minimal package (built from the python-3.14 source), and the git program it runs comes from the separate git package. Its ELF files are four Python extension modules in every package, from cffi, cryptography, pydantic-core and rpds-py; all four are shared objects with libc.so.6 in NEEDED and no program interpreter. The only other files that start with #! are eight Python console-script launchers in /usr/lib/git-mcp/bin. A check of the leading bytes of every file found no static archive, no PE or Mach-O file and no zip, wheel, jar, tar, gzip, xz, bzip2 or zstd file, and no package contains a file named like libc.so, libc.a, ld-linux, libpthread, ldd or ldconfig. Each module carries the small crti.o and crtn.o startup objects of the glibc it was linked against, which hold none of the glob code this CVE is about. None of the four modules defines or imports glob, glob64, globfree or globfree64 in its dynamic symbol table, and neither those four names as NUL-terminated strings nor the string 'GNU C Library' occurs in any of them, while every module contains GLIBC_2 symbol-version strings and its PyInit_ entry point. As a control, the same searches on libc.so.6 from the DHI rebuild of Debian libc6 2.41-12+deb13u5, on amd64 and arm64, find 'GNU C Library' and GLIBC_2, find each of the four names once as a NUL-terminated string, and show glob, glob64, globfree and globfree64 defined in its dynamic symbol table. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
