@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T10:34:27Z",
-  "last_updated": "2026-11-26T00:23:48Z",
-  "version": 2,
+  "last_updated": "2026-12-06T15:13:56Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,8 @@
           "@id": "pkg:deb/dhi/rpm@4.20.1%2Bdfsg-3%2Bdhi2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "RPM 4.8.0 and earlier did not clear POSIX file capabilities from an executable file when a package upgrade replaced it or a package removal deleted it, so a local user who had made a hard link to that file kept a copy of the old program with its capabilities. The upstream fix is commit 4d172a194addc49851e558ea390d3045894e3230 (https://github.com/rpm-software-management/rpm/commit/4d172a194addc49851e558ea390d3045894e3230), which makes removeSBITS() in lib/fsm.c drop the capabilities of an executable regular file before it is replaced or deleted; its rpm 4.8.x backport, commit e61d6b1cea27c1cd9aa3143032d96d2e6cdc9830, is in the rpm-4.8.1-release tag, and Fedora shipped the fix as rpm-4.8.1 (https://bugzilla.redhat.com/show_bug.cgi?id=601955). In that bug an RPM maintainer removed the SELinux context part of the description from its scope, because an SELinux context cannot be dropped, only changed, and SELinux only restricts access further (comments 4, 6 and 8). This owner is the DHI rebuild of Debian rpm 4.20.1+dfsg-3. Its lib/fsm.c is byte-identical to the file at the upstream rpm-4.20.1-release tag, none of Debian's patches or DHI's patches changes it, and Debian's build enables capability support (WITH_CAP=ON). In that source removeSBITS() clears the setuid and setgid bits and, for an executable file, calls rpm's cap_set_fileat() helper with a NULL capability set, which opens the file and passes that NULL set to libcap's cap_set_fd(), and both fsmUnlink() and fsmRename() call it first. In librpm.so.10.2.1 of the published librpm10 package, read on amd64 and arm64 with the librpm10-dbgsym debug symbols, removeSBITS calls fchmodat and cap_set_fd, fsmUnlink and fsmRename call removeSBITS, and the library lists libcap.so.2 in its dependencies. The three earlier builds of this owner, no longer in the DHI Debian repository, were built from the same Debian rpm 4.20.1+dfsg-3 source: the first without either of the published build's two DHI patches, the second with one of them and the third with both, and those patches change only tools/rpmbuild.c and tools/rpmuncompress.c, so every build carries the fix and the boundary is the lowest published build. The Debian security tracker lists rpm with no fixed version and urgency unimportant because rpm is not Debian's package manager (https://security-tracker.debian.org/tracker/CVE-2010-2198)."
     }
   ]
 }
