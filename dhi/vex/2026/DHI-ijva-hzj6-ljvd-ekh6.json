@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:00:28Z",
-  "last_updated": "2026-11-19T10:58:32Z",
-  "version": 3,
+  "last_updated": "2026-12-06T14:58:05Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -25,7 +25,9 @@
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-2574 is an out-of-bounds read and invalid free in glib-networking's OpenSSL TLS backend, in the accepted-cas property getter of tls/openssl/gtlsclientconnection-openssl.c, reached when a client using that backend connects to a server that sends a crafted client-CA list (https://gitlab.gnome.org/GNOME/glib-networking/-/issues/228). It is fixed upstream by commit c3c84b269165f2a312d47fa15c5cbc7f8ead7631 (https://gitlab.gnome.org/GNOME/glib-networking/-/commit/c3c84b269165f2a312d47fa15c5cbc7f8ead7631, merge request 269, first released in 2.90.alpha), whose one changed file is that source file. The GnuTLS backend's accepted-cas getter, in tls/gnutls/gtlsclientconnection-gnutls.c, returns references to byte arrays it already holds and calls no i2d function. This owner does not build the OpenSSL backend. Every DHI build of glib-networking is built from Debian's glib-networking 2.80.1-1 source, whose debian/rules passes only -Dinstalled_tests=true to meson; upstream's meson_options.txt for 2.80.1 sets the openssl option to disabled, and with it disabled meson never enters tls/openssl. DHI builds after the first also carry a backport of the upstream fix for CVE-2026-103963, commit 2df47856016fdd3ac7544cc7c899b22819c29c4e (https://gitlab.gnome.org/GNOME/glib-networking/-/commit/2df47856016fdd3ac7544cc7c899b22819c29c4e), whose only change outside tests is to tls/base/gtlssessioncache.c; the backport changes nothing under tls/openssl. The Debian tracker lists this CVE as unimportant, noting that the OpenSSL backend is disabled by default upstream and in Debian (https://security-tracker.debian.org/tracker/CVE-2026-2574), and Red Hat reports its glib-networking packages not affected because the backend is not built (https://access.redhat.com/security/cve/CVE-2026-2574). We inspected the DHI rebuild of Debian 2.80.1-1 now published in the DHI Debian repository: its seven binary packages on each of amd64 and arm64, the -dbgsym packages included (13 .deb files, since glib-networking-common is one architecture-independent file, holding 278 regular files in all). Its GIO modules are libgiognutls.so, libgiolibproxy.so and libgiognomeproxy.so (there is no libgioopenssl.so), and the dynamic section of libgiognutls.so lists libgnutls.so.30 and no OpenSSL library among its needed libraries on both architectures. A byte search of every regular file in those packages, with gzip-compressed files also decompressed, finds none of gtlsclientconnection-openssl, g_tls_client_connection_openssl, GTlsClientConnectionOpenssl, GTlsBackendOpenssl, i2d_X509_NAME, libssl.so or libcrypto.so. As a positive control, the same search finds the GnuTLS counterparts of the first four names (gtlsclientconnection-gnutls, g_tls_client_connection_gnutls, GTlsClientConnectionGnutls and GTlsBackendGnutls) in libgiognutls.so and its debug file on both architectures, and finds i2d_X509_NAME, libssl.so and libcrypto.so in libssl.so.3 from Debian's libssl3t64 3.5.10-1~deb13u1 package for amd64. Earlier DHI builds, no longer published, were built from the same Debian source with the same meson configuration and could not be re-inspected."
     }
   ]
 }
