@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T18:26:52Z",
-  "last_updated": "2026-11-30T23:19:51Z",
-  "version": 3,
+  "last_updated": "2026-12-06T08:15:47Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -34,27 +34,13 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libusb-1.0@2:1.0.28-1%2Bdeb13u0%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-23679"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-4aq6-jf4j-khue-6x74",
-        "aliases": [
-          "CVE-2026-23679"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libusb-1.0@2:1.0.28-1%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-23679"
+      "status": "fixed",
+      "status_notes": "libusb before 1.0.30 can dereference a NULL endpoint array after parsing a malformed configuration descriptor: when an interface descriptor claims bNumEndpoints greater than zero and is followed by a class-specific descriptor whose bLength exceeds the bytes remaining, parse_interface() in libusb/descriptor.c returns before it allocates the endpoint array, so a caller that walks the endpoints reported by libusb_get_config_descriptor() or libusb_get_active_config_descriptor() reads through a NULL pointer (https://github.com/libusb/libusb/issues/1813). The upstream fix is commit https://github.com/libusb/libusb/commit/bc0886173ea15b8cc9bba2918f58a97a7f185231, first released in libusb 1.0.30 (https://github.com/libusb/libusb/releases/tag/v1.0.30); its parse_interface() change resets bNumEndpoints to 0 on that early return. Commit 578ab76b4c434f8b204137ab6d7310689c7a9704, which OSV also lists, adds a fuzzer and regression inputs under tests/fuzz and otherwise only bumps libusb/version_nano.h. Debian 13 ships libusb 1.0.28 without the fix and lists the CVE as no-dsa for trixie (https://security-tracker.debian.org/tracker/CVE-2026-23679). The DHI rebuild of Debian 2:1.0.28-1 carries the libusb/descriptor.c changes of bc0886173 as a backport. Checked against the shipped packages: a test program calls libusb_set_option() with LIBUSB_OPTION_NO_DEVICE_DISCOVERY, libusb_init(), libusb_wrap_sys_device() on a file holding a device descriptor and a 20-byte configuration descriptor of this shape (an interface with bNumEndpoints 1, then a class-specific descriptor declaring bLength 255 with two bytes left), with the usbfs ioctls stubbed, and libusb_get_config_descriptor(), then walks the reported endpoints. With libusb-1.0.so.0.5.0 from libusb-1.0-0 on amd64 and arm64, and with libusb-1.0.a from libusb-1.0-0-dev on amd64, the interface reports bNumEndpoints 0 and the program completes; with Debian's unpatched libusb-1.0-0 2:1.0.28-1 on both architectures it reports bNumEndpoints 1 with a NULL endpoint array and the program crashes with a segmentation fault. As of 2026-12-05 this is the only build of this source that the DHI Debian repository publishes."
     }
   ]
 }
