@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T04:33:48Z",
-  "version": 2,
+  "last_updated": "2026-12-06T08:31:57Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -848,7 +848,9 @@
           "@id": "pkg:deb/dhi/airflow@3.4.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-144342 (GHSA-jcqr-c9r9-vgjh, https://github.com/advisories/GHSA-jcqr-c9r9-vgjh) is a Windows-only issue in the filelock Python library: on Windows, a local account with read access to a shared StrictSoftFileLock claims directory can delay a later acquisition beyond its timeout, when an aged private record left by an interrupted acquisition is in that directory. The CVE record lists filelock versions before 4.3.0 and the GitHub advisory names 4.2.12 as the version confirmed affected. The fix (https://github.com/tox-dev/filelock/pull/1045, commit https://github.com/tox-dev/filelock/commit/856b39c59e8dd6c85ef381927b8a76d369c108e5, released in 4.3.0) explains that on Windows closing a delete handle can wait indefinitely for another process's read-handle oplock; in src/filelock/_strict.py it wraps the removal of an aged private record in _reclaim_private_record in a check that sys.platform is not win32, so Windows now leaves such records in place, while on Linux 4.3.0 runs the same removal code as earlier releases. We read the installed-file list (the md5sums in the control archive) of every airflow build published in the DHI Debian repository by 2026-12-05, 3.3.0-0 to 3.4.0-19, 60 revisions on each of amd64 and arm64. Builds 3.3.0-0 to 3.4.0-0 install no filelock files, although their lists include airflow's own files. From 3.4.0-1 every build installs the filelock package into the airflow environment, 4.2.6 in 3.4.0-1 to 3.4.0-5 and 4.2.7 in 3.4.0-6 to 3.4.0-19, and every Python source file of that package has the same MD5 digest as in the upstream filelock 4.2.6 or 4.2.7 wheel on PyPI (only its install metadata and some bytecode cache files differ); filelock/_strict.py is the same file in both releases. In that code the private-record removal runs on every platform through os.unlink, which on Linux removes the directory entry without waiting for other processes that hold the file open. Running the advisory's scenario on Linux with the filelock 4.2.7 wheel and Python 3.14, with an aged private record in the claims directory and a second process holding a read handle open on it, a new StrictSoftFileLock with a one-second timeout acquired in about 2 milliseconds and removed the record. CPython on Linux never reports sys.platform as win32, so the Windows delete behaviour this advisory is about is not reached by the packaged Linux program. Builds from 3.4.0-1 also install msal_extensions/filelock.py and ray/air/_internal/filelock.py, which are modules of the msal-extensions and Ray projects, not part of the filelock package."
     },
     {
       "vulnerability": {
