@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-06T00:27:37Z",
-  "version": 3,
+  "last_updated": "2026-12-06T03:46:27Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -5326,7 +5326,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-144291 (GHSA-c6wh-w8c3-cv3g, https://github.com/isaacs/node-glob/security/advisories/GHSA-c6wh-w8c3-cv3g) is in the ignore option of the glob npm package: for an ignore pattern that starts with a slash, the Ignore class pastes the escaped root or cwd path into a new glob string, and minimatch's escape() leaves { and } unescaped unless magicalBraces is set, so a root or cwd path that contains braces is brace-expanded when the string is parsed again, the ignore rule no longer matches the real path, and files meant to be excluded are returned. The advisory lists glob up to 14.0.5 as affected and 14.0.6 as fixed; the fix, commit https://github.com/isaacs/node-glob/commit/17cb20749bc65a64ec44d40de2736cc587564866, adds magicalBraces: true to that escape() call in src/ignore.ts (and applies braceExpandMax to ignore patterns). The code it fixes was added by commit https://github.com/isaacs/node-glob/commit/d8b40c210067cbdc29cfb6615e5a750f2106ba86 ('handle root in platform-independent way, for ignores and patterns'), which is in the v13.0.6 to v14.0.0 comparison on GitHub and so was first released in glob 14.0.0. In the npm releases of glob we read from before it (7.2.3, 10.5.0, 11.0.0, 11.0.3, 11.1.0, 12.0.0, 13.0.0 and 13.0.6), ignore patterns are compiled with minimatch from the pattern text alone and matched against each path, and no root or cwd path is ever turned into a pattern: in 10.5.0 to 13.0.6 the Ignore class takes no root option, calls no escape() and matches patterns that start with a slash against each path's full path (dist/commonjs/ignore.js), and in 7.2.3 the ignore patterns are matched against the path in common.js. We read the trixie package index of the DHI Debian repository on 2026-12-05: it publishes 46 grist builds, 1.7.17-0 through 1.7.23-2, each for amd64 and arm64 (92 packages), and no other binary package for this owner. The file list and MD5 sums in the control archive of all 92 packages show the same five glob copies in every package, each identical file for file to an npm release: glob 10.5.0 (65 files) at /usr/lib/grist/node_modules/typeorm/node_modules/glob and /usr/lib/grist/node_modules/zip-stream/node_modules/glob, and glob 7.2.3 (6 files) at /usr/lib/grist/node_modules/archiver-utils/node_modules/glob, /usr/lib/grist/node_modules/browserify/node_modules/glob and /usr/lib/grist/node_modules/rimraf/node_modules/glob. No package lists any other path ending in node_modules/glob. We also fully unpacked 14 of the packages, each checked against its index checksum: 1.7.17-1, 1.7.20-9, 1.7.21-4, 1.7.21-9, 1.7.22-3 and 1.7.23-2 for amd64, and 1.7.17-6, 1.7.19-6, 1.7.20-10, 1.7.21-0, 1.7.21-3, 1.7.21-8, 1.7.22-1 and 1.7.22-9 for arm64, which between them hold every distinct .js, .cjs and .mjs file (by MD5) of all 92 packages. We searched every file in them, and every member of the zip, wheel, gzip and tar archives they contain, for slashRoot, the name of the field that holds the escaped root in the Ignore class of glob 14.0.0, 14.0.5 and 14.0.6 (it occurs in each of those npm releases, three times in the minified dist/commonjs/index.min.js of 14.0.5, and in none of the earlier releases listed above); it occurs in no file. The same search finds the opening comment of glob 10.5.0's ignore.js (dist/commonjs and dist/esm) in the typeorm and zip-stream copies of every unpacked package. So no published grist build contains the vulnerable ignore code. The Debian security tracker lists Debian's own node-glob packages as vulnerable with no fixed version (https://security-tracker.debian.org/tracker/CVE-2026-144291); this decision rests on the code grist ships, not on that listing."
     },
     {
       "vulnerability": {
