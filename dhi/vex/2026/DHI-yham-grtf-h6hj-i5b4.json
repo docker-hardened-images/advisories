@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-06T14:44:48Z",
-  "version": 1,
+  "last_updated": "2026-12-06T15:33:50Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -45,7 +46,9 @@
           "@id": "pkg:deb/dhi/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-145576: zipfileGetEntry() in SQLite's zipfile extension copied a ZIP entry's file name with sqlite3_mprintf('%.*s'), which stops at the first NUL byte, but kept the full name length read from the archive. When such an archive is modified through the zipfile virtual table and committed, zipfileSerializeCDS() copies that full length from the shorter buffer, so up to 64 KiB of adjacent heap memory is written into the rewritten archive. The CVE record lists SQLite 3.23.0 before 3.53.2 as affected (https://www.cve.org/CVERecord?id=CVE-2026-145576). The fix replaces that copy in zipfileGetEntry() with one that keeps every byte of the name: https://github.com/sqlite/sqlite/commit/b8c5fe2c19fba0768eeae34a228c3b253fb039b8 (released in 3.53.2) and https://github.com/sqlite/sqlite/commit/1cd9eb3811e48f7e01474608500b789e5b8bf6bc (released in 3.54.0). Debian lists trixie's sqlite3 3.46.1-7+deb13u2 as vulnerable, fixed in 3.53.2-1 in unstable (https://security-tracker.debian.org/tracker/CVE-2026-145576). The packaged source, SQLite 3.46.1 with Debian's patches and the upstream fixes DHI backports, still has the unfixed sqlite3_mprintf call in zipfileGetEntry(); none of those patches changes it. We checked every package built from the sqlite3 source for Debian 13 in the DHI Debian repository: five DHI rebuilds of Debian 3.46.1-7+deb13u2, each on amd64 and arm64, debug-symbol packages included, each verified against its index checksum. /usr/bin/sqlite3 in the sqlite3 package compiles the zipfile extension in all ten of those programs: each contains the zipfile_cds string, and its matching debug symbols (same build ID) define zipfileGetEntry (as zipfileGetEntry.constprop.0), zipfileUpdate, zipfileCommit and zipfileSerializeCDS. A byte search finds neither zipfile_cds nor zipfileSerializeCDS in libsqlite3.so.0, libsqlite3.a, the csv and icu extensions, the Tcl binding, lemon, the sqlite3-tools programs or their debug symbols, while the same search finds SQLite's or lemon's own name in each of those files. On each of the five amd64 builds, we opened a ZIP archive whose one entry is named 'a', a NUL byte and 200 'B' bytes through the zipfile virtual table in the sqlite3 shell and inserted a new entry; the rewritten archive's central directory gives that entry a 202-byte name whose bytes after the NUL are other heap memory (193 to 195 of the 200 bytes differ), so the shell is affected. The arm64 builds were not run; they carry the same functions by the symbol check above. Applications that only link libsqlite3 do not get the zipfile extension from this package."
     }
   ]
 }
