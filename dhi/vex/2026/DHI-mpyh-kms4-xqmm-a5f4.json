@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:15:27Z",
-  "last_updated": "2026-11-30T23:20:34Z",
-  "version": 2,
+  "last_updated": "2026-12-06T07:47:58Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,27 +17,14 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/duktape@2.7.0-2%2Bdeb13u0%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-12216"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-mpyh-kms4-xqmm-a5f4",
-        "aliases": [
-          "CVE-2026-12216"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/duktape@2.7.0-2%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-12216"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Duktape's bytecode loader, duk_load_function in duk_api_bytecode.c, checks the remaining input length only with debug assertions, so a crafted bytecode buffer whose count_instr field claims more instructions than the buffer holds makes it read past the end of the heap allocation; a public reproducer is at https://github.com/hmKunlun/compileOOB/blob/main/api_bytecode.md. No upstream fix has been released: the latest Duktape release is still 2.7.0, the CVE record says the vendor did not respond, and Debian lists the issue unfixed in every release (no-DSA for trixie, Debian bug 1140485): https://security-tracker.debian.org/tracker/CVE-2026-12216. The DHI duktape package rebuilds Debian's 2.7.0-2 source without changes to this code. In the published duktape 2.7.0-2 packages for amd64 and arm64, the installed duk_config.h defines DUK_USE_BYTECODE_DUMP_SUPPORT and leaves DUK_USE_ASSERTIONS undefined; libduktape.so.207 exports duk_load_function and carries the loader's 'invalid bytecode' error text, which is compiled only when bytecode loading is enabled, and neither it nor the duk program, which embeds its own copy of the engine, contains assertion-failure text. duktape-dev also ships the duktape.c amalgamation with the same unchecked loader. The loader's source comment leaves it to callers to load only trusted bytecode; that limits safe use but does not remove the code path, so any application that passes attacker-supplied bytecode to duk_load_function reaches the out-of-bounds read."
     }
   ]
 }

@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:14:30Z",
-  "version": 1,
+  "last_updated": "2026-12-06T07:47:54Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -18,9 +19,9 @@
           "@id": "pkg:deb/dhi/libvmdk@20240510-1%2Bdeb13u0%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-123269"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "This owner is the DHI build of Debian's libvmdk 20240510-1 source package (libvmdk1, libvmdk-dev, libvmdk-utils, python3-libvmdk and their debug-symbol packages). One revision is published, on amd64 and on arm64. Its library code is upstream libvmdk 20240510, which has the unguarded check: in libvmdk/libvmdk_descriptor_file.c, libvmdk_descriptor_file_read_header removes a closing quote from a descriptor identifier=value line without checking that value_length is still greater than the value's start offset (line_string_segment_index). For an empty quoted value the closing-quote check matches the opening quote itself, value_length drops below the value's start offset, and the subtraction that follows wraps it to a huge length that the parser then uses as the value's size, an out-of-bounds read (https://github.com/libyal/libvmdk/issues/41). libvmdk_descriptor_file_read_change_tracking_file and libvmdk_descriptor_file_read_disk_database have the same unguarded check. Neither Debian's two patches nor the DHI build change that file. The libvmdk.so.1 shipped for both architectures names libvmdk_descriptor_file_read_header in its error messages and the debug-symbol package lists it. Opening a VMDK with the library reads its descriptor through this function, so any program or Python script that opens an untrusted VMDK with libvmdk, such as vmdkinfo or pyvmdk, can reach the bug. The upstream fix is commit https://github.com/libyal/libvmdk/commit/175d3fc0a0b961f362f16e7560a6169d7213e16b (2026-10-25), which adds the length check in all three functions. As of 2026-12-05 no upstream release carries it: the newest release, 20260714, predates it. Debian lists the CVE as unfixed in trixie and marks it no-DSA (minor issue), Debian bug 1153371: https://security-tracker.debian.org/tracker/CVE-2026-123269. Every published build of this owner is affected until a build carries the fix."
     }
   ]
 }
