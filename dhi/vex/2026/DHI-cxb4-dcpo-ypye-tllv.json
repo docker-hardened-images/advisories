@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-06T08:59:58Z",
-  "version": 346,
+  "last_updated": "2026-12-06T10:01:54Z",
+  "version": 347,
   "statements": [
     {
       "vulnerability": {
@@ -18670,6 +18670,9 @@
         },
         {
           "@id": "pkg:deb/dhi/filesystem-mcp@2026.8.31-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/filesystem-mcp@2026.8.31-7?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -23054,7 +23057,9 @@
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010024 is a report that the GNU C Library (glibc) reuses the stacks of finished threads and their malloc heaps from caches, so an attacker who leaks the address of a finished thread's stack or heap can predict where a later thread's stack or heap will be, which weakens ASLR: https://sourceware.org/bugzilla/show_bug.cgi?id=22852 (open; a glibc maintainer flagged it as a request for additional hardening, not a security bug), https://security-tracker.debian.org/tracker/CVE-2019-1010024 (glibc unfixed in every Debian release, urgency unimportant); this decision does not rest on that. This package does not contain glibc's C library, its thread library or its dynamic loader. Checked the contents of all 77 git-mcp packages published in the DHI Debian repository by 2026-12-06: 2026.7.10-0 to 2026.7.10-5, 2026.8.18-0 to 2026.8.18-2 and 2026.8.31-0 to the current 2026.8.31-29, 38 for amd64 and 39 for arm64 (2026.8.31-18 is published for arm64 only, and no debug-symbol packages are published for it). Each holds the Git MCP server Python application in a virtual environment under /usr/lib/git-mcp, with no Python interpreter binary of its own: the environment's python link points to /usr/bin/python3.14, which ships in the separate python-3.14-minimal package (built from the python-3.14 source and pulled in through this package's python-3.14 dependency), and the git program it runs comes from the separate git package. Its ELF files are four Python extension modules in every package, from cffi, cryptography, pydantic-core and rpds-py. All four are shared objects with libc.so.6 in NEEDED; none lacks it and none has a program interpreter. The other executable files are eight Python console-script launchers in /usr/lib/git-mcp/bin. A check of the leading bytes of every file found no static archive, no PE or Mach-O file and no zip, wheel, jar, tar, gzip, xz, bzip2 or zstd file, and no package contains a file named like libc.so, libc.a, ld-linux, libpthread, ldd or ldconfig. The symbol tables of the cffi, cryptography and rpds-py modules define _init and _fini, from the small crti.o and crtn.o startup objects of the glibc they were linked against, which hold none of the thread-stack or heap cache code this CVE is about (the pydantic-core module is stripped and has only its dynamic symbol table). The rpds-py module also defines stat64 and fstat64, and the rpds-py and pydantic-core modules import __xstat64 and __fxstat64 from libc.so.6: those two definitions are the small stat wrappers from glibc's libc_nonshared.a link-time library (each only places its arguments and a stat version number and then jumps to __xstat64 or __fxstat64), which likewise hold none of the thread-stack or heap cache code. None of the modules defines pthread_create or malloc, the functions whose stack and heap caches the report describes; every module imports malloc, and the cryptography module also imports pthread_create, as undefined dynamic symbols that glibc's libc.so.6 defines. The strings 'GNU C Library', stack_cache_size and arena_max occur in none of the modules, while every one of them carries GLIBC_2 symbol-version strings and its PyInit_ entry point. As a positive control, the same searches on the DHI rebuild of Debian libc6 2.41-12+deb13u5 in the DHI Debian repository, for amd64 and arm64, find 'GNU C Library' once and GLIBC_2 in its libc.so.6, whose dynamic symbol table defines pthread_create and malloc, and stack_cache_size and arena_max once each in its dynamic loader, where they name the glibc.pthread.stack_cache_size and glibc.malloc.arena_max tunables that size these caches. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -38454,6 +38459,9 @@
         },
         {
           "@id": "pkg:deb/dhi/memory-mcp@2026.8.31-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/memory-mcp@2026.8.31-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
