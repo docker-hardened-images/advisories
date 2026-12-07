@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-07T14:02:24Z",
-  "version": 364,
+  "last_updated": "2026-12-07T14:05:57Z",
+  "version": 365,
   "statements": [
     {
       "vulnerability": {
@@ -39147,7 +39147,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.3-mongosh@8.3.8-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010022 reports that the stack protector of the GNU C Library (glibc) can be bypassed through glibc's thread implementation (nptl) by an attacker who already has a stack buffer overflow to exploit; the CVE record quotes upstream as treating it as a non-security bug: https://www.cve.org/CVERecord?id=CVE-2019-1010022, https://sourceware.org/bugzilla/show_bug.cgi?id=22850. Debian lists glibc as unfixed, urgency unimportant: https://security-tracker.debian.org/tracker/CVE-2019-1010022. The code the report concerns is glibc's own thread and stack-guard setup, which ships in glibc's shared C library and dynamic loader. This owner contains neither. Checked on 2026-12-05 against the Debian 13 indexes of the DHI Debian repository: mongodb-8.3-mongosh is published as 37 revisions, 8.3.8-0 to 8.3.17-19, all for amd64 (37 .deb files; the arm64 index lists none), with no debug-symbol package. The md5sums list of each of the 37 packages names one file, /usr/bin/mongosh, and the 37 lists give six distinct checksums for it; one package for each checksum (8.3.8-0, 8.3.13-1, 8.3.13-3, 8.3.13-6, 8.3.17-1 and 8.3.17-19) was unpacked, and its file matched its list. Each of the six files is an unstripped x86-64 ELF executable whose program interpreter is /lib64/ld-linux-x86-64.so.2 and whose NEEDED entries are libz.so.1, libcrypto.so.3, libssl.so.3, libdl.so.2, libresolv.so.2, libm.so.6, libgcc_s.so.1, libpthread.so.0, libc.so.6 and ld-linux-x86-64.so.2 (8.3.8-0 lists libresolv.so.2 before libdl.so.2); none of those libraries is in this package. Its newest glibc symbol version reference is GLIBC_2.17, its .comment section names GCC 4.8.5 (Red Hat 4.8.5-16) and GCC 12.4.0, and it carries the small startup objects (crt1.o, crti.o, crtn.o) and libc_nonshared.a helpers of the glibc it was linked against, whose _start hands control to __libc_start_main; they hold none of the thread-creation or stack-guard setup code this CVE is about. Its full symbol table defines main but none of pthread_create, __libc_start_main or _dl_allocate_tls, and neither its full nor its dynamic symbol table names any symbol starting with __stack_chk. Its dynamic symbol table imports __libc_start_main from libc.so.6 and pthread_create from libpthread.so.0; in Debian 13's glibc 2.41, libpthread.so.0 defines no function other than __libpthread_version_placeholder, and pthread_create is defined in libc.so.6. A byte search of each file finds 'GNU C Library' 0 times, finds the ELF magic only at the start of the file and three times inside its .text code section, finds no zip, ar or Mach-O signature and no MZ header that leads to a PE signature, and finds one gzip stream, in .rodata, 2,004 bytes that inflate to 419,864 bytes of data with no file signature in them. As a positive control, the same searches on the DHI rebuild of Debian 13's libc6 2.41-12+deb13u5 find 'GNU C Library' in its libc.so.6, find pthread_create, __libc_start_main and __stack_chk_fail defined in that libc.so.6's dynamic symbol table, and find _dl_allocate_tls defined in its dynamic loader. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner. The mongodb-8.3 and mongodb-8.3-tools packages built from the same source are not part of this owner either."
     },
     {
       "vulnerability": {
