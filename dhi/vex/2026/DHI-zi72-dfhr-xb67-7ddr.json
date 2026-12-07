@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "version": 1,
+  "last_updated": "2026-12-07T20:03:43Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Binutils CVE-2026-6846 is sourceware PR ld/34049 (https://sourceware.org/bugzilla/show_bug.cgi?id=34049): xcoff_link_add_symbols in bfd/xcofflink.c sizes its reloc_info array by the input file's section count, but indexes it by section target_index, which can exceed that count because BFD's XCOFF reader can remove sections, so a crafted XCOFF object file given to the linker makes it write past the end of a heap buffer. The fix, commit 7a089e0302382f4d4e077941156e1eaa68d01393 (https://sourceware.org/git/gitweb.cgi?p=binutils-gdb.git;h=7a089e0302382f4d4e077941156e1eaa68d01393), sizes the array by the highest target_index and was first released in binutils 2.47. Debian lists its trixie binutils 2.44-3 as vulnerable, with the issue rated unimportant and no fixed trixie version (https://security-tracker.debian.org/tracker/CVE-2026-6846). This owner is built from Debian's binutils 2.44-3 source. The binutils-source package of both builds published in the DHI Debian repository on 2026-12-07 (the two DHI rebuilds of Debian binutils 2.44-3) carries the same bfd/xcofflink.c, in which xcoff_link_add_symbols still sizes reloc_info as abfd->section_count + 1; the DHI backport of the PR 34053 fix (CVE-2026-15003), which adds aux-entry checks to the same function, does not change that allocation. A byte search of the ELF files and static archives in every non-debug, non-documentation binary package of both builds on amd64 and arm64 finds the message that xcoff_link_add_symbols prints for missing symbol aux entries once in the BFD library of binutils-multiarch, binutils-powerpc-linux-gnu and binutils-powerpc64le-linux-gnu (amd64 and arm64) and binutils-powerpc64-linux-gnu (amd64 only, the only architecture it is published for), and in none of the other BFD libraries or archives. The amd64 powerpc64le-linux-gnu-ld.bfd of both builds, run from the extracted packages, lists aixcoff-rs6000, aixcoff64-rs6000 and aix5coff64-rs6000 among its supported targets, and in the shipped source the linker adds an XCOFF input object's symbols through xcoff_link_add_symbols, which allocates reloc_info for an object file whatever the output format (the output format only decides whether XCOFF-specific output sections are created first). Binutils maintainers treat linker input as trusted (comments on https://bugzilla.redhat.com/show_bug.cgi?id=2460006), but a link of an untrusted XCOFF object file with these packages reaches the unfixed code, so every published build of this owner is affected until a build carries the upstream fix."
     }
   ]
 }
