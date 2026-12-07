@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-07T14:02:24Z",
-  "version": 361,
+  "last_updated": "2026-12-07T15:37:47Z",
+  "version": 362,
   "statements": [
     {
       "vulnerability": {
@@ -17097,6 +17097,9 @@
         },
         {
           "@id": "pkg:deb/dhi/elasticsearch-8.19@8.19.26-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/elasticsearch-8.19@8.19.26-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -17171,6 +17174,9 @@
         },
         {
           "@id": "pkg:deb/dhi/elasticsearch-9.5@9.5.7-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/elasticsearch-9.5@9.5.7-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26905,7 +26911,9 @@
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 is a report against the GNU C Library (glibc): when a thread created with pthread_create first calls malloc, glibc's allocator creates a new heap for it in new_heap (malloc/arena.c) whose address is aligned to the maximum heap size (64 MiB on x86-64 in the report), so the heap address can be guessed, which weakens address space layout randomization (ASLR). The upstream report, https://sourceware.org/bugzilla/show_bug.cgi?id=22853 ('Heap address of pthread_create thread is aligned.', component nptl), is still open and unconfirmed; glibc's maintainers flagged it as hardening rather than a security bug, and the CVE record quotes the vendor's position that an ASLR bypass by itself is not a vulnerability. Debian lists glibc 2.41-12+deb13u5 in trixie as unfixed with urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2019-1010025); this decision does not rest on that rating, but on the package contents below. This package does not contain glibc's malloc or thread-creation code. We read the trixie package indexes of the DHI Debian repository on 2026-12-06: they publish 46 grist builds, 1.7.17-0 through the current 1.7.23-2, each for amd64 and arm64 (92 packages), and no other binary package for this owner (no debug-symbol package). We downloaded all 92 packages, checked each against its index checksum, unpacked them and recursed into every ar, zip, wheel, gzip and tar file inside them. Each package holds the Grist application under /usr/lib/grist (its Node.js code, node_modules, static web assets and Python sandbox, including a Pyodide sandbox) and Python modules under /usr/lib/python3.13/site-packages. Its native code is: dynamically linked ELF files, 10 per package up to 1.7.19-4 and 11 from 1.7.19-5 on, on each architecture: Node.js add-ons (the SQLite binding built for @gristlabs/sqlite3, two copies; the prebuilt @napi-rs/nice add-ons, a glibc variant linked against libc.so.6 and a musl variant linked against the musl C library's libc.so; on amd64 the four prebuilt @msgpackr-extract add-ons, two glibc variants linked against libc.so.6 and two musl variants linked against the musl libc.so; on arm64 the two prebuilt musl @msgpackr-extract variants and, in place of the glibc variants, two copies of a locally built msgpackr-extract add-on linked against libc.so.6), the lazy-object-proxy Python extension, which links against libc.so.6, and the Deno 2.6.3 program used by the Pyodide sandbox, which uses the system dynamic loader and links against libc.so.6 (one copy in every build and a second identical copy from 1.7.19-5 on); relocatable object files left from building the add-ons (7 per package on amd64 and 8 on arm64); and four static archives, each holding one member, the SQLite amalgamation object sqlite3.o or an empty placeholder object nothing.o. No package holds a PE or Mach-O file, and no installed file in any of the 92 packages is named ldd or has a name starting with libc., libpthread, ld-linux, ld.so or ld-musl (the only installed file names containing libc are the two detect-libc.js modules in every package and, on amd64, the msgpackr-extract add-ons node.abi115.glibc.node and node.napi.glibc.node), and in 1.7.23-2 for amd64 and arm64 the same holds for every symbolic link and every file inside a bundled archive. We read the dynamic and regular symbol tables of every ELF file and archive member: none defines malloc, __libc_malloc or pthread_create. The SQLite binding and SQLite objects, the @napi-rs/nice add-ons and the Deno program import malloc, pthread_create or both as undefined symbols, to be resolved from the C library at load time, and the Deno program also imports __libc_start_main, which its startup code calls. The glibc allocator's messages 'malloc(): corrupted top size' and 'corrupted double-linked list' and its assertion text 'heap->ar_ptr' occur in no file of any package, including files inside archives and the two WebAssembly module files, and the string GNU C Library occurs in no ELF file. The two WebAssembly module files are the Pyodide 0.28.1 runtime (pyodide.asm.wasm, CPython compiled to WebAssembly with Emscripten) and the lazy-object-proxy extension inside a Pyodide wheel; the name pthread_create in pyodide.asm.wasm and pyodide.asm.js belongs to Emscripten's own C library, not to glibc. The JavaScript files of every package also embed WebAssembly modules as base64 text (the QuickJS engine in @tootallnate/quickjs-emscripten's emscripten-module.WASM_RELEASE_SYNC.js, repeated in its source map; undici's llhttp and llhttp_simd HTTP parsers in llhttp-wasm.js and llhttp_simd-wasm.js; and an 83-byte helper module in Pyodide's pyodide.js and pyodide.mjs); in 1.7.17-0 and 1.7.23-2, for amd64 and arm64, once decoded, they contain none of pthread_create, GNU C Library, 'malloc(): corrupted top size', 'corrupted double-linked list' or 'heap->ar_ptr'. The string GNU C Library occurs only in eight files in each package, counting files inside wheels: four license texts, python-dateutil's tz module (its source and two compiled copies) and the detect-libc JavaScript module, which checks which C library a system uses. As a control, the same byte search over libc.so.6 in the current libc6 packages of the DHI Debian repository for amd64 and arm64 (the DHI rebuild of Debian's glibc 2.41-12+deb13u5) finds GNU C Library, 'malloc(): corrupted top size', 'corrupted double-linked list' and 'heap->ar_ptr', and the same symbol read shows that library defining malloc, __libc_malloc and pthread_create. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and the glibc packages are assessed on their own."
     },
     {
       "vulnerability": {
@@ -50404,6 +50412,9 @@
         },
         {
           "@id": "pkg:deb/dhi/supabase-storage@1.104.5-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/supabase-storage@1.104.5-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/supabase-storage@1.74.1-0?distro=dhi-13"
