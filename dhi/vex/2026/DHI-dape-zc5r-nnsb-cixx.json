@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:34Z",
-  "last_updated": "2026-12-07T15:56:37Z",
-  "version": 178,
+  "last_updated": "2026-12-07T20:07:39Z",
+  "version": 182,
   "statements": [
     {
       "vulnerability": {
@@ -292,7 +292,9 @@
           "@id": "pkg:deb/dhi/airflow@3.4.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5450 is a one-byte heap buffer overflow in the scanf family of functions of the GNU C Library (glibc) 2.7 to 2.43: a %mc conversion with an explicit width greater than 1024 makes the buffer growth in __vfscanf_internal allocate one byte too few (https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0009, https://sourceware.org/bugzilla/show_bug.cgi?id=34008, https://security-tracker.debian.org/tracker/CVE-2026-5450, fix https://sourceware.org/git/?p=glibc.git;a=commit;h=839898777226a3ed88c0859f25ffe712519b4ead, fixed in Debian 13 by glibc 2.41-12+deb13u4). That code is part of glibc's shared C library, libc.so.6. The DHI Debian repository publishes 61 airflow versions for Debian 13 on 2026-12-07, 3.3.0-0 to 3.4.0-20, each for amd64 and arm64 (122 package files, all named airflow with no Source: field and no debug-symbol packages). The md5sums manifest of every one of those 122 packages, which lists every file the package installs, names no file called libc.so.6, libc.so, libc.a, libc_nonshared.a, ld-linux-x86-64.so.2, ld-linux-aarch64.so.1, libresolv.so.2 or libm.so.6, no crt1.o, crti.o or crtn.o, and no gconv module. We also unpacked every file of the amd64 and arm64 packages of 3.3.0-0, 3.4.0-19 and 3.4.0-20 and recursed into the wheel and jar files they bundle; the package holds no Python interpreter. In both 3.3.0-0 packages the only native code is 27 ELF files, Python extension modules that each list the system libc.so.6 as a dynamic dependency. The 3.4.0-19 and 3.4.0-20 packages also carry NumPy, SciPy, Ray and other native libraries and hold 409 ELF files on amd64 and 405 on arm64; all but 15 list libc.so.6 as a dependency, among them the py-spy program. Of those 15, seven are NumPy and SciPy extension modules with no libc.so.6 entry of their own (four list no library at all, numpy.linalg lapack_lite lists only the bundled OpenBLAS, and scipy.integrate _test_multivariate and _dop list libm.so.6, with _dop on amd64 also listing the dynamic loader), which are loaded into the Python interpreter, and eight are the JNA dispatch libraries for FreeBSD, OpenBSD and Solaris inside Ray's ray_dist.jar, built for those systems. These packages also carry NumPy's static archives libnpymath.a and libnpyrandom.a, whose nine members are NumPy's own math and random-distribution objects; 31 native Windows PE files with no .NET CLR header (the launcher .exe files of distlib, of setuptools and of the pip and setuptools wheels that virtualenv embeds, and JNA's three Windows jnidispatch.dll files); and JNA's two macOS (Mach-O, fat) jnidispatch libraries. In these six unpacked packages no ELF file is statically linked; the three in each 3.4.0-19 and 3.4.0-20 package that have a program interpreter, py-spy and Ray's raylet and gcs_server programs, name glibc's dynamic loader, which this package does not ship; and no file is named like a glibc library. A byte search of every file, archive members included, counting occurrences (grep -a -o -F | wc -l), finds __vfscanf_internal and 'Fatal glibc error' 0 times in each of the six unpacked packages, and finds 'GNU C Library' only in text: twice in python-dateutil's dateutil/tz/tz.py and twice in its compiled tz.cpython-313.pyc (a docstring that links to glibc's manual page on the TZ variable) in all six, and once each in the paramiko and mysql-connector-python license files and in ray_dist.jar's META-INF/LGPL2.1 in the 3.4.0-19 and 3.4.0-20 packages; no ELF file contains it. As a control, the same byte search finds __vfscanf_internal once, 'GNU C Library' once (in its version banner) and 'Fatal glibc error' 7 times in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5, on amd64 and on arm64. For the file names above, the DHI rebuild of Debian glibc 2.41-12+deb13u5 ships libc.so.6, libresolv.so.2, libm.so.6, 253 gconv modules and the dynamic loader (ld-linux-x86-64.so.2 on amd64, ld-linux-aarch64.so.1 on arm64) in libc6, and libc.a, libc.so, libc_nonshared.a, crt1.o, crti.o and crtn.o in libc6-dev, on each architecture. This package does not contain glibc's shared C library, where the scanf code this CVE is about lives. Its extension modules built with GCC carry the small crti.o and crtn.o startup objects of the glibc they were linked against, which hold none of that scanf code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -409,6 +411,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-17?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy-dev@1.22.0-18?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-1?distro=dhi-13"
@@ -559,6 +564,9 @@
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-17?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-18?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-1?distro=dhi-13"
         },
         {
@@ -705,6 +713,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-17?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy-fips@1.22.0-18?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-1?distro=dhi-13"
@@ -855,6 +866,9 @@
           "@id": "pkg:deb/dhi/alloy@1.22.0-17?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy@1.22.0-18?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy@1.22.0-1?distro=dhi-13"
         },
         {
@@ -941,6 +955,9 @@
         },
         {
           "@id": "pkg:deb/dhi/apigee-microgateway@3.3.13-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/apigee-microgateway@3.3.13-2?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -1144,6 +1161,9 @@
         },
         {
           "@id": "pkg:deb/dhi/arangodb@3.12.14-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/arangodb@3.12.14-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -2958,6 +2978,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-apiserver-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-apiserver-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3074,6 +3097,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-apiserver-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-apiserver-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3190,6 +3216,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-apiserver-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-apiserver-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3306,6 +3335,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-apiserver@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-apiserver@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3422,6 +3454,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-cloner-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-cloner-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3538,6 +3573,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-cloner-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-cloner-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3654,6 +3692,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-cloner-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-cloner-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -3770,6 +3811,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-cloner@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-cloner@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -4350,6 +4394,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-controller-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-controller-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -4466,6 +4513,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-controller-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-controller-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -4582,6 +4632,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-controller-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-controller-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -4698,6 +4751,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-controller@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-controller@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -4814,6 +4870,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -4932,6 +4991,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-image-size-detection-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-image-size-detection-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5048,6 +5110,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-image-size-detection-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-image-size-detection-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5164,6 +5229,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-image-size-detection-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-image-size-detection-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5280,6 +5348,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-image-size-detection@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-image-size-detection@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5396,6 +5467,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-importer-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-importer-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5512,6 +5586,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-importer-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-importer-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5628,6 +5705,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-importer-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-importer-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5744,6 +5824,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-importer@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-importer@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5860,6 +5943,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-operator-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-operator-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -5976,6 +6062,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-operator-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-operator-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6092,6 +6181,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-operator-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-operator-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6208,6 +6300,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-operator@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-operator@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6324,6 +6419,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-source-update-poller-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-source-update-poller-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6440,6 +6538,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-source-update-poller-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-source-update-poller-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6556,6 +6657,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-source-update-poller-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-source-update-poller-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6672,6 +6776,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-source-update-poller@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-source-update-poller@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6788,6 +6895,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadproxy-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadproxy-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -6904,6 +7014,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadproxy-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadproxy-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7020,6 +7133,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadproxy-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadproxy-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7136,6 +7252,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadproxy@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadproxy@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7252,6 +7371,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadserver-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadserver-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7368,6 +7490,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadserver-fips-dev@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadserver-fips-dev@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7484,6 +7609,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadserver-fips@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadserver-fips@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7600,6 +7728,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi-uploadserver@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi-uploadserver@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -7716,6 +7847,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cdi@1.66.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cdi@1.67.0-0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -9881,6 +10015,9 @@
         },
         {
           "@id": "pkg:deb/dhi/couchbase-mcp@1.1.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/couchbase-mcp@1.1.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -11472,6 +11609,9 @@
         },
         {
           "@id": "pkg:deb/dhi/datahub-mae-consumer@1.7.0.1-46?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/datahub-mae-consumer@1.7.0.1-47?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/datahub-mae-consumer@1.7.0.1-4?distro=dhi-13"
@@ -15525,6 +15665,9 @@
           "@id": "pkg:deb/dhi/fabric-ca-dev@1.5.22-31?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/fabric-ca-dev@1.5.22-32?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/fabric-ca-dev@1.5.22-3?distro=dhi-13"
         },
         {
@@ -15633,6 +15776,9 @@
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-fips-dev@1.5.22-31?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/fabric-ca-fips-dev@1.5.22-32?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-fips-dev@1.5.22-3?distro=dhi-13"
@@ -15745,6 +15891,9 @@
           "@id": "pkg:deb/dhi/fabric-ca-fips@1.5.22-31?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/fabric-ca-fips@1.5.22-32?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/fabric-ca-fips@1.5.22-3?distro=dhi-13"
         },
         {
@@ -15853,6 +16002,9 @@
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-server-dev@1.5.22-31?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/fabric-ca-server-dev@1.5.22-32?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-server-dev@1.5.22-3?distro=dhi-13"
@@ -15965,6 +16117,9 @@
           "@id": "pkg:deb/dhi/fabric-ca-server-fips-dev@1.5.22-31?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/fabric-ca-server-fips-dev@1.5.22-32?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/fabric-ca-server-fips-dev@1.5.22-3?distro=dhi-13"
         },
         {
@@ -16073,6 +16228,9 @@
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-server-fips@1.5.22-31?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/fabric-ca-server-fips@1.5.22-32?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca-server-fips@1.5.22-3?distro=dhi-13"
@@ -16185,6 +16343,9 @@
           "@id": "pkg:deb/dhi/fabric-ca-server@1.5.22-31?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/fabric-ca-server@1.5.22-32?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/fabric-ca-server@1.5.22-3?distro=dhi-13"
         },
         {
@@ -16293,6 +16454,9 @@
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca@1.5.22-31?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/fabric-ca@1.5.22-32?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/fabric-ca@1.5.22-3?distro=dhi-13"
@@ -18914,6 +19078,9 @@
           "@id": "pkg:deb/dhi/forklift-virt-v2v-dev@2.12.11-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/forklift-virt-v2v-dev@2.12.11-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/forklift-virt-v2v-dev@2.12.7-0?distro=dhi-13"
         },
         {
@@ -19016,6 +19183,9 @@
         },
         {
           "@id": "pkg:deb/dhi/forklift-virt-v2v-fips-dev@2.12.11-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/forklift-virt-v2v-fips-dev@2.12.11-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/forklift-virt-v2v-fips-dev@2.12.7-0?distro=dhi-13"
@@ -19122,6 +19292,9 @@
           "@id": "pkg:deb/dhi/forklift-virt-v2v-fips@2.12.11-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/forklift-virt-v2v-fips@2.12.11-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/forklift-virt-v2v-fips@2.12.7-0?distro=dhi-13"
         },
         {
@@ -19224,6 +19397,9 @@
         },
         {
           "@id": "pkg:deb/dhi/forklift-virt-v2v@2.12.11-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/forklift-virt-v2v@2.12.11-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/forklift-virt-v2v@2.12.7-0?distro=dhi-13"
@@ -31226,7 +31402,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-metadata-writer@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5450 (GLIBC-SA-2026-0009, glibc bug 34008): in the GNU C Library (glibc) 2.7 to 2.43, calling a scanf-family function with a %mc conversion whose explicit width is greater than 1024 can write one byte past a heap buffer, because __vfscanf_internal grows the buffer for that conversion one byte too small. Upstream fixed it in commit 839898777226a3ed88c0859f25ffe712519b4ead, which changes stdio-common/vfscanf-internal.c and adds a test, and Debian fixed it for trixie in glibc 2.41-12+deb13u4: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0009, https://sourceware.org/bugzilla/show_bug.cgi?id=34008, https://sourceware.org/git/?p=glibc.git;a=commit;h=839898777226a3ed88c0859f25ffe712519b4ead, https://security-tracker.debian.org/tracker/CVE-2026-5450. This owner does not contain glibc's scanf code. Checked the contents of all 30 kubeflow-pipelines-metadata-writer packages published in the DHI Debian repository on 2026-12-07, 30 revisions from 2.17.0-0 to the current 2.18.3-0, for amd64 only (none is published for arm64, no debug-symbol packages are published for this package, and no other binary package is built from its source); each package was checked against its index checksum and unpacked. Each holds the Kubeflow Pipelines metadata writer under /usr/lib/kubeflow-pipelines-metadata-writer in a Python virtual environment whose python3.11 link points to /usr/bin/python3.11, which this package does not ship. Its ELF files are x86-64 Python extension modules, 10 in each package from 2.17.0-0 to 2.18.0-8 and 18 in each package from 2.18.1-0 to 2.18.3-0, all shared objects with libc.so.6 in NEEDED and no program interpreter. The packages from 2.17.0-0 to 2.18.0-8 also carry python-dateutil's dateutil-zoneinfo.tar.gz, whose 354 regular-file entries are 353 time zone files and one metadata file, with no ELF, PE, zip or static archive file among them. No package contains a static archive, a PE or Mach-O file, a zip, wheel or jar, any other compressed or archive file, a setuid or setgid file, or a file named like libc.so.6, the dynamic loader, ldd, ldconfig or libc.a. No extension module defines a C function whose name contains scanf in the symbol tables it carries (only the dynamic one for the grpcio module, and from 2.18.1-0 also for the pydantic-core and yarl modules, which have no full symbol table). Four modules import scanf-family functions from libc.so.6 (readelf -sW and -VW): in every package grpcio's cygrpc module imports sscanf (GLIBC_2.2.5) and ml-metadata's metadata_store_extension.so imports sscanf (GLIBC_2.2.5) and __isoc99_sscanf (GLIBC_2.7), and in the packages from 2.17.0-0 to 2.18.0-8 cffi's _cffi_backend module imports sscanf and cryptography's _rust.abi3.so imports __isoc99_sscanf. Those calls run the scanf code of the system C library from the separate libc6 package, not code in this owner. A byte search of every file, the archive's entries included, finds vfscanf, _IO_vfscanf, __vfscanf_internal and __isoc23_ 0 times in every package, and finds 'GNU C Library' only in python-dateutil's dateutil/tz/tz.py, 2 occurrences per package (grep -a -o -F | wc -l), where a docstring links to glibc's manual page on the TZ variable. As a control, the same search finds vfscanf 6 times, _IO_vfscanf once, __vfscanf_internal once, __isoc23_ 32 times and 'GNU C Library' once (occurrences, grep -a -o -F | wc -l) in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5 for amd64, whose dynamic symbol table defines sscanf, __isoc99_sscanf, __isoc23_sscanf and vfscanf. For the file names above, the DHI rebuild of Debian glibc 2.41-12+deb13u5 for amd64 ships libc.so.6 and the dynamic loader ld-linux-x86-64.so.2 in libc6, ldd and ldconfig in libc-bin, and libc.a, libc_nonshared.a, crti.o and crtn.o in libc6-dev. Each extension module has the .init and .fini sections of the small crti.o and crtn.o startup objects of the glibc it was linked against, and metadata_store_extension.so also defines the stat64, fstat64 and lstat64 wrappers from glibc's libc_nonshared.a; the stripped pydantic-core module in the packages from 2.18.1-0 to 2.18.3-0 carries that archive's stat64 and fstat64 wrappers too (small functions that jump to __xstat64 and __fxstat64, which it imports); none of that is scanf code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -32200,6 +32378,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-2?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38255,7 +38436,9 @@
           "@id": "pkg:deb/dhi/postman-mcp@2.9.1-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5450 is a one-byte heap buffer overflow in the scanf family of functions of the GNU C Library (glibc), versions 2.7 to 2.43: when a format uses %mc (a character match into a buffer that scanf allocates) with an explicit field width greater than 1024, the code in stdio-common/vfscanf-internal.c that enlarges the allocated buffer allocates one byte too few. The fix is glibc commit 839898777226a3ed88c0859f25ffe712519b4ead (https://sourceware.org/git/?p=glibc.git;a=commit;h=839898777226a3ed88c0859f25ffe712519b4ead, glibc bug 34008), and Debian lists it fixed for Debian 13 in glibc 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5450). This owner contains no glibc code. On 2026-12-07 (UTC) the DHI Debian repository for Debian 13 listed 18 postman-mcp revisions on each of amd64 and arm64 (36 packages): 2.9.1-0, 2.11.0-0, 2.11.1-0, 2.11.1-1, 2.11.2-0, 2.11.2-1, 2.11.2-2, 2.11.2-3, 2.11.2-5, 2.12.0-0, 2.12.2-0, 2.12.3-0, 2.13.0-0, 2.13.0-1, 2.14.0-0, 2.15.0-0, 2.15.0-1 and 2.15.0-2. No other binary package in the index names postman-mcp as its source, and no debug-symbol package is published for it. All 36 packages were downloaded, checked against the SHA-256 checksums in the index and unpacked. Each installs the Postman MCP server, a Node.js application, under /usr/lib/nodejs/postman-mcp: its package.json, its compiled JavaScript in dist and its npm dependencies in node_modules, with 13 to 17 symbolic links that all point inside that directory; the revisions from 2.9.1-0 to 2.11.2-3 also carry a gzip-compressed Debian changelog under /usr/share/doc/postman-mcp. Read by their leading bytes, no file in any package is an ELF file, a static archive, a PE or Mach-O file, a Java class file, a WebAssembly module, or a zip, tar, xz, zstd, bzip2 or 7z archive, and no file is named like libc, the dynamic loader or libpthread, or like a shared library (a name ending in .so or in .so and a version number). A plain byte search of every file, with the Debian changelog decompressed and the compressed Flash file SocketPool.swf of the bundled node-forge library inflated, finds none of the strings GNU C Library, GLIBC_2, __libc_start_main, __isoc99_sscanf, __isoc23_sscanf, _IO_vfscanf and scanf; as a positive control, the same search of the libc.so.6 in each of the two DHI rebuilds of Debian libc6 2.41-12+deb13u5 finds GNU C Library, __libc_start_main, __isoc99_sscanf, __isoc23_sscanf and _IO_vfscanf once each on both architectures, scanf 31 times on both, and GLIBC_2 39 times on amd64 and 20 times on arm64 (occurrences, counted as grep -a -o -F | wc -l counts them), and the same file-name check finds libc.so.6, libpthread.so.0 and the dynamic loader ld-linux-x86-64.so.2 (ld-linux-aarch64.so.1 on arm64) in those libc6 packages. The packages declare no dependencies and do not include a Node.js runtime, which the consuming image supplies. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and the glibc packages are assessed on their own."
     },
     {
       "vulnerability": {
