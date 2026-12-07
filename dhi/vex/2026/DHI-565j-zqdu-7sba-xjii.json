@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-07T16:29:41Z",
-  "version": 56,
+  "last_updated": "2026-12-07T20:48:31Z",
+  "version": 58,
   "statements": [
     {
       "vulnerability": {
@@ -128,6 +128,9 @@
         },
         {
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -255,6 +258,9 @@
         },
         {
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -382,6 +388,9 @@
         },
         {
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -509,6 +518,9 @@
         },
         {
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -4979,7 +4991,8 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-dev@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "This decision covers the csi-external-health-monitor-controller-dev package for Alpine 3.23, whose APKINDEX origin is csi-external-health-monitor-controller. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 32 revisions published for Alpine 3.23 (0.17.0-r0 to 0.19.0-r7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev, the two packages whose APKINDEX origin is csi-external-health-monitor-controller, on each of x86_64 and aarch64 (128 .apk files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath). Its Go build information has no replace directive and gives the same golang.org/x/crypto version in the base and -dev programs on both architectures: v0.45.0 to v0.51.0 in 0.17.0-r0 to 0.17.0-r7, and v0.52.0 or later from 0.17.0-r8 on (v0.59.0 in 0.19.0-r7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-r0."
     },
     {
       "vulnerability": {
@@ -5086,7 +5099,8 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-fips-dev@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference from the base packages and checked against a per-build read of the FIPS packages' build information: the csi-external-health-monitor-controller-fips and -fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and its include (package/apk/main/csi-external-health-monitor-controller/alpine-3.23 for 0.17.0-r0 to r4) with the same VERSION, REL counter and source ref (kubernetes-csi/external-health-monitor tag v${VERSION} at a pinned commit) as csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Alpine 3.23. Conditions checked: (1) every revision of the recipe builds both variants from one build entry whose two-item matrix expands into one build per variant, each running the same package list, the same go/bump step (which upgrades modules to their newest release) and two go/build steps, and differing only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) both variants share VERSION and REL, so the boundary is the same version string; (3) the CVE is in golang.org/x/crypto/ssh/agent, outside Go's Cryptographic Module: GOFIPS140 selects which copy of that module is linked and does not add or remove golang.org/x/crypto packages. The FIPS packages were also read: on 2026-12-07 the DHI Alpine 3.23 security repository listed csi-external-health-monitor-controller-fips and csi-external-health-monitor-controller-fips-dev at the same 32 revisions as the base packages (0.17.0-r0 to 0.19.0-r7) on each of x86_64 and aarch64, and all 128 .apk files were downloaded and matched their index checksums. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a statically linked Go program whose build information records CGO_ENABLED=0, GOFIPS140=v1.0.0-c2097c7c and no replace directive, and gives the same Go release and the same golang.org/x/net and golang.org/x/crypto versions as the base program of the same version and architecture. In every FIPS program golang.org/x/crypto/ssh and ssh/agent occur 0 times and runtime.main 10 times (byte occurrences, counted with grep -a -o -F | wc -l), as in the base programs. The decision below is the one made for csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Alpine 3.23 from its packages. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 32 revisions published for Alpine 3.23 (0.17.0-r0 to 0.19.0-r7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev, the two packages whose APKINDEX origin is csi-external-health-monitor-controller, on each of x86_64 and aarch64 (128 .apk files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath). Its Go build information has no replace directive and gives the same golang.org/x/crypto version in the base and -dev programs on both architectures: v0.45.0 to v0.51.0 in 0.17.0-r0 to 0.17.0-r7, and v0.52.0 or later from 0.17.0-r8 on (v0.59.0 in 0.19.0-r7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-r0."
     },
     {
       "vulnerability": {
@@ -5193,7 +5207,8 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller-fips@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference from the base packages and checked against a per-build read of the FIPS packages' build information: the csi-external-health-monitor-controller-fips and -fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and its include (package/apk/main/csi-external-health-monitor-controller/alpine-3.23 for 0.17.0-r0 to r4) with the same VERSION, REL counter and source ref (kubernetes-csi/external-health-monitor tag v${VERSION} at a pinned commit) as csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Alpine 3.23. Conditions checked: (1) every revision of the recipe builds both variants from one build entry whose two-item matrix expands into one build per variant, each running the same package list, the same go/bump step (which upgrades modules to their newest release) and two go/build steps, and differing only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) both variants share VERSION and REL, so the boundary is the same version string; (3) the CVE is in golang.org/x/crypto/ssh/agent, outside Go's Cryptographic Module: GOFIPS140 selects which copy of that module is linked and does not add or remove golang.org/x/crypto packages. The FIPS packages were also read: on 2026-12-07 the DHI Alpine 3.23 security repository listed csi-external-health-monitor-controller-fips and csi-external-health-monitor-controller-fips-dev at the same 32 revisions as the base packages (0.17.0-r0 to 0.19.0-r7) on each of x86_64 and aarch64, and all 128 .apk files were downloaded and matched their index checksums. Each installs one file, /usr/bin/csi-external-health-monitor-controller, a statically linked Go program whose build information records CGO_ENABLED=0, GOFIPS140=v1.0.0-c2097c7c and no replace directive, and gives the same Go release and the same golang.org/x/net and golang.org/x/crypto versions as the base program of the same version and architecture. In every FIPS program golang.org/x/crypto/ssh and ssh/agent occur 0 times and runtime.main 10 times (byte occurrences, counted with grep -a -o -F | wc -l), as in the base programs. The decision below is the one made for csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Alpine 3.23 from its packages. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 32 revisions published for Alpine 3.23 (0.17.0-r0 to 0.19.0-r7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev, the two packages whose APKINDEX origin is csi-external-health-monitor-controller, on each of x86_64 and aarch64 (128 .apk files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath). Its Go build information has no replace directive and gives the same golang.org/x/crypto version in the base and -dev programs on both architectures: v0.45.0 to v0.51.0 in 0.17.0-r0 to 0.17.0-r7, and v0.52.0 or later from 0.17.0-r8 on (v0.59.0 in 0.19.0-r7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-r0."
     },
     {
       "vulnerability": {
@@ -5300,7 +5315,8 @@
           "@id": "pkg:apk/dhi/csi-external-health-monitor-controller@0.19.0-r7?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "This decision covers the csi-external-health-monitor-controller package for Alpine 3.23 and its -dev subpackage. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 32 revisions published for Alpine 3.23 (0.17.0-r0 to 0.19.0-r7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev, the two packages whose APKINDEX origin is csi-external-health-monitor-controller, on each of x86_64 and aarch64 (128 .apk files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath). Its Go build information has no replace directive and gives the same golang.org/x/crypto version in the base and -dev programs on both architectures: v0.45.0 to v0.51.0 in 0.17.0-r0 to 0.17.0-r7, and v0.52.0 or later from 0.17.0-r8 on (v0.59.0 in 0.19.0-r7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-r0."
     },
     {
       "vulnerability": {
@@ -8680,6 +8696,9 @@
           "@id": "pkg:apk/dhi/kserve-controller-dev@0.21.0-r10?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kserve-controller-dev@0.21.0-r11?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kserve-controller-dev@0.21.0-r1?distro=dhi-3.23"
         },
         {
@@ -8776,6 +8795,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-controller-fips-dev@0.21.0-r10?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kserve-controller-fips-dev@0.21.0-r11?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kserve-controller-fips-dev@0.21.0-r1?distro=dhi-3.23"
@@ -8876,6 +8898,9 @@
           "@id": "pkg:apk/dhi/kserve-controller-fips@0.21.0-r10?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kserve-controller-fips@0.21.0-r11?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kserve-controller-fips@0.21.0-r1?distro=dhi-3.23"
         },
         {
@@ -8972,6 +8997,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kserve-controller@0.21.0-r10?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kserve-controller@0.21.0-r11?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kserve-controller@0.21.0-r1?distro=dhi-3.23"
@@ -25133,6 +25161,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25240,6 +25271,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25347,6 +25381,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -25454,6 +25491,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alertmanager@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -28826,7 +28866,8 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-dev@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "This decision covers every csi-external-health-monitor-controller-dev package for Debian 13 (built from the csi-external-health-monitor-controller source). CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 27 revisions published for Debian 13 (0.17.0-5 to 0.19.0-7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on each of amd64 and arm64 (108 .deb files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath), MD5-identical to the Alpine 3.23 program of the same name, version, revision (Debian -N is Alpine -rN) and architecture, which we also read. Its Go build information has no replace directive and gives golang.org/x/crypto v0.50.0 in 0.17.0-5 and 0.17.0-6, v0.51.0 in 0.17.0-7, and v0.52.0 or later from 0.17.0-8 on (v0.59.0 in 0.19.0-7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-5."
     },
     {
       "vulnerability": {
@@ -28918,7 +28959,8 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-fips-dev@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference from the base packages and checked against a per-build read of the FIPS packages' build information: the csi-external-health-monitor-controller-fips and -fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and its include (which made every Debian build, from 0.17.0-5 on) with the same VERSION, REL counter and source ref (kubernetes-csi/external-health-monitor tag v${VERSION} at a pinned commit) as csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Debian 13. Conditions checked: (1) every revision of the recipe builds both variants from one build entry whose two-item matrix expands into one build per variant, each running the same package list, the same go/bump step (which upgrades modules to their newest release) and two go/build steps, and differing only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) both variants share VERSION and REL, so the boundary is the same version string; (3) the CVE is in golang.org/x/crypto/ssh/agent, outside Go's Cryptographic Module: GOFIPS140 selects which copy of that module is linked and does not add or remove golang.org/x/crypto packages. The FIPS packages were also read: on 2026-12-07 the DHI Debian 13 security repository listed csi-external-health-monitor-controller-fips and csi-external-health-monitor-controller-fips-dev, both built from the csi-external-health-monitor-controller-fips source, at the same 27 revisions as the base packages (0.17.0-5 to 0.19.0-7) on each of amd64 and arm64, and all 108 .deb files were downloaded and matched their index SHA256; each program has the same MD5 as the program in the Alpine 3.23 FIPS package of the same name, version and architecture (Debian revision N matching Alpine revision rN). Each installs one file, /usr/bin/csi-external-health-monitor-controller, a statically linked Go program whose build information records CGO_ENABLED=0, GOFIPS140=v1.0.0-c2097c7c and no replace directive, and gives the same Go release and the same golang.org/x/net and golang.org/x/crypto versions as the base program of the same version and architecture. In every FIPS program golang.org/x/crypto/ssh and ssh/agent occur 0 times and runtime.main 10 times (byte occurrences, counted with grep -a -o -F | wc -l), as in the base programs. The decision below is the one made for csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Debian 13 from its packages. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 27 revisions published for Debian 13 (0.17.0-5 to 0.19.0-7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on each of amd64 and arm64 (108 .deb files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath), MD5-identical to the Alpine 3.23 program of the same name, version, revision (Debian -N is Alpine -rN) and architecture, which we also read. Its Go build information has no replace directive and gives golang.org/x/crypto v0.50.0 in 0.17.0-5 and 0.17.0-6, v0.51.0 in 0.17.0-7, and v0.52.0 or later from 0.17.0-8 on (v0.59.0 in 0.19.0-7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-5."
     },
     {
       "vulnerability": {
@@ -29010,7 +29052,8 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller-fips@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "Decided by inference from the base packages and checked against a per-build read of the FIPS packages' build information: the csi-external-health-monitor-controller-fips and -fips-dev packages are built from package/main/csi-external-health-monitor-controller/alpine-3.23/0.yaml and its include (which made every Debian build, from 0.17.0-5 on) with the same VERSION, REL counter and source ref (kubernetes-csi/external-health-monitor tag v${VERSION} at a pinned commit) as csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Debian 13. Conditions checked: (1) every revision of the recipe builds both variants from one build entry whose two-item matrix expands into one build per variant, each running the same package list, the same go/bump step (which upgrades modules to their newest release) and two go/build steps, and differing only in the fips flag of the Go build steps (which builds with Go's FIPS 140-3 module through GOFIPS140), the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no build step uses); (2) both variants share VERSION and REL, so the boundary is the same version string; (3) the CVE is in golang.org/x/crypto/ssh/agent, outside Go's Cryptographic Module: GOFIPS140 selects which copy of that module is linked and does not add or remove golang.org/x/crypto packages. The FIPS packages were also read: on 2026-12-07 the DHI Debian 13 security repository listed csi-external-health-monitor-controller-fips and csi-external-health-monitor-controller-fips-dev, both built from the csi-external-health-monitor-controller-fips source, at the same 27 revisions as the base packages (0.17.0-5 to 0.19.0-7) on each of amd64 and arm64, and all 108 .deb files were downloaded and matched their index SHA256; each program has the same MD5 as the program in the Alpine 3.23 FIPS package of the same name, version and architecture (Debian revision N matching Alpine revision rN). Each installs one file, /usr/bin/csi-external-health-monitor-controller, a statically linked Go program whose build information records CGO_ENABLED=0, GOFIPS140=v1.0.0-c2097c7c and no replace directive, and gives the same Go release and the same golang.org/x/net and golang.org/x/crypto versions as the base program of the same version and architecture. In every FIPS program golang.org/x/crypto/ssh and ssh/agent occur 0 times and runtime.main 10 times (byte occurrences, counted with grep -a -o -F | wc -l), as in the base programs. The decision below is the one made for csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on Debian 13 from its packages. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 27 revisions published for Debian 13 (0.17.0-5 to 0.19.0-7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on each of amd64 and arm64 (108 .deb files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath), MD5-identical to the Alpine 3.23 program of the same name, version, revision (Debian -N is Alpine -rN) and architecture, which we also read. Its Go build information has no replace directive and gives golang.org/x/crypto v0.50.0 in 0.17.0-5 and 0.17.0-6, v0.51.0 in 0.17.0-7, and v0.52.0 or later from 0.17.0-8 on (v0.59.0 in 0.19.0-7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-5."
     },
     {
       "vulnerability": {
@@ -29102,7 +29145,8 @@
           "@id": "pkg:deb/dhi/csi-external-health-monitor-controller@0.19.0-7?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "This decision covers the csi-external-health-monitor-controller package for Debian 13 and the csi-external-health-monitor-controller-dev packages built from it. CVE-2026-39833 (GO-2026-5005, GHSA-jppx-rxg9-jmrx) is in golang.org/x/crypto/ssh/agent: the in-memory keyring returned by NewKeyring accepted keys with the ConfirmBeforeUse constraint and then signed with them without any confirmation. The fix, golang/crypto commit 0fb843a472225645e917c84f1f9744757f0bab14 (https://go.dev/cl/778642, https://go.dev/issue/79436), whose only change outside tests is to ssh/agent/keyring.go, makes keyring.Add return an error for that constraint; it was first released in golang.org/x/crypto v0.52.0. We read all 27 revisions published for Debian 13 (0.17.0-5 to 0.19.0-7) of csi-external-health-monitor-controller and csi-external-health-monitor-controller-dev on each of amd64 and arm64 (108 .deb files). Each installs one file, the Go program /usr/bin/csi-external-health-monitor-controller (CGO_ENABLED=0; the -dev program is built without the -w linker flag and without -trimpath), MD5-identical to the Alpine 3.23 program of the same name, version, revision (Debian -N is Alpine -rN) and architecture, which we also read. Its Go build information has no replace directive and gives golang.org/x/crypto v0.50.0 in 0.17.0-5 and 0.17.0-6, v0.51.0 in 0.17.0-7, and v0.52.0 or later from 0.17.0-8 on (v0.59.0 in 0.19.0-7). No build links the vulnerable code: go tool nm lists no symbol containing golang.org/x/crypto/ssh, the only package of the golang.org/x/crypto module with functions is cryptobyte (the standard library also carries its own vendored copies under vendor/golang.org/x/crypto, none of them an ssh package), and the strings golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/agent and ssh/agent/keyring.go occur 0 times in every program (occurrence counts, grep -a -o -F | wc -l), while runtime.main occurs 10 times. A control program that generates an ed25519 key, calls agent.NewKeyring, adds the key with ConfirmBeforeUse set and prints the returned error, built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 (with -trimpath -ldflags=-w against x/crypto v0.51.0 and v0.52.0, and without them against v0.52.0), lists golang.org/x/crypto/ssh/agent.(*keyring).Add and contains those three strings 258, 12 and 1 times and runtime.main 10 times. Upstream external-health-monitor v0.19.0 requires golang.org/x/crypto v0.57.0 in its go.mod (https://github.com/kubernetes-csi/external-health-monitor/blob/v0.19.0/go.mod), so builds of that release stay at a fixed version. Because the earlier builds never link the affected package and every build from the first one carrying x/crypto v0.52.0 on has the fixed module, the decision is FIXED with the boundary at the first published build, 0.17.0-5."
     },
     {
       "vulnerability": {
@@ -31365,6 +31409,9 @@
           "@id": "pkg:deb/dhi/kserve-controller-dev@0.21.0-10?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kserve-controller-dev@0.21.0-11?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kserve-controller-dev@0.21.0-1?distro=dhi-13"
         },
         {
@@ -31443,6 +31490,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-controller-fips-dev@0.21.0-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kserve-controller-fips-dev@0.21.0-11?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kserve-controller-fips-dev@0.21.0-1?distro=dhi-13"
@@ -31525,6 +31575,9 @@
           "@id": "pkg:deb/dhi/kserve-controller-fips@0.21.0-10?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kserve-controller-fips@0.21.0-11?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kserve-controller-fips@0.21.0-1?distro=dhi-13"
         },
         {
@@ -31603,6 +31656,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-controller@0.21.0-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kserve-controller@0.21.0-11?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kserve-controller@0.21.0-1?distro=dhi-13"
