@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T03:09:10Z",
-  "last_updated": "2026-11-26T19:56:44Z",
-  "version": 2,
+  "last_updated": "2026-12-07T20:43:42Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -25,7 +25,9 @@
           "@id": "pkg:deb/dhi/lvm2@2.03.31-2%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Every published build of this owner ships the LVM tools with an unfixed copy of the configuration parser this CVE is about. The CVE (Red Hat bug https://bugzilla.redhat.com/show_bug.cgi?id=2514626) is unbounded recursion in _section() in the libdm configuration parser: deeply nested sections in crafted LVM metadata or configuration exhaust the stack and crash any LVM command that reads them. Upstream fixed it in commit https://github.com/lvmteam/lvm2/commit/1ce29f98c2ff3a62938bb29abfb466a2249f42cc, first released in LVM2 2.03.43, whose only change is to libdm/libdm-config.c: it caps section nesting at 128 levels and adds the error message 'maximum section nesting depth exceeded'. Debian lists lvm2 2.03.31-2 in trixie as vulnerable with no fix (urgency unimportant): https://security-tracker.debian.org/tracker/CVE-2026-19617. LVM2 2.03.31, the release this owner builds, has two copies of that parser with the same unbounded recursion: libdm/libdm-config.c, built into libdevmapper.so.1.02.1, and device_mapper/libdm-config.c, which is linked statically into the LVM tools (INTERNAL_LIBS in make.tmpl.in at tag v2_03_31). Upstream removed the second copy in commit https://github.com/lvmteam/lvm2/commit/da960b01fba749266b8a3fc8d561b10190182b41, first released in 2.03.39, before the fix was made. The DHI build applies the upstream fix to libdm/ only. The DHI Debian repository publishes one build of this owner, the DHI rebuild of Debian lvm2 2.03.31-2, whose device-mapper packages carry version 1.02.205; its non-debug packages were unpacked on amd64 and arm64 on 2026-12-07. In them libdevmapper.so.1.02.1 contains the message the fix adds once, while /usr/sbin/lvm, /usr/sbin/lvmpolld, /usr/sbin/lvmlockd, /usr/sbin/lvmlockctl and liblvm2cmd.so.2.03 contain it 0 times and each contains the same parser's '(line %d): unexpected token' message once (occurrences counted with grep -a -o -F | wc -l). None of those five lists libdevmapper.so.1.02.1 among its ELF NEEDED entries, and the four programs each define 46 dynamic symbols whose names start with dm_config_, so the LVM commands that read on-disk metadata run the unfixed parser. dmsetup and dmeventd use the fixed libdevmapper.so.1.02.1. No published build carries the fix in the LVM tools, so the range starts at 0 with no fixed version."
     }
   ]
 }
