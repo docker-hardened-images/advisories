@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T16:49:19Z",
-  "last_updated": "2026-12-05T04:01:14Z",
-  "version": 29,
+  "last_updated": "2026-12-07T22:32:53Z",
+  "version": 30,
   "statements": [
     {
       "vulnerability": {
@@ -94,7 +94,9 @@
           "@id": "pkg:deb/dhi/datascience-notebook@2026.07.28-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Pillow's fix for this advisory (13.0.0, commits 5f8114c8096b and d3470c327840) changes no file under Pillow's src/ directory: it makes Pillow's build scripts apply OpenJPEG commit 91d08b11a727 (pull request https://github.com/uclouvain/openjpeg/pull/1621), which adds the missing bounds check in opj_j2k_read_sod, to the OpenJPEG copy they build and bundle into Pillow's wheels. As of 2026-12-06 that commit is in no OpenJPEG release (the newest is v2.5.4; https://github.com/uclouvain/openjpeg/compare/v2.5.4...91d08b11a72764f6d199f32fa0c1b1abd4edc2ad shows it ahead of v2.5.4). Every published datascience-notebook build, 2026.07.28-0 to 2026.07.28-25 on both amd64 and arm64 (26 revisions per architecture, read from each package's file list on 2026-12-06), installs conda-forge's openjpeg 2.5.4 package (build 0 in -0 and -1, build 2 from -2 on), which provides /opt/conda/lib/libopenjp2.so.2.5.4. conda-forge builds that package from the unmodified OpenJPEG v2.5.4 source with no patches (https://github.com/conda-forge/openjpeg-feedstock/blob/00d4e8f7d73043cb46153df594d005aef33e05c7/recipe/recipe.yaml, and the build 0 recipe at https://github.com/conda-forge/openjpeg-feedstock/blob/c864d8b983fbca4c944e51f5d3245a7dfc927a05/recipe/meta.yaml), so it carries the unchecked writes in opj_j2k_read_sod. Pillow in this package is conda-forge's build (12.3.0 in -0 to -6, 13.0.0 from -7), not a PyPI wheel: no build's file list has a pillow.libs directory. In the 2026.07.28-25 packages on both architectures, the PIL/_imaging extension and the opj_decompress tool list libopenjp2.so.7 as a dependency, and /opt/conda/lib/libopenjp2.so.7 links to libopenjp2.so.2.5.4. So the vulnerable code ships in every build and Image.open() followed by load() on a crafted JPEG 2000 file reaches it, whichever Pillow version the build carries; moving to Pillow 13.0.0 did not change it. Affected until a build ships an OpenJPEG library that carries commit 91d08b11a727. See https://github.com/advisories/GHSA-78g4-xqwv-q3g8 and https://osv.dev/vulnerability/OSV-2025-219."
     },
     {
       "vulnerability": {

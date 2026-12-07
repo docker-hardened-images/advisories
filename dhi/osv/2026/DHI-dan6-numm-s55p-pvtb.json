@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-dan6-numm-s55p-pvtb",
+  "modified": "2026-12-07T23:08:46Z",
+  "published": "2026-12-07T23:08:46Z",
+  "upstream": [
+    "CVE-2026-59972"
+  ],
+  "summary": "A path traversal vulnerability exists in `unzipper` (latest version 0.12.3) that allows ZIP archive entries to be…",
+  "details": "A path traversal vulnerability exists in `unzipper` (latest version 0.12.3) that allows ZIP archive entries to be written outside the intended extraction directory.\n\nAlthough CVE-2018-1002203 addressed classic `../../` traversal attacks, the current protection relies on a string-prefix check that does not enforce directory boundaries. An attacker can craft archive entries that escape into sibling directories whose names share the extraction directory's prefix.\n\nFor example:\n\n* Extraction directory: `/tmp/dest`\n* Malicious archive entry: `../dest-evil/escaped.txt`\n\nThis results in a file being written to:\n\n```text\n/tmp/dest-evil/escaped.txt\n```\n\nwhich is outside the intended extraction root.\n\n## Affected Versions\n\n* All versions up to and including `0.12.3`\n* No patched version currently available\n\n## Vulnerability Type\n\n* CWE-22: Improper Limitation of a Pathname to a Restricted Directory (\"Path Traversal\")\n* Zip Slip / Arbitrary File Write\n\n## Root Cause\n\nIn `lib/extract.js`:\n\n```js\nopts.path = path.resolve(path.normalize(opts.path));\n\nconst extractPath = path.join(\n  opts.path,\n  entry.path.replace(/\\\\/g, '/')\n);\n\nif (extractPath.indexOf(opts.path) != 0) {\n  return cb();\n}\n```\n\nThe validation only checks whether the resulting path begins with the destination string.\n\nExample:\n\n```text\nDestination: /srv/out\nTarget Path: /srv/out-evil/file.txt\n```\n\nSince `/srv/out-evil/file.txt` begins with `/srv/out`, the check succeeds even though the file is outside the extraction root.\n\nA similar validation issue exists in `lib/Open/directory.js`.\n\n## Proof of Concept\n\nCreate a ZIP archive containing:\n\n```text\n../dest-evil/escaped.txt\n```\n\nand extract it using:\n\n```js\nconst unzipper = require('unzipper');\nconst fs = require('fs');\n\nfs.createReadStream('evil.zip')\n  .pipe(unzipper.Extract({ path: '/tmp/dest' }));\n```\n\nObserved output:\n\n```text\nescaped OUTSIDE dest?       true => PWNED: unzipper sibling-prefix zip-slip\nclassic ../../ blocked?     true\nintended dest contents:     []\n>>> VULNERABLE: file written outside extraction root\n```\n\nThe classic `../../` vector remains blocked, demonstrating that this is a bypass of the existing mitigation rather than the original CVE-2018-1002203 issue.\n\n## Impact\n\nApplications that extract untrusted ZIP archives using `unzipper` may allow attackers to write files outside the intended extraction directory.\n\nPotential consequences include:\n\n* Overwriting application files\n* Creating attacker-controlled files in adjacent directories\n* Corrupting configuration or build artifacts\n* Potential code execution where writable locations are subsequently executed or served\n\nWhile the attack is constrained to sibling paths sharing a destination prefix, the package's widespread adoption significantly increases potential impact.\n\n## Suggested Fix\n\nReplace the string-prefix validation with a boundary-aware containment check:\n\n```js\nconst rel = path.relative(opts.path, extractPath);\n\nif (rel.startsWith('..') || path.isAbsolute(rel)) {\n  return cb();\n}\n```\n\nAlternatively, compare against:\n\n```js\nopts.path + path.sep\n```\n\nto ensure path-boundary enforcement.\n\nThe same fix should be applied consistently in both `lib/extract.js` and `lib/Open/directory.js`.",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "grist",
+        "purl": "pkg:deb/dhi/grist"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.7.17-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.7.17-0",
+        "1.7.17-1",
+        "1.7.17-2",
+        "1.7.17-3",
+        "1.7.17-4",
+        "1.7.17-5",
+        "1.7.17-6",
+        "1.7.19-2",
+        "1.7.19-3",
+        "1.7.19-4",
+        "1.7.19-5",
+        "1.7.19-6",
+        "1.7.20-0",
+        "1.7.20-10",
+        "1.7.20-7",
+        "1.7.20-8",
+        "1.7.20-9",
+        "1.7.21-0",
+        "1.7.21-1",
+        "1.7.21-2",
+        "1.7.21-3",
+        "1.7.21-4",
+        "1.7.21-5",
+        "1.7.21-6",
+        "1.7.21-7",
+        "1.7.21-8",
+        "1.7.21-9",
+        "1.7.22-1",
+        "1.7.22-10",
+        "1.7.22-11",
+        "1.7.22-12",
+        "1.7.22-13",
+        "1.7.22-14",
+        "1.7.22-15",
+        "1.7.22-16",
+        "1.7.22-2",
+        "1.7.22-3",
+        "1.7.22-4",
+        "1.7.22-5",
+        "1.7.22-6",
+        "1.7.22-7",
+        "1.7.22-8",
+        "1.7.22-9",
+        "1.7.23-0",
+        "1.7.23-1",
+        "1.7.23-2",
+        "1.7.23-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-dan6-numm-s55p-pvtb"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/advisories/GHSA-2756-j7rr-9464"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59972"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/ZJONSSON/node-unzipper/security/advisories/GHSA-2756-j7rr-9464"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/ZJONSSON/node-unzipper/commit/dd164d828787396d3b657ec08291dac885c11c87"
+    }
+  ]
+}

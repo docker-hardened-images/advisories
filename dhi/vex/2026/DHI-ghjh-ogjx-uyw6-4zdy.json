@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:07:25Z",
-  "last_updated": "2026-12-04T18:02:56Z",
-  "version": 6,
+  "last_updated": "2026-12-07T22:36:55Z",
+  "version": 7,
   "statements": [
     {
       "vulnerability": {
@@ -83,7 +83,9 @@
           "@id": "pkg:deb/dhi/dhi-adminer-php-ext@6.3.2-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "This owner is the dhi-adminer-php-ext package, which holds PHP database extension modules used by the Adminer application, not Adminer itself. CVE-2026-100695 (GHSA-7c5h-q78c-fpxx, https://github.com/vrana/adminer/security/advisories/GHSA-7c5h-q78c-fpxx) is in Adminer's own PHP code: slow_query() in adminer/include/functions.inc.php wrote the CONNECTION_ID() value returned by the database server into an inline script without escaping it, so a malicious database server could run JavaScript in the Adminer page. Upstream fixed it in Adminer 6.0.2 with commit https://github.com/vrana/adminer/commit/fd258bbd9e07f0e578f16dde3674648be5444b83, which passes that value through number(). Every dhi-adminer-php-ext package published in the DHI Debian repository by 2026-12-07 (6.3.0-1, 6.3.0-2, 6.3.1-0 and 6.3.2-0, each on amd64 and arm64: eight .deb files) holds the same eight files and no links: four dynamically linked ELF shared objects under /usr/lib/dhi-adminer-php-ext, the PHP extensions mysqli.so, pdo_pgsql.so, pdo_odbc.so and pdo_dblib.so, built from the ext/ directory of the PHP source, whose DT_NEEDED entries are libc.so.6 plus libpq.so.5, libodbc.so.2 and libsybdb.so.5 for the last three; and four one-line extension= files under /etc/php-8.5/conf.d that load them. No package contains a .php file. Occurrence counts (Python bytes.count, the same as grep -a -o -F | wc -l) over every file the eight packages install give 0 occurrences of each of '<?php', 'Adminer', 'slow_query' and 'js_escape'; as a positive control, the same search over the files installed by the separate adminer package, which ships the Adminer application and is not part of this owner, finds 111, 592, 3 and 17 occurrences in its 6.0.1-0 amd64 build and 116, 765, 3 and 18 occurrences in its 6.3.2-0 amd64 build. Outside the installed files, each dhi-adminer-php-ext package's control file names Adminer once, in its description 'PHP database extensions required by Adminer (mysqli, pdo_pgsql, pdo_odbc, pdo_dblib)'. Debian tracks the CVE at https://security-tracker.debian.org/tracker/CVE-2026-100695 (fixed in unstable in adminer 6.0.2-1, and listed as vulnerable in bookworm and trixie); that entry is about Debian's adminer package, not this one."
     }
   ]
 }
