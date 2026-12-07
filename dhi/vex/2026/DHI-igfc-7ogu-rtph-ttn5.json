@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-07T19:16:02Z",
-  "version": 372,
+  "last_updated": "2026-12-07T21:21:06Z",
+  "version": 373,
   "statements": [
     {
       "vulnerability": {
@@ -12097,6 +12097,9 @@
           "@id": "pkg:deb/dhi/curl@8.14.1-2%2Bdeb13u7%2Bdhi1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/curl@8.19.0-dhi1?distro=dhi-13"
         }
       ],
@@ -16000,6 +16003,9 @@
         },
         {
           "@id": "pkg:deb/dhi/directus-12@12.7.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/directus-12@12.7.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -27105,6 +27111,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grist@1.7.23-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -36934,7 +36943,9 @@
           "@id": "pkg:deb/dhi/kubeflow-pipelines-frontend@2.18.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010022 is a report that the GNU C Library (glibc) lets an attacker who already has a stack buffer overflow bypass its stack guard (stack-protector canary) protection; the CVE record names the component as nptl, glibc's thread library, and cites https://sourceware.org/bugzilla/show_bug.cgi?id=22850. Debian lists glibc as unfixed in every release with urgency unimportant and notes that it is not treated as a security issue by upstream (https://security-tracker.debian.org/tracker/CVE-2019-1010022); that is Debian declining to fix it, so the decision below rests on what this owner ships. This owner is the Kubeflow Pipelines web UI and its Node.js server, and it does not contain glibc's thread library, thread-local storage setup or stack-protector code. Scope: every kubeflow-pipelines-frontend package published in the DHI Debian repository on 2026-12-07, 22 revisions on each of amd64 and arm64 (2.17.0-0 to -4, 2.17.1-0 and -1, 2.17.2-0 to -5, 2.17.3-0, 2.18.0-0 to -2, 2.18.1-0, 2.18.2-0 to -2 and the current 2.18.3-0), 44 .deb files; the repository publishes no other binary package built from this source and no debug-symbol package. We downloaded all 44 on 2026-12-07, checked each against its index checksum and unpacked it. Each package holds 10,047 to 10,474 regular files, all under /usr/lib/kubeflow-pipelines-frontend or /opt/docker/sbom/kubeflow-pipelines-frontend, and six or seven symbolic links that point inside /usr/lib/kubeflow-pipelines-frontend. No file is named libc.so*, libc.a, ld-linux*, ld.so*, libpthread*, libdl*, ldd, ldconfig or *.a, and by file magic no file is an ar archive, a WebAssembly module, or a zip, gzip, xz, bzip2 or zstd archive. By file magic, the ELF, Mach-O and PE files in each package are the 39 prebuilt add-ons of the bare-fs, bare-os and bare-url npm modules under server/node_modules, byte-identical in all 44 packages: six Linux ELF shared objects (linux-x64 and linux-arm64, both shipped in every package), twelve Android ELF shared objects, which NEED the Android libraries libc.so, libm.so and libdl.so, fifteen Mach-O files for macOS and iOS, and six Windows PE32+ DLLs with no CLR header (native Windows code). The six Linux files have no PT_INTERP and NEED only libc.so.6, to which their symbol-version references point; each also carries the small .init and .fini sections (13 to 27 bytes) built from the crti.o and crtn.o startup objects of the glibc it was linked against, which hold none of the thread-stack or stack-guard code this CVE is about. Byte counts in this note are occurrence counts of the exact string over the whole file (non-overlapping matches, as grep -a -o -F | wc -l counts them). The strings 'GNU C Library', 'GLIBC_PRIVATE', 'pthread_create', 'allocate_stack', '_dl_allocate_tls', '__libc_setup_tls', '_dl_random' and 'stack smashing detected' occur 0 times in every regular file of all 44 packages; 'GLIBC_2' occurs 8 times in each package, all in those six Linux files, and 'kubeflow' occurs 79 or 88 times in each package. The stack-protector symbol names '__stack_chk_fail' and '__stack_chk_guard' occur only in the twelve Android ELF files and the fifteen Mach-O files, which are built for Android's and Apple's own C libraries; in the Android files they are undefined dynamic symbols that Android's libc.so supplies, and none of the six Linux files names either symbol. As a positive control, on both amd64 and arm64 the libc.a of the newest DHI rebuild of Debian's libc6-dev 2.41-12+deb13u5 holds each of those eight strings at least once, and the libc.so.6 of the newest DHI rebuild of Debian's libc6 2.41-12+deb13u5 holds 'GNU C Library' 1, 'GLIBC_2' 39 (amd64) or 20 (arm64), 'GLIBC_PRIVATE' 1, 'pthread_create' 3, 'allocate_stack' 1, '_dl_allocate_tls' 2 and 'stack smashing detected' 1 times; that libc.so.6 also defines __stack_chk_fail on both architectures, and on arm64 it imports __stack_chk_guard from the dynamic loader ld-linux-aarch64.so.1, which defines it. For the file names above, the same newest DHI rebuild of Debian glibc 2.41-12+deb13u5 ships, on both architectures, libc.so.6, the dynamic loader (ld-linux-x86-64.so.2 on amd64, ld-linux-aarch64.so.1 on arm64), libpthread.so.0 and libdl.so.2 in libc6, ldd, ldconfig and /etc/ld.so.conf in libc-bin, and the static archives libc.a, libpthread.a and libdl.a and the crti.o and crtn.o startup objects in libc6-dev. The thread creation, thread-stack and stack-guard code the report concerns is in glibc's libc.so.6 and dynamic loader, in the separate libc6 package. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -38461,6 +38472,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-2?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -42946,6 +42960,9 @@
         },
         {
           "@id": "pkg:deb/dhi/nvflare@2.9.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nvflare@2.9.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
