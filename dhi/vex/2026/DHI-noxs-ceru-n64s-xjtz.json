@@ -4,8 +4,37 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-07T20:03:29Z",
+  "version": 2,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-noxs-ceru-n64s-xjtz",
+        "aliases": [
+          "CVE-2026-91781"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update binutils to 2.44-3+deb13u0+dhi9 or later.",
+      "status_notes": "CVE-2026-91781 is a NULL pointer dereference in the x86-64 ELF backend of the BFD library: elf_x86_64_common_section_index in bfd/elf64-x86-64.c reads a section's ELF section flags without checking that the section belongs to an ELF file, so when ld handles a common symbol from a non-ELF input (the fix commit names PE/x86-64 input) it reads ELF section data that such a section does not have, a NULL pointer dereference that crashes ld. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=34449 (a relocatable link, ld -r, of the attached proof-of-concept object). The fix, commit 7322e9bc30cb282575a701c307851fd3d66fee68 (PR ld/34449, committed on 2026-07-30, after the binutils 2.47 release, and marked by its maintainer as fixed for binutils 2.48, which has not been released yet; https://sourceware.org/git/gitweb.cgi?p=binutils-gdb.git;h=7322e9bc30cb282575a701c307851fd3d66fee68), changes only that function in bfd/elf64-x86-64.c: it returns SHN_COMMON when the section's owner is not an ELF file. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-91781). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-04); both are built from Debian's binutils 2.44-3 source with that commit's change applied. In the source tree each build ships in its binutils-source package, elf_x86_64_common_section_index tests bfd_get_flavour (sec->owner) against bfd_target_elf_flavour before it reads the section flags. In machine code, we checked every BFD library and static archive of both builds that contains the x86-64 ELF target (the files that contain its target name, elf64-x86-64): on amd64, 5 shared libraries per build (libbfd-2.44-system.so in libbinutils and the libbfd libraries of binutils-multiarch, binutils-i686-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-x86-64-gnu) plus binutils-dev's static libbfd.a and libbfd_pic.a; on arm64, 4 shared libraries per build (the libbfd libraries of binutils-multiarch, binutils-x86-64-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-i686-linux-gnu). We found the function in each shared library from the symbol table of its detached debug file in the same build's -dbg package, and in each static archive by its own symbol in the elf64-x86-64.o member. In all 22 copies (11 per build) the function first loads the section's owner and compares that file's target flavour with the ELF flavour, returning SHN_COMMON when they differ, before it reads the section's ELF data; in the same member of Debian's binutils-dev 2.44-3 for amd64 the function reads the section's ELF data with no such check. The other libbfd shared libraries and libbfd static archives of both builds do not contain the elf64-x86-64 target name: 18 shared libraries per build on amd64, and 15 shared libraries plus binutils-dev's libbfd.a and libbfd_pic.a per build on arm64. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
+    },
     {
       "vulnerability": {
         "name": "DHI-noxs-ceru-n64s-xjtz",
@@ -34,24 +63,10 @@
         },
         {
           "@id": "pkg:deb/dhi/binutils@2.44-3%2Bdhi9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-91781 is a NULL pointer dereference in the x86-64 ELF backend of the BFD library: elf_x86_64_common_section_index in bfd/elf64-x86-64.c reads a section's ELF section flags without checking that the section belongs to an ELF file, so when ld handles a common symbol from a non-ELF input (the fix commit names PE/x86-64 input) it reads ELF section data that such a section does not have, a NULL pointer dereference that crashes ld. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=34449 (a relocatable link, ld -r, of the attached proof-of-concept object). The fix, commit 7322e9bc30cb282575a701c307851fd3d66fee68 (PR ld/34449, committed on 2026-07-30, after the binutils 2.47 release, and marked by its maintainer as fixed for binutils 2.48, which has not been released yet; https://sourceware.org/git/gitweb.cgi?p=binutils-gdb.git;h=7322e9bc30cb282575a701c307851fd3d66fee68), changes only that function in bfd/elf64-x86-64.c: it returns SHN_COMMON when the section's owner is not an ELF file. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-91781). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-04); both are built from Debian's binutils 2.44-3 source with that commit's change applied. In the source tree each build ships in its binutils-source package, elf_x86_64_common_section_index tests bfd_get_flavour (sec->owner) against bfd_target_elf_flavour before it reads the section flags. In machine code, we checked every BFD library and static archive of both builds that contains the x86-64 ELF target (the files that contain its target name, elf64-x86-64): on amd64, 5 shared libraries per build (libbfd-2.44-system.so in libbinutils and the libbfd libraries of binutils-multiarch, binutils-i686-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-x86-64-gnu) plus binutils-dev's static libbfd.a and libbfd_pic.a; on arm64, 4 shared libraries per build (the libbfd libraries of binutils-multiarch, binutils-x86-64-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-i686-linux-gnu). We found the function in each shared library from the symbol table of its detached debug file in the same build's -dbg package, and in each static archive by its own symbol in the elf64-x86-64.o member. In all 22 copies (11 per build) the function first loads the section's owner and compares that file's target flavour with the ELF flavour, returning SHN_COMMON when they differ, before it reads the section's ELF data; in the same member of Debian's binutils-dev 2.44-3 for amd64 the function reads the section's ELF data with no such check. The other libbfd shared libraries and libbfd static archives of both builds do not contain the elf64-x86-64 target name: 18 shared libraries per build on amd64, and 15 shared libraries plus binutils-dev's libbfd.a and libbfd_pic.a per build on arm64. Every published build carries the fix, so the range is fixed at the lowest current-scheme build, 2.44-3+deb13u0+dhi9."
     }
   ]
 }

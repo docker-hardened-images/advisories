@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-07T20:03:25Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,8 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "CVE-2026-6845 is a denial of service in readelf reported to Red Hat (https://bugzilla.redhat.com/show_bug.cgi?id=2460012). The report describes two problems found by fuzzing readelf 2.46: a crafted file of about 1 KB that makes readelf try to allocate about 6.3 TB for 357 million relocation entries, and a NULL pointer dereference caused by malformed sh_entsize and section header offset values; it says its proof-of-concept files were provided privately, and they have not been published. Red Hat's published fix for this CVE, in its Hardened Images binutils 2.45.1-5.2.hum1 (RHSA-2026:34924, https://gitlab.com/redhat/hummingbird/rpms/-/commit/6a6b47f71d84810d7c4acb9bb6d1e2caf665e906), is a backport of upstream commit 66a3492ce68e1ae45b2489bd9a815c39ea5d7f66 (PR 33697, https://gitlab.com/gnutools/binutils-gdb/-/commit/66a3492ce68e1ae45b2489bd9a815c39ea5d7f66, first released in binutils 2.46), which makes process_relocs in binutils/readelf.c skip its loop over the section headers when none were loaded. Debian lists binutils 2.44-3 in trixie as vulnerable with no fix, urgency unimportant (https://security-tracker.debian.org/tracker/CVE-2026-6845). The DHI Debian repository publishes two binutils builds in the current version scheme, 2.44-3+deb13u0+dhi9 and 2.44-3+deb13u0+dhi10, for amd64 and arm64 (repository index read on 2026-12-07); both are built from Debian's binutils 2.44-3 source, and binutils/readelf.c in the source tree each build ships in its binutils-source package is byte-identical to the one in upstream binutils 2.44. That readelf.c still has the unguarded loop, but there process_relocs returns early unless relocations are being displayed, and process_object turns relocation display off when the section headers cannot be loaded, except with --use-dynamic, which takes a branch of process_relocs without that loop. In the upstream code the commit fixed, process_relocs also runs for the --got-contents option (first released in binutils 2.46; it is not in binutils 2.44 or 2.45), which that check does not turn off; the option is not in these builds (the string got-contents occurs 0 times in x86_64-linux-gnu-readelf of either build, which holds use-dynamic 3 times; Python byte count). On amd64, x86_64-linux-gnu-readelf from both builds, run with -r, -a, -r -D, -a -D and -w -r on six copies of an ELF file with a damaged section header table (offset past the end of the file, offset zero, entry size zero, entry size too small, 65535 entries, file cut to 4 KiB), exited with status 0 or 1 every time and never crashed; these are our own files, not the reporter's. Pending: the resource-exhaustion problem, for which neither a fix nor the reporter's file is public. readelf 2.44 refuses any read that extends past the end of the file, but without the file or a fix it is not established whether this 2.44 code can be driven into the reported allocation, so the builds are not decided."
     }
   ]
 }

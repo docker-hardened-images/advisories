@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:54Z",
-  "last_updated": "2026-12-07T18:40:54Z",
-  "version": 179,
+  "last_updated": "2026-12-07T20:48:39Z",
+  "version": 181,
   "statements": [
     {
       "vulnerability": {
@@ -292,7 +292,9 @@
           "@id": "pkg:deb/dhi/airflow@3.4.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 is an out-of-bounds read in the GNU C Library (glibc) ungetwc function on a wide-character stream whose character set overlaps single-byte and multi-byte encodings: glibc's wide-character pushback function _IO_wdefault_pbackfail in libio/wgenops.c used the byte-stream read pointer instead of the wide-stream one (https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998, https://security-tracker.debian.org/tracker/CVE-2026-5928, fix https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285, fixed in Debian 13 by glibc 2.41-12+deb13u4). That code is part of glibc's shared C library, libc.so.6. The DHI Debian repository publishes 61 airflow versions for Debian 13 on 2026-12-07, 3.3.0-0 to 3.4.0-20, each for amd64 and arm64 (122 package files, all named airflow with no Source: field and no debug-symbol packages). The md5sums manifest of every one of those 122 packages, which lists every file the package installs, names no file called libc.so.6, libc.so, libc.a, libc_nonshared.a, ld-linux-x86-64.so.2, ld-linux-aarch64.so.1, libresolv.so.2 or libm.so.6, no crt1.o, crti.o or crtn.o, and no gconv module. We also unpacked every file of the amd64 and arm64 packages of 3.3.0-0, 3.4.0-19 and 3.4.0-20 and recursed into the wheel and jar files they bundle; the package holds no Python interpreter. In both 3.3.0-0 packages the only native code is 27 ELF files, Python extension modules that each list the system libc.so.6 as a dynamic dependency. The 3.4.0-19 and 3.4.0-20 packages also carry NumPy, SciPy, Ray and other native libraries and hold 409 ELF files on amd64 and 405 on arm64; all but 15 list libc.so.6 as a dependency, among them the py-spy program. Of those 15, seven are NumPy and SciPy extension modules with no libc.so.6 entry of their own (four list no library at all, numpy.linalg lapack_lite lists only the bundled OpenBLAS, and scipy.integrate _test_multivariate and _dop list libm.so.6, with _dop on amd64 also listing the dynamic loader), which are loaded into the Python interpreter, and eight are the JNA dispatch libraries for FreeBSD, OpenBSD and Solaris inside Ray's ray_dist.jar, built for those systems. These packages also carry NumPy's static archives libnpymath.a and libnpyrandom.a, whose nine members are NumPy's own math and random-distribution objects; 31 native Windows PE files with no .NET CLR header (the launcher .exe files of distlib, of setuptools and of the pip and setuptools wheels that virtualenv embeds, and JNA's three Windows jnidispatch.dll files); and JNA's two macOS (Mach-O, fat) jnidispatch libraries. In these six unpacked packages no ELF file is statically linked; the three in each 3.4.0-19 and 3.4.0-20 package that have a program interpreter, py-spy and Ray's raylet and gcs_server programs, name glibc's dynamic loader, which this package does not ship; and no file is named like a glibc library. A byte search of every file, archive members included, counting occurrences (grep -a -o -F | wc -l), finds _IO_wdefault_pbackfail and 'Fatal glibc error' 0 times in each of the six unpacked packages, and finds 'GNU C Library' only in text: twice in python-dateutil's dateutil/tz/tz.py and twice in its compiled tz.cpython-313.pyc (a docstring that links to glibc's manual page on the TZ variable) in all six, and once each in the paramiko and mysql-connector-python license files and in ray_dist.jar's META-INF/LGPL2.1 in the 3.4.0-19 and 3.4.0-20 packages; no ELF file contains it. The text ungetwc occurs once in each of greenlet's _greenlet and _test_extension_cpp modules in all six packages, and in snowflake-connector's nanoarrow_arrow_iterator and adbc-driver-manager's _lib and _backward modules in 3.4.0-19 and 3.4.0-20, every time inside the module's .debug_str DWARF section (the name of a declaration the C++ cwchar header brings in), and none of those modules defines or imports a symbol named ungetwc (nm -D). As a control, the same byte search finds _IO_wdefault_pbackfail once, ungetwc once, 'GNU C Library' once (in its version banner) and 'Fatal glibc error' 7 times in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5, on amd64 and on arm64. For the file names above, the DHI rebuild of Debian glibc 2.41-12+deb13u5 ships libc.so.6, libresolv.so.2, libm.so.6, 253 gconv modules and the dynamic loader (ld-linux-x86-64.so.2 on amd64, ld-linux-aarch64.so.1 on arm64) in libc6, and libc.a, libc.so, libc_nonshared.a, crt1.o, crti.o and crtn.o in libc6-dev, on each architecture. This package does not contain glibc's shared C library, where the ungetwc code this CVE is about lives. Its extension modules built with GCC carry the small crti.o and crtn.o startup objects of the glibc they were linked against, which hold none of that wide-character stdio code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner."
     },
     {
       "vulnerability": {
@@ -10235,6 +10237,9 @@
         },
         {
           "@id": "pkg:deb/dhi/curl@8.14.1-2%2Bdeb13u7%2Bdhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/curl@8.19.0-dhi1?distro=dhi-13"
@@ -22580,6 +22585,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grist@1.7.23-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grist@1.7.23-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -32376,6 +32384,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mapbox-mcp@0.18.1-2?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -36528,6 +36539,9 @@
         },
         {
           "@id": "pkg:deb/dhi/nvflare@2.9.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nvflare@2.9.1-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -38431,7 +38445,9 @@
           "@id": "pkg:deb/dhi/postman-mcp@2.9.1-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-5928 (GLIBC-SA-2026-0010, https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0010, https://sourceware.org/bugzilla/show_bug.cgi?id=33998) is a possible buffer under-read or crash in the ungetwc function of the GNU C Library (glibc) 2.43 and earlier: the wide-character pushback code, _IO_wdefault_pbackfail in libio/wgenops.c, compares the character being pushed back with the stream's byte read pointer instead of its wide-character read pointer. It is fixed upstream by commit ef3bfb5f9100 (https://sourceware.org/git/?p=glibc.git;a=commit;h=ef3bfb5f910011f3780cb06aa47e730035f53285), which names this CVE and changes libio/wgenops.c, and in Debian trixie by glibc 2.41-12+deb13u4 (https://security-tracker.debian.org/tracker/CVE-2026-5928). This owner is the DHI postman-mcp Debian package, a Node.js application that contains no copy of glibc. On 2026-12-07 the trixie package index of the DHI Debian repository listed 18 postman-mcp revisions on each of amd64 and arm64 (2.9.1-0 to 2.15.0-2), 36 .deb files, all of one binary package named postman-mcp with no Source field and no Depends, Pre-Depends or Recommends, and no debug-symbol package. All 36 were downloaded that day, checked against the index SHA256 and read member by member. Their control archives hold only control and md5sums, so there are no maintainer scripts. Each package installs only package.json, dist and node_modules under /usr/lib/nodejs/postman-mcp, plus a gzip-compressed changelog under /usr/share/doc/postman-mcp in 2.9.1-0 to 2.11.2-3; it has no hard links, and its symbolic links (17 in 2.9.1-0, 2.11.0-0 and 2.11.1-0, 13 in every later revision) all resolve inside /usr/lib/nodejs/postman-mcp. By leading bytes, no file in any of them is an ELF, PE, Mach-O, Java class or WebAssembly file or an ar, zip, tar, xz, zstd, bzip2 or 7z archive, and no file name contains libc, ld-linux, libpthread or libresolv or ends in .so, .a, .o or .node, so no native addon and no Node.js runtime is shipped. With the changelog decompressed and node-forge's compressed SocketPool.swf inflated, the byte strings GNU C Library, GLIBC_2, ungetwc, _IO_wdefault_pbackfail and __libc_start_main occur in no file of any of the 36 packages, while the same search finds the text postman 2,372 to 2,426 times in each package. As a positive control, the same search finds each of those five strings in libc.so.6 from the DHI rebuild of Debian libc6 2.41-12+deb13u5 on both architectures: GNU C Library, ungetwc, _IO_wdefault_pbackfail and __libc_start_main once each, and GLIBC_2 39 times on amd64 and 20 times on arm64 (occurrences counted with grep -a -o -F | wc -l), and the same file-name check finds libc.so.6, the dynamic loader (ld-linux-x86-64.so.2 on amd64, ld-linux-aarch64.so.1 on arm64), libpthread.so.0 and libresolv.so.2 in those libc6 packages. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and the glibc packages are assessed on their own."
     },
     {
       "vulnerability": {
