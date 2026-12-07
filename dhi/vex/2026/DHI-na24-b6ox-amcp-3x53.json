@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:00:28Z",
-  "last_updated": "2026-11-19T10:58:32Z",
-  "version": 3,
+  "last_updated": "2026-12-07T13:45:47Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -25,7 +25,9 @@
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in glib-networking's OpenSSL TLS backend: g_tls_certificate_openssl_get_property() in tls/openssl/gtlscertificate-openssl.c does not properly check the result of BIO_write() when it exports a certificate as PEM, so it can read out of bounds (GNOME glib-networking issue 226: https://gitlab.gnome.org/GNOME/glib-networking/-/issues/226; fix commit https://gitlab.gnome.org/GNOME/glib-networking/-/commit/4dd540505d40babe488404f3174ec39f49a84485, which changes only tls/openssl/gtlscertificate-openssl.c). Upstream states in that issue that the OpenSSL backend is not built by default, and Debian rates the CVE unimportant, noting that the backend is disabled upstream and in Debian (https://security-tracker.debian.org/tracker/CVE-2025-60018). That is not taken as proof on its own; the checks below are. Every DHI build of this owner is made from Debian's glib-networking 2.80.1-1 source with Debian's build configuration: the source's meson_options.txt sets the openssl feature option to disabled, its meson.build then adds no OpenSSL backend, and its debian/rules adds only -Dinstalled_tests=true to the meson configure options, so the tls/openssl code is not compiled and the GnuTLS backend is built instead. On 2026-12-06 we unpacked every package built from the glib-networking source in the DHI Debian repository, which holds one revision, the DHI rebuild of Debian 2.80.1-1, on amd64 and arm64: glib-networking, glib-networking-common, glib-networking-services and glib-networking-tests, and the -dbgsym packages of glib-networking, glib-networking-services and glib-networking-tests (glib-networking-common is an architecture-independent package with no -dbgsym package), 13 .deb files in all. The GIO modules they ship are libgiognutls.so, libgiolibproxy.so and libgiognomeproxy.so; there is no libgioopenssl.so. No ELF file's DT_NEEDED entries name libssl or libcrypto. A plain byte search finds the strings libssl, libcrypto, g_tls_certificate_openssl and gtlscertificate-openssl.c in none of the unpacked files, nor in the decompressed contents of the gzipped documentation files, while the same search finds g_tls_certificate_gnutls and gtlscertificate-gnutls.c in libgiognutls.so and in its debug file on both architectures. Among the uncompressed files, the word openssl appears only in the test script create-files.sh in glib-networking-tests, which runs the openssl command to generate test certificates; it also appears in the gzipped NEWS and Debian changelog files, which describe past upstream releases. Earlier DHI rebuilds of the same Debian 2.80.1-1 source, made with the same configuration, are no longer published and were not unpacked."
     }
   ]
 }
