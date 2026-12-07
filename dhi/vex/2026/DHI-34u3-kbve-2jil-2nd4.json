@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T20:42:12Z",
-  "last_updated": "2026-11-26T13:45:22Z",
-  "version": 2,
+  "last_updated": "2026-12-07T18:59:50Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -28,7 +28,8 @@
           "@id": "pkg:deb/dhi/cpio@2.15%2Bdfsg-2%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "under_investigation",
+      "status_notes": "GNU cpio's write_out_tar_header() in src/tar.c copies the owner and group names of each archived file, as getpwuid() and getgrgid() return them, into the 32-byte uname and gname fields of a tar or ustar header with strcpy() and no length check, so archiving a file whose owner or group name is longer than the field (cpio -o -H tar or -H ustar) overflows the header buffer on the stack and crashes cpio (Red Hat bug https://bugzilla.redhat.com/show_bug.cgi?id=2571893). Debian's tracker lists trixie cpio 2.15+dfsg-2 as unfixed and rates the CVE unimportant (https://security-tracker.debian.org/tracker/CVE-2026-126831); Debian unstable's cpio 2.15+dfsg-3 replaces both strcpy() calls with a bounded copy that always NUL-terminates the field, in its tar-memory-safety patch (Debian bug https://bugs.debian.org/1144387). This owner is built from Debian's 2.15+dfsg-2 source. Of the two cpio revisions the DHI Debian repository lists for Debian 13 (two revisions on each of amd64 and arm64), the newer one carries that change: read with the published cpio-dbgsym symbols, write_out_tar_header in the older revision's /usr/bin/cpio calls glibc's __strcpy_chk twice, at the uname and gname copies (src/tar.c lines 217 and 220 of Debian's 2.15+dfsg-2 source), while in the newer revision's program it makes no __strcpy_chk call and calls strncpy five times instead of three, on both architectures. Pending: the version boundary. Two earlier DHI builds of Debian 2.15+dfsg-2, made before this change was added and no longer listed in the DHI Debian repository, still match this advisory and sort above both current revisions in Debian version order, so a fixed boundary at the newer current revision would report those unfixed builds as fixed. This owner stays under investigation until a supported version representation keeps those retired builds on the affected side, or a verified publication contract limits the range to the builds that are still published."
     }
   ]
 }
