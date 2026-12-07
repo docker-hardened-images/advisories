@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-05T20:09:57Z",
-  "last_updated": "2026-12-07T13:21:41Z",
-  "version": 8,
+  "last_updated": "2026-12-07T14:43:47Z",
+  "version": 9,
   "statements": [
     {
       "vulnerability": {
@@ -2316,7 +2316,9 @@
           "@id": "pkg:deb/dhi/actions-runner@2.338.2-5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Affected in every published build. The vulnerable library is node-tar (the npm package tar), which every build of this package ships inside the two copies of npm bundled with the runner's Node.js runtimes, under usr/lib/actions-runner/externals/node20/lib/node_modules/npm and usr/lib/actions-runner/externals/node24/lib/node_modules/npm. We read the file checksum list (md5sums) of every revision published by 2026-12-05 on amd64 and arm64, 2.336.0-0 to 2.338.2-5, and matched the tar files to the npm registry releases: 2.336.0-0 and 2.336.0-1 ship tar 6.2.1 in the node20 copy and 7.5.15 in the node24 copy; 2.337.0-0 ships 6.2.1 and 7.5.16; 2.337.0-1 to 2.338.2-5 ship 7.5.21 in both copies, identical file for file to the npm release. In 2.336.0-0, 2.336.0-1 and 2.337.0-0, the corepack copies bundled with both Node.js runtimes (corepack 0.34.6 and 0.35.0, under usr/lib/actions-runner/externals/node20 and node24, lib/node_modules/corepack/dist/lib/corepack.cjs) also bundle a node-tar 7 parser with no decompression-ratio check and the same end-of-archive buffering; later builds ship no corepack. GitHub advisory GHSA-9239-v992-p74f gives tar 8.0.0 as the first patched release, and no build ships tar 8.x. In the 7.5.21 copies, dist/commonjs/parse.js and dist/esm/parse.js check maxDecompressionRatio from the decompressor's data event, after the inflated chunk is already in memory; the gzip, brotli and zstd decompressors are created without an output limit; and input that arrives after the end-of-archive marker is still appended to the parse buffer, which nothing drains. The 6.2.1, 7.5.15 and 7.5.16 copies have no decompression-ratio check at all and the same end-of-archive buffering. In the 7.5.15 and 7.5.16 copies, parse.js and replace.js differ from the npm release only in trailing whitespace (compared after unpacking the arm64 2.336.0-0 and 2.337.0-0 packages); every other tar file they ship is identical to the npm release's copy. npm reaches this library whenever it unpacks a package tarball: in the first and the current builds, its pacote dependency calls tar.x in lib/fetcher.js. corepack's download function unpacks a downloaded package manager archive with its bundled copy. Installing a malicious or tampered package can therefore exhaust memory. Advisory: https://github.com/isaacs/node-tar/security/advisories/GHSA-9239-v992-p74f. Upstream fixes, both released in https://github.com/isaacs/node-tar/releases/tag/v8.0.0: https://github.com/isaacs/node-tar/commit/73b352e0010d6c99794ea7374800816a46d3bdb2 (data after the end of the archive) and https://github.com/isaacs/node-tar/commit/da66090c7a44b2140bd4a6343c478a8e411e1aa7 (the decompression-ratio limit and output limits)."
     },
     {
       "vulnerability": {
