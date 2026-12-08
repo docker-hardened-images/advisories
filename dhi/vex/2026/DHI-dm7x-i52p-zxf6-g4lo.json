@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-03T02:27:23Z",
-  "version": 1,
+  "last_updated": "2026-12-08T06:02:59Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -18,7 +19,9 @@
           "@id": "pkg:deb/dhi/flac@1.5.0%2Bds-2%2Bdeb13u0%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Every published build of this owner is the DHI rebuild of Debian flac 1.5.0+ds-2 for trixie, the only flac version in the DHI Debian repository on 2026-12-07, and it ships libFLAC 1.5.0 with this leak. Its src/libFLAC/stream_encoder.c is byte-identical to the upstream 1.5.0 tag: free_(), which FLAC__stream_encoder_finish() calls, frees the frame bit writer only for the extra thread tasks (t > 0, https://github.com/xiph/flac/blob/1.5.0/src/libFLAC/stream_encoder.c#L2767), and the next init allocates a new 32 KiB buffer for the main task with FLAC__bitwriter_init() without freeing the old one (https://github.com/xiph/flac/blob/1.5.0/src/libFLAC/stream_encoder.c#L1280). Debian's only patch to this source changes generated documentation, and DHI applies no patch of its own. Any program that reuses one encoder for several streams through libFLAC, or through the libFLAC++ wrapper, which calls the same finish function, reaches the leak; it was reported through MAME's chdman (https://github.com/mamedev/mame/issues/16742). The proposed upstream fix, https://github.com/xiph/flac/pull/948, is open and not yet merged on 2026-12-07, and no upstream release carries it. Debian lists trixie as vulnerable with no fixed version and rates the issue unimportant, which is not a ruling that the code is absent: https://security-tracker.debian.org/tracker/CVE-2026-137081"
     }
   ]
 }

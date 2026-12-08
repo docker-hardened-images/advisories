@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-09T20:59:56Z",
-  "last_updated": "2026-12-02T20:59:48Z",
-  "version": 4,
+  "last_updated": "2026-12-08T06:03:03Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -29,7 +29,7 @@
         }
       ],
       "status": "under_investigation",
-      "status_notes": "The crash is in eu-readelf -z with -x or -p on a crafted file containing a section without a name (https://sourceware.org/bugzilla/show_bug.cgi?id=32656 and its duplicate https://sourceware.org/bugzilla/show_bug.cgi?id=32657). It is fixed upstream in elfutils 0.193 by commit 73db9d2021cab9e23fd734b0a76a612d52a6f1db. The published packages are elfutils 0.192 without that change, and both bugs' reproducers still crash eu-readelf from the current amd64 and arm64 packages. Upstream does not consider it a security vulnerability and said so on the bug, citing its security policy (https://sourceware.org/cgit/elfutils/tree/SECURITY), which treats crashes of the elfutils tools on crafted input as ordinary bugs and advises users of the tools and libraries not to run elfutils analysis on untrustworthy input. Debian rates it unimportant (https://security-tracker.debian.org/tracker/CVE-2025-1372). Because the crash still reproduces in the published packages, this stays under investigation. Pending: an elfutils build that carries the upstream fix, or a maintainer decision that the input reaching this code is trusted for every program that uses these packages, including other programs that link libelf and libdw."
+      "status_notes": "eu-readelf in elfutils 0.192 can crash on a crafted ELF file when -z is combined with -x or -p for a section whose name cannot be read: dump_data_section and print_string_section in src/readelf.c pass the missing (NULL) name to the .zdebug prefix check (https://sourceware.org/bugzilla/show_bug.cgi?id=32656). Upstream commit 73db9d2021cab9e23fd734b0a76a612d52a6f1db (https://sourceware.org/git/?p=elfutils.git;a=commit;h=73db9d2021cab9e23fd734b0a76a612d52a6f1db) fixes both functions by skipping that check for unnamed sections. Debian rates the CVE unimportant and lists trixie elfutils 0.192-4 as vulnerable (https://security-tracker.debian.org/tracker/CVE-2025-1372); that rating does not remove the code, and this owner ships eu-readelf in its elfutils package. The DHI Debian repository publishes two rebuilds of Debian elfutils 0.192-4 on each of amd64 and arm64. On amd64, a test ELF file with one unnamed section makes eu-readelf -z -x and eu-readelf -z --strings for that section crash with a segmentation fault in the first rebuild and exit normally in the second, which carries the upstream fix; the same file without the broken name does not crash either rebuild. The arm64 builds were not run. Pending: earlier DHI rebuilds of Debian elfutils 0.192-4, published under an older version scheme and no longer in the repository, were built without this fix, and they sort above the first fixed rebuild under Debian version ordering, so a fixed boundary at that rebuild would report those unfixed builds as fixed. The owner stays under investigation until the published range can keep those retired builds on the affected side."
     }
   ]
 }

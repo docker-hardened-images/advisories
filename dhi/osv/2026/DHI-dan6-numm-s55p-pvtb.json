@@ -1,13 +1,13 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-dan6-numm-s55p-pvtb",
-  "modified": "2026-12-07T23:08:46Z",
+  "modified": "2026-12-08T05:01:33Z",
   "published": "2026-12-07T23:08:46Z",
   "upstream": [
     "CVE-2026-59972"
   ],
-  "summary": "A path traversal vulnerability exists in `unzipper` (latest version 0.12.3) that allows ZIP archive entries to be…",
-  "details": "A path traversal vulnerability exists in `unzipper` (latest version 0.12.3) that allows ZIP archive entries to be written outside the intended extraction directory.\n\nAlthough CVE-2018-1002203 addressed classic `../../` traversal attacks, the current protection relies on a string-prefix check that does not enforce directory boundaries. An attacker can craft archive entries that escape into sibling directories whose names share the extraction directory's prefix.\n\nFor example:\n\n* Extraction directory: `/tmp/dest`\n* Malicious archive entry: `../dest-evil/escaped.txt`\n\nThis results in a file being written to:\n\n```text\n/tmp/dest-evil/escaped.txt\n```\n\nwhich is outside the intended extraction root.\n\n## Affected Versions\n\n* All versions up to and including `0.12.3`\n* No patched version currently available\n\n## Vulnerability Type\n\n* CWE-22: Improper Limitation of a Pathname to a Restricted Directory (\"Path Traversal\")\n* Zip Slip / Arbitrary File Write\n\n## Root Cause\n\nIn `lib/extract.js`:\n\n```js\nopts.path = path.resolve(path.normalize(opts.path));\n\nconst extractPath = path.join(\n  opts.path,\n  entry.path.replace(/\\\\/g, '/')\n);\n\nif (extractPath.indexOf(opts.path) != 0) {\n  return cb();\n}\n```\n\nThe validation only checks whether the resulting path begins with the destination string.\n\nExample:\n\n```text\nDestination: /srv/out\nTarget Path: /srv/out-evil/file.txt\n```\n\nSince `/srv/out-evil/file.txt` begins with `/srv/out`, the check succeeds even though the file is outside the extraction root.\n\nA similar validation issue exists in `lib/Open/directory.js`.\n\n## Proof of Concept\n\nCreate a ZIP archive containing:\n\n```text\n../dest-evil/escaped.txt\n```\n\nand extract it using:\n\n```js\nconst unzipper = require('unzipper');\nconst fs = require('fs');\n\nfs.createReadStream('evil.zip')\n  .pipe(unzipper.Extract({ path: '/tmp/dest' }));\n```\n\nObserved output:\n\n```text\nescaped OUTSIDE dest?       true => PWNED: unzipper sibling-prefix zip-slip\nclassic ../../ blocked?     true\nintended dest contents:     []\n>>> VULNERABLE: file written outside extraction root\n```\n\nThe classic `../../` vector remains blocked, demonstrating that this is a bypass of the existing mitigation rather than the original CVE-2018-1002203 issue.\n\n## Impact\n\nApplications that extract untrusted ZIP archives using `unzipper` may allow attackers to write files outside the intended extraction directory.\n\nPotential consequences include:\n\n* Overwriting application files\n* Creating attacker-controlled files in adjacent directories\n* Corrupting configuration or build artifacts\n* Potential code execution where writable locations are subsequently executed or served\n\nWhile the attack is constrained to sibling paths sharing a destination prefix, the package's widespread adoption significantly increases potential impact.\n\n## Suggested Fix\n\nReplace the string-prefix validation with a boundary-aware containment check:\n\n```js\nconst rel = path.relative(opts.path, extractPath);\n\nif (rel.startsWith('..') || path.isAbsolute(rel)) {\n  return cb();\n}\n```\n\nAlternatively, compare against:\n\n```js\nopts.path + path.sep\n```\n\nto ensure path-boundary enforcement.\n\nThe same fix should be applied consistently in both `lib/extract.js` and `lib/Open/directory.js`.",
+  "summary": "unzipper is a cross-platform Node.js ZIP extraction library using streams. Prior to 0.12.4, lib/extract.js and…",
+  "details": "unzipper is a cross-platform Node.js ZIP extraction library using streams. Prior to 0.12.4, lib/extract.js and lib/Open/directory.js check extraction paths using a string prefix rather than a directory boundary. A crafted ZIP entry can escape into a sibling directory whose name shares the extraction root's prefix, allowing files to be written outside the intended directory. The bypass is distinct from classic traversal blocked by the earlier mitigation and can overwrite application files or affect later execution where those files are used. This vulnerability is fixed in 0.12.4.",
   "severity": [
     {
       "type": "CVSS_V3",
@@ -92,11 +92,11 @@
     },
     {
       "type": "ADVISORY",
-      "url": "https://github.com/advisories/GHSA-2756-j7rr-9464"
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59972"
     },
     {
       "type": "ADVISORY",
-      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59972"
+      "url": "https://github.com/advisories/GHSA-2756-j7rr-9464"
     },
     {
       "type": "ADVISORY",
