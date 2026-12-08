@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:13:25Z",
-  "last_updated": "2026-11-30T23:19:14Z",
-  "version": 2,
+  "last_updated": "2026-12-08T20:37:59Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,59 +17,19 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102557"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2pi4-plcq-4euf-iti4",
-        "aliases": [
-          "CVE-2026-102557"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102557"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2pi4-plcq-4euf-iti4",
-        "aliases": [
-          "CVE-2026-102557"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102557"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-2pi4-plcq-4euf-iti4",
-        "aliases": [
-          "CVE-2026-102557"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102557"
+      "status": "fixed",
+      "status_notes": "CVE-2026-102557 is a heap corruption in libsoup's WebSocket message reassembly (bug 5 of https://gitlab.gnome.org/GNOME/libsoup/-/work_items/554): fragments of a message are appended to a GByteArray, whose length is a guint, and without a cap tied to that type a peer could send fragments whose total size truncated the array length while the code kept using the full length. Upstream fixed it in commit d7f074f8 (https://gitlab.gnome.org/GNOME/libsoup/-/commit/d7f074f8c8c90216f2476522836287c6f80fc53e, first released in libsoup 3.7.3), which, whatever max-total-message-size is set to, rejects a fragment before it is appended when the reassembled message would exceed G_MAXINT - 1 bytes, and closes the connection as too big. Debian's tracker marks the CVE no-dsa (minor issue) for trixie and lists 3.8.0-1 in unstable as fixed (https://security-tracker.debian.org/tracker/CVE-2026-102557). This package is built from Debian's libsoup3 3.6.5-3 source plus a DHI backport of upstream libsoup 3.7.3 fixes that includes this check; the backport closes the connection through the too-big error path that libsoup 3.6.5 already has (too_big_error_and_close) rather than the helper the upstream commit names. As of 2026-12-08 the DHI Debian repository publishes two versions of this source, the DHI rebuilds of Debian 3.6.5-3 starting at the fixed version below, each for amd64 and arm64. In both versions, on both architectures, the only compiled code the packages built from this source ship is libsoup-3.0.so.0.7.4 in libsoup-3.0-0, with its detached debug symbols in libsoup-3.0-0-dbgsym; libsoup-3.0-dev, gir1.2-soup-3.0, libsoup-3.0-common and libsoup-3.0-doc contain no ELF file, static archive, PE or Mach-O file. That library is byte-identical in the two versions on each architecture. In that library the message reassembly is compiled into on_web_socket_input (the debug symbols define no separate process_contents function), and on both architectures, when part of the message is already buffered, it subtracts the buffered length from 0x7ffffffe (G_MAXINT - 1) and compares the result with the fragment's payload length, and when nothing is buffered yet it compares the payload length with 0x7ffffffe directly; in both cases it calls too_big_error_and_close when the fragment is too large, before allocating or appending it. Debian's own libsoup-3.0-0 3.6.5-3 library, built without the backport, has no instruction in on_web_socket_input that uses 0x7ffffffe, on either architecture (read from the disassembly, with function bounds from each build's debug symbols)."
     }
   ]
 }
