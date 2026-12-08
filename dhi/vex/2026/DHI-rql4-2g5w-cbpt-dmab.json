@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-04T02:11:10Z",
-  "last_updated": "2026-12-08T11:47:43Z",
-  "version": 5,
+  "last_updated": "2026-12-08T15:08:37Z",
+  "version": 6,
   "statements": [
     {
       "vulnerability": {
@@ -630,7 +630,9 @@
           "@id": "pkg:deb/dhi/gitlab-exporter@16.10.0-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Every gitlab-exporter build published in the DHI Debian repository by 2026-12-06 (16.10.0-1 to 16.10.0-52, 52 revisions on each of amd64 and arm64) bundles the Rack gem under /usr/lib/gitlab-exporter/vendor/bundle: rack 2.2.23 in 16.10.0-1 to 16.10.0-3, rack 2.2.24 in 16.10.0-4 to 16.10.0-7, rack 3.2.7 in 16.10.0-8 to 16.10.0-50 and rack 3.2.8 in 16.10.0-51 and 16.10.0-52. GHSA-mhj6-xc86-54m8 (https://github.com/rack/rack/security/advisories/GHSA-mhj6-xc86-54m8) lists rack before 2.2.26, 3.0 before 3.1.24 and 3.2 before 3.2.9 as affected, and its text says versions before 2.2.0 rejected every path containing '..': Rack::Directory#get passes an unnormalized request path to File.stat and Dir.foreach, so a request for a symbolic link followed by .. lists directory entries outside the served root. The fixes are https://github.com/rack/rack/commit/d73bdad9e2ebec7217ecd3e9bbc079f076b0d120 (released in 2.2.26), https://github.com/rack/rack/commit/c7102e91e4a1ee832b006790de31b3d5b207b89e (3.1.24) and https://github.com/rack/rack/commit/42af7a7b10c54021e060e52c91a590a5d5f2a48d (3.2.9), whose only change outside the changelog and tests is to lib/rack/directory.rb. The lib/rack/directory.rb in every build has the same MD5 digest as that file at the matching upstream rack tag, so the vulnerable code is present and unfixed in every build; it runs only when an application mounts Rack::Directory as a Rack application or middleware and passes it a request. We unpacked every one of these packages on both architectures and searched every file, binary files included, for the string Directory. The same search finds the class definition in rack's lib/rack/directory.rb in every build. Rack::Directory is referenced only there and in rack's lib/rack.rb, which declares its autoload; the other matches are WEBrick's own file handler and configuration, a comment in rack-protection's path_traversal.rb, puma's systemd documentation and pg's Visual Studio project files, none of which refers to Rack::Directory. The exporter's web server (lib/gitlab_exporter/web_exporter.rb) is a Sinatra application that defines one route per configured probe and adds only its own memory-limit and garbage-collection middleware (and, in 16.10.0-1 to 16.10.0-24, Rack::Logger), served by WEBrick or Puma; none of Sinatra, rack-protection, rackup, WEBrick or Puma refers to Rack::Directory. A probe's class_name setting is resolved with const_get, but the exporter creates that class with keyword options and calls its configured methods with no arguments, never with a request, and every Rack::Directory method except the root reader takes arguments, so no HTTP request reaches Rack::Directory#get, and no exporter setting does unless the setting itself supplies Ruby code: a probe whose class_name is the bundled Rack::Server (16.10.0-1 to 16.10.0-7) or Rackup::Server (from 16.10.0-25 on) and whose options give a builder line or rackup file runs whatever Rack application that code defines, the same as running the bundled rackup or puma command on it. The bundle's puma command, and the rackup command shipped in 16.10.0-1 to 16.10.0-7 and from 16.10.0-25 on, run only a Rack application that the person running them supplies; nothing in the package configures one that uses Rack::Directory. Rack code written by the user is outside the shipped program. This decision follows the maintainer's ruling."
     },
     {
       "vulnerability": {
