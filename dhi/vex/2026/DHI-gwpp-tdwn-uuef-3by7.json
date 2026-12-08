@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T03:08:29Z",
-  "last_updated": "2026-11-26T19:56:44Z",
-  "version": 3,
+  "last_updated": "2026-12-08T16:03:27Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -25,7 +25,8 @@
           "@id": "pkg:deb/dhi/nbdkit@1.42.3-1%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-130888 is a heap over-read in nbdkit's qcow2dec filter: when it decompresses a zstd-compressed cluster, zstd_compressed_cluster() in filters/qcow2dec/qcow2dec.c gave libzstd the uncompressed cluster size as the size of the input buffer instead of the compressed size, so a crafted QCOW2 image could make libzstd read past the end of the compressed data. Upstream fixed it in https://gitlab.com/nbdkit/nbdkit/-/commit/c84da7612cff7a56d842ccfe96b2a9e19bf8fea4 (in tags v1.49.5 and v1.49.6), which sets the input size to the compressed size. Debian lists its Debian 13 package (1.42.3-1) as vulnerable and unfixed: https://security-tracker.debian.org/tracker/CVE-2026-130888. The DHI Debian 13 nbdkit owner has one published build, the DHI rebuild of Debian nbdkit 1.42.3-1, which applies the qcow2dec.c change of that commit. Checked by disassembling the shipped nbdkit-qcow2dec-filter.so (in the nbdkit package) on amd64 and arm64: before ZSTD_decompressStream, the size of the libzstd input buffer is the length used to read the compressed cluster, while in Debian's 1.42.3-1 filter on both architectures the input and output buffers are both given the cluster size."
     }
   ]
 }
