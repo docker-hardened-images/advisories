@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-24T19:05:23Z",
-  "last_updated": "2026-12-04T12:18:42Z",
-  "version": 10,
+  "last_updated": "2026-12-08T17:22:00Z",
+  "version": 11,
   "statements": [
     {
       "vulnerability": {
@@ -65,9 +65,6 @@
       },
       "products": [
         {
-          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/openssl@3.5.4-r0?distro=dhi-3.23"
         },
         {
@@ -107,7 +104,24 @@
           "@id": "pkg:apk/dhi/openssl@3.5.9-r3?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update openssl to 3.5.10-r2 or later.",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Alpine's aports recipe lists CVE-2026-107494 as fixed in openssl 3.5.10-r0 (https://github.com/alpinelinux/aports/blob/ca300c84a591f8d66fcc58f99b6d72beb42b04c7/main/openssl/APKBUILD), and no 3.5.9 revision of the recipe carries a backport of it. The first OpenSSL 3.5.10 build DHI published for Alpine 3.23 is 3.5.10-r2 (no r0 or r1 build was published). Its libssl debug symbols (openssl-dbg, x86_64) contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and those of 3.5.9-r3, the last 3.5.9 build, do not, while both contain ossl_quic_channel_get_path_response_count. Every earlier DHI build for Alpine 3.23 (3.5.4-r0 to 3.5.9-r3) ships OpenSSL 3.5 source from before the fix and is affected. This decision covers every package built from the openssl origin for DHI Alpine 3.23: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.23 repository, each at the 14 versions its index lists on each of x86_64 and aarch64 (3.5.4-r0, 3.5.5-r0, 3.5.5_git20260330-r1, 3.5.6-r0, 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r0, 3.5.8-r1, 3.5.9-r0, 3.5.9-r1, 3.5.9-r2, 3.5.9-r3 and 3.5.10-r2), and openssl-fips in the DHI Alpine 3.23 security repository, at 12 of them (3.5.5_git20260330-r1 to 3.5.10-r2). The packages other than openssl-dbg and openssl-fips are split from the same builds at the same versions; apart from the 3.5.10-r2 libssl3 package, whose libssl.so.3 is quoted below, their files were not unpacked for this review. On 2026-12-07 all 12 openssl-fips versions were downloaded on both architectures (24 packages, each checked against its index checksum). Each holds only etc/ssl/fipsmodule.cnf, etc/ssl/openssl.cnf.fips and the FIPS provider module usr/lib/ossl-modules/fips.so. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c, and the libssl.so.3 of 3.5.10-r2 (x86_64) contains ssl/quic/quic_channel.c once (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-6ntd-p4vr-hixy-clr5",
+        "aliases": [
+          "CVE-2026-107494"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.23"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Alpine's aports recipe lists CVE-2026-107494 as fixed in openssl 3.5.10-r0 (https://github.com/alpinelinux/aports/blob/ca300c84a591f8d66fcc58f99b6d72beb42b04c7/main/openssl/APKBUILD), and no 3.5.9 revision of the recipe carries a backport of it. The first OpenSSL 3.5.10 build DHI published for Alpine 3.23 is 3.5.10-r2 (no r0 or r1 build was published). Its libssl debug symbols (openssl-dbg, x86_64) contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and those of 3.5.9-r3, the last 3.5.9 build, do not, while both contain ossl_quic_channel_get_path_response_count. Every earlier DHI build for Alpine 3.23 (3.5.4-r0 to 3.5.9-r3) ships OpenSSL 3.5 source from before the fix and is affected. This decision covers every package built from the openssl origin for DHI Alpine 3.23: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.23 repository, each at the 14 versions its index lists on each of x86_64 and aarch64 (3.5.4-r0, 3.5.5-r0, 3.5.5_git20260330-r1, 3.5.6-r0, 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r0, 3.5.8-r1, 3.5.9-r0, 3.5.9-r1, 3.5.9-r2, 3.5.9-r3 and 3.5.10-r2), and openssl-fips in the DHI Alpine 3.23 security repository, at 12 of them (3.5.5_git20260330-r1 to 3.5.10-r2). The packages other than openssl-dbg and openssl-fips are split from the same builds at the same versions; apart from the 3.5.10-r2 libssl3 package, whose libssl.so.3 is quoted below, their files were not unpacked for this review. On 2026-12-07 all 12 openssl-fips versions were downloaded on both architectures (24 packages, each checked against its index checksum). Each holds only etc/ssl/fipsmodule.cnf, etc/ssl/openssl.cnf.fips and the FIPS provider module usr/lib/ossl-modules/fips.so. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c, and the libssl.so.3 of 3.5.10-r2 (x86_64) contains ssl/quic/quic_channel.c once (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
     },
     {
       "vulnerability": {
@@ -119,9 +133,6 @@
       "products": [
         {
           "@id": "pkg:apk/dhi/openssl@3.5.10-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/openssl@3.5.6-r1?distro=dhi-3.24"
@@ -148,7 +159,9 @@
           "@id": "pkg:apk/dhi/openssl@3.5.9-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update openssl to 3.5.10-r2 or later.",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Alpine's aports recipe lists CVE-2026-107494 as fixed in openssl 3.5.10-r0 (https://github.com/alpinelinux/aports/blob/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl/APKBUILD), and no 3.5.9 revision of the recipe carries a backport of it. The first OpenSSL 3.5.10 build DHI published for Alpine 3.24 is 3.5.10-r2 (no r0 or r1 build was published). Its libssl debug symbols (openssl-dbg, x86_64) contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and those of 3.5.9-r4, the last 3.5.9 build, do not, while both contain ossl_quic_channel_get_path_response_count. Every earlier DHI build for Alpine 3.24 (3.5.6-r1 to 3.5.9-r4) ships OpenSSL 3.5 source from before the fix and is affected. This decision covers every package built from the openssl origin for DHI Alpine 3.24: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.24 repository, each at the nine versions its index lists on each of x86_64 and aarch64 (3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r1, 3.5.9-r0, 3.5.9-r2, 3.5.9-r3, 3.5.9-r4 and 3.5.10-r2), and openssl-fips in the DHI Alpine 3.24 security repository, at 9 of them (3.5.6-r1 to 3.5.10-r2). The packages other than openssl-dbg and openssl-fips are split from the same builds at the same versions; apart from the 3.5.10-r2 libssl3 package, whose libssl.so.3 is quoted below, their files were not unpacked for this review. On 2026-12-07 all 9 openssl-fips versions were downloaded on both architectures (18 packages, each checked against its index checksum). Each holds only etc/ssl/fipsmodule.cnf, etc/ssl/openssl.cnf.fips and the FIPS provider module usr/lib/ossl-modules/fips.so. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c, and the libssl.so.3 of 3.5.10-r2 (x86_64) contains ssl/quic/quic_channel.c once (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
     },
     {
       "vulnerability": {
@@ -159,7 +172,22 @@
       },
       "products": [
         {
-          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.24"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Alpine's aports recipe lists CVE-2026-107494 as fixed in openssl 3.5.10-r0 (https://github.com/alpinelinux/aports/blob/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl/APKBUILD), and no 3.5.9 revision of the recipe carries a backport of it. The first OpenSSL 3.5.10 build DHI published for Alpine 3.24 is 3.5.10-r2 (no r0 or r1 build was published). Its libssl debug symbols (openssl-dbg, x86_64) contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and those of 3.5.9-r4, the last 3.5.9 build, do not, while both contain ossl_quic_channel_get_path_response_count. Every earlier DHI build for Alpine 3.24 (3.5.6-r1 to 3.5.9-r4) ships OpenSSL 3.5 source from before the fix and is affected. This decision covers every package built from the openssl origin for DHI Alpine 3.24: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.24 repository, each at the nine versions its index lists on each of x86_64 and aarch64 (3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r1, 3.5.9-r0, 3.5.9-r2, 3.5.9-r3, 3.5.9-r4 and 3.5.10-r2), and openssl-fips in the DHI Alpine 3.24 security repository, at 9 of them (3.5.6-r1 to 3.5.10-r2). The packages other than openssl-dbg and openssl-fips are split from the same builds at the same versions; apart from the 3.5.10-r2 libssl3 package, whose libssl.so.3 is quoted below, their files were not unpacked for this review. On 2026-12-07 all 9 openssl-fips versions were downloaded on both architectures (18 packages, each checked against its index checksum). Each holds only etc/ssl/fipsmodule.cnf, etc/ssl/openssl.cnf.fips and the FIPS provider module usr/lib/ossl-modules/fips.so. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c, and the libssl.so.3 of 3.5.10-r2 (x86_64) contains ssl/quic/quic_channel.c once (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-6ntd-p4vr-hixy-clr5",
+        "aliases": [
+          "CVE-2026-107494"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bdhi0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1?distro=dhi-13"
@@ -237,12 +265,6 @@
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi1?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi3?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
         },
         {
@@ -250,8 +272,29 @@
         }
       ],
       "status": "affected",
-      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
-      "status_notes": "CVE-2026-107494 (\"Unbounded QUIC RETIRE_CONNECTION_ID Frame Sending Queue\", Low) affects OpenSSL 3.5; the advisory describes it as an incomplete fix for CVE-2026-84784 and says 3.5 users should upgrade to OpenSSL 3.5.10, which is not released yet: https://openssl-library.org/news/secadv/20261124.txt . The fix on the openssl-3.5 branch is commit 734c6cd, which makes ossl_quic_channel_on_new_conn_id() in ssl/quic/quic_channel.c return early for a retransmitted NEW_CONNECTION_ID frame carrying the current sequence number, so it no longer queues a RETIRE_CONNECTION_ID frame for each retransmission, and adds a handled-frame counter with the accessor ossl_quic_channel_get_on_new_conn_id_handled(); it is not in the openssl-3.5.9 tag: https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3 . Debian lists trixie as vulnerable with no fixed version: https://security-tracker.debian.org/tracker/CVE-2026-107494 . No DHI Debian 13 openssl build carries the fix. We checked every published build of the openssl source in the DHI Debian repository, 25 versions from 3.5.5-1~deb13u2 to 3.5.9-1~deb13u1 including the FIPS builds, on amd64 and arm64, with each download verified against the repository index checksum. In every build, libssl.so.3 in libssl3t64 exports the QUIC client and server methods (OSSL_QUIC_client_method, OSSL_QUIC_server_method, SSL_new_listener), and the libssl3t64-dbgsym symbols and the static libssl.a in libssl-dev contain ossl_quic_channel_on_new_conn_id() but not the fix's ossl_quic_channel_get_on_new_conn_id_handled(); no package changelog mentions this CVE. The advisory lists all of OpenSSL 3.5 as vulnerable and states that the FIPS module is not affected because the QUIC implementation is outside its boundary; the FIPS builds' libssl.so.3 and libssl.a contain the same unfixed QUIC code."
+      "action_statement": "Update openssl to 3.5.10-1~deb13u1+fips+dhi0 or later.",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Debian fixed trixie in 3.5.10-1~deb13u1 (DSA-6682-1, https://security-tracker.debian.org/tracker/CVE-2026-107494); Debian 3.5.9-1~deb13u1 and earlier are vulnerable. DHI backported commit 734c6cd into its rebuild of Debian 3.5.9-1~deb13u1 on 2026-11-25. The first DHI libssl3t64 build of that version to carry it is the range's first fixed version: its debug symbols, whose build IDs match the shipped libssl.so.3 on amd64 and arm64, contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and so do those of the build after it; the earlier DHI builds of 3.5.9-1~deb13u1 do not, while every 3.5.9-1~deb13u1 build contains ossl_quic_channel_get_path_response_count. Every earlier DHI build is of Debian 3.5.5 to 3.5.9 without the fix and is affected. FIPS builds (versions with a +fips marker), checked on 2026-12-07: they are published in the DHI security repository, whose index lists ten FIPS builds of the openssl source on each of amd64 and arm64: three of Debian 3.5.6-1~deb13u1, two of 3.5.6-1~deb13u2, one each of 3.5.7-1~deb13u2 and 3.5.7-1~deb13u3, two of 3.5.9-1~deb13u1 and one of 3.5.10-1~deb13u1. The libssl3t64 and libssl3t64-dbgsym packages of each of them were downloaded on both architectures (40 packages, each checked against its index checksum), and the symbol table of the debug file whose GNU build ID matches the shipped libssl.so.3 was read. It lists ossl_quic_channel_on_new_conn_id, the function commit 734c6cd changes, in all 20 FIPS builds, and lists ossl_quic_channel_get_on_new_conn_id_handled in the FIPS build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', on both architectures, and in none of the nine earlier FIPS builds, which carry the version string of OpenSSL 3.5.6, 3.5.7 or 3.5.9. The FIPS builds of Debian 3.5.9-1~deb13u1 sort above the backported standard builds, so the range reopens at the first of them and closes at the FIPS build of Debian 3.5.10-1~deb13u1; the earlier FIPS builds sort below the first fixed standard build and read as affected, which matches their code. On 2026-12-07 the DHI Debian repository still had no standard build of Debian 3.5.10-1~deb13u1. A standard (non-FIPS) DHI rebuild of Debian 3.5.10-1~deb13u1, if one is published, would sort inside the second span and read as affected until this owner is reassessed. The security repository also publishes openssl-provider-fips packages built from the openssl source at the versions of all 29 standard and FIPS builds (58 packages over the two architectures), and 16 openssl-provider-fips-oci-config packages (architecture all) at standard versions; all of them were downloaded on 2026-12-07 and checked against the index checksums. Each openssl-provider-fips package holds only the FIPS provider module fips.so and its changelog and copyright files, and each openssl-provider-fips-oci-config package holds only a container configuration file. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c; the libssl.so.3 of the FIPS build of Debian 3.5.10-1~deb13u1 contains ssl/quic/quic_channel.c once on each architecture (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-6ntd-p4vr-hixy-clr5",
+        "aliases": [
+          "CVE-2026-107494"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi3?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "OpenSSL's security advisory of 2026-11-24 (https://openssl-library.org/news/secadv/20261124.txt) describes a QUIC memory-exhaustion flaw: the QUIC stack queues a RETIRE_CONNECTION_ID frame for every retransmitted NEW_CONNECTION_ID frame, with no limit, so a malicious QUIC peer can exhaust memory. It completes the earlier fix for CVE-2026-84784 and affects OpenSSL 3.5.0 up to, not including, 3.5.10; the fix on the 3.5 branch is commit https://github.com/openssl/openssl/commit/734c6cd7444bdbf589bfec917e47598c1b21ddd3, released in OpenSSL 3.5.10. Debian fixed trixie in 3.5.10-1~deb13u1 (DSA-6682-1, https://security-tracker.debian.org/tracker/CVE-2026-107494); Debian 3.5.9-1~deb13u1 and earlier are vulnerable. DHI backported commit 734c6cd into its rebuild of Debian 3.5.9-1~deb13u1 on 2026-11-25. The first DHI libssl3t64 build of that version to carry it is the range's first fixed version: its debug symbols, whose build IDs match the shipped libssl.so.3 on amd64 and arm64, contain ossl_quic_channel_get_on_new_conn_id_handled, a function commit 734c6cd adds, and so do those of the build after it; the earlier DHI builds of 3.5.9-1~deb13u1 do not, while every 3.5.9-1~deb13u1 build contains ossl_quic_channel_get_path_response_count. Every earlier DHI build is of Debian 3.5.5 to 3.5.9 without the fix and is affected. FIPS builds (versions with a +fips marker), checked on 2026-12-07: they are published in the DHI security repository, whose index lists ten FIPS builds of the openssl source on each of amd64 and arm64: three of Debian 3.5.6-1~deb13u1, two of 3.5.6-1~deb13u2, one each of 3.5.7-1~deb13u2 and 3.5.7-1~deb13u3, two of 3.5.9-1~deb13u1 and one of 3.5.10-1~deb13u1. The libssl3t64 and libssl3t64-dbgsym packages of each of them were downloaded on both architectures (40 packages, each checked against its index checksum), and the symbol table of the debug file whose GNU build ID matches the shipped libssl.so.3 was read. It lists ossl_quic_channel_on_new_conn_id, the function commit 734c6cd changes, in all 20 FIPS builds, and lists ossl_quic_channel_get_on_new_conn_id_handled in the FIPS build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', on both architectures, and in none of the nine earlier FIPS builds, which carry the version string of OpenSSL 3.5.6, 3.5.7 or 3.5.9. The FIPS builds of Debian 3.5.9-1~deb13u1 sort above the backported standard builds, so the range reopens at the first of them and closes at the FIPS build of Debian 3.5.10-1~deb13u1; the earlier FIPS builds sort below the first fixed standard build and read as affected, which matches their code. On 2026-12-07 the DHI Debian repository still had no standard build of Debian 3.5.10-1~deb13u1. A standard (non-FIPS) DHI rebuild of Debian 3.5.10-1~deb13u1, if one is published, would sort inside the second span and read as affected until this owner is reassessed. The security repository also publishes openssl-provider-fips packages built from the openssl source at the versions of all 29 standard and FIPS builds (58 packages over the two architectures), and 16 openssl-provider-fips-oci-config packages (architecture all) at standard versions; all of them were downloaded on 2026-12-07 and checked against the index checksums. Each openssl-provider-fips package holds only the FIPS provider module fips.so and its changelog and copyright files, and each openssl-provider-fips-oci-config package holds only a container configuration file. No fips.so contains the source path ssl/quic/quic_channel.c, while each contains crypto/bn/bn_lib.c; the libssl.so.3 of the FIPS build of Debian 3.5.10-1~deb13u1 contains ssl/quic/quic_channel.c once on each architecture (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
     }
   ]
 }

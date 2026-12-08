@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-08T15:19:30Z",
-  "version": 147,
+  "last_updated": "2026-12-08T17:59:41Z",
+  "version": 151,
   "statements": [
     {
       "vulnerability": {
@@ -5502,7 +5502,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.3-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry origin in the DHI Alpine repository for Alpine 3.23: the distribution-registry package and its distribution-registry-dev subpackage. We checked every one published for Alpine 3.23 as of 2026-12-07: 18 revisions of each package on each of x86_64 and aarch64 (72 packages), 3.1.1-r0 to the current 3.1.3-r0, each checked against its index checksum. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -5567,7 +5569,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-dev@3.1.3-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry origin in the DHI Alpine repository for Alpine 3.24: the distribution-registry package and its distribution-registry-dev subpackage. We checked every one published for Alpine 3.24 as of 2026-12-07: 18 revisions of each package on each of x86_64 and aarch64 (72 packages), 3.1.1-r0 to the current 3.1.3-r0, each checked against its index checksum. Each of these .apk files is byte-for-byte identical to the Alpine 3.23 package of the same name, version and architecture, whose contents we read as follows. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -5632,7 +5636,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.3-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Alpine 3.23 at the same 18 revisions on each of x86_64 and aarch64 as the base packages (3.1.1-r0 to 3.1.3-r0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Alpine 3.23 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -5697,7 +5703,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-fips-dev@3.1.3-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Alpine 3.24 at the same 18 revisions on each of x86_64 and aarch64 as the base packages (3.1.1-r0 to 3.1.3-r0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Alpine 3.24 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -5762,7 +5770,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.3-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Alpine 3.23 at the same 18 revisions on each of x86_64 and aarch64 as the base packages (3.1.1-r0 to 3.1.3-r0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Alpine 3.23 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -5827,7 +5837,9 @@
           "@id": "pkg:apk/dhi/distribution-registry-fips@3.1.3-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Alpine 3.24 at the same 18 revisions on each of x86_64 and aarch64 as the base packages (3.1.1-r0 to 3.1.3-r0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Alpine 3.24 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -5892,7 +5904,9 @@
           "@id": "pkg:apk/dhi/distribution-registry@3.1.3-r0?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry origin in the DHI Alpine repository for Alpine 3.23: the distribution-registry package and its distribution-registry-dev subpackage. We checked every one published for Alpine 3.23 as of 2026-12-07: 18 revisions of each package on each of x86_64 and aarch64 (72 packages), 3.1.1-r0 to the current 3.1.3-r0, each checked against its index checksum. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -5957,7 +5971,9 @@
           "@id": "pkg:apk/dhi/distribution-registry@3.1.3-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry origin in the DHI Alpine repository for Alpine 3.24: the distribution-registry package and its distribution-registry-dev subpackage. We checked every one published for Alpine 3.24 as of 2026-12-07: 18 revisions of each package on each of x86_64 and aarch64 (72 packages), 3.1.1-r0 to the current 3.1.3-r0, each checked against its index checksum. Each of these .apk files is byte-for-byte identical to the Alpine 3.23 package of the same name, version and architecture, whose contents we read as follows. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -21180,6 +21196,9 @@
           "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r17?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r18?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r1?distro=dhi-3.23"
         },
         {
@@ -21237,6 +21256,9 @@
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r17?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r18?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-dev@2.9.17-r1?distro=dhi-3.24"
@@ -21298,6 +21320,9 @@
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r17?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r18?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r1?distro=dhi-3.23"
         },
         {
@@ -21355,6 +21380,9 @@
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r17?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r18?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips-dev@2.9.17-r1?distro=dhi-3.24"
@@ -21416,6 +21444,9 @@
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r17?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r18?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r1?distro=dhi-3.23"
         },
         {
@@ -21473,6 +21504,9 @@
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r17?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r18?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9-fips@2.9.17-r1?distro=dhi-3.24"
@@ -21534,6 +21568,9 @@
           "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r17?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r18?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r1?distro=dhi-3.23"
         },
         {
@@ -21591,6 +21628,9 @@
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r17?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r18?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/loki-canary-2.9@2.9.17-r1?distro=dhi-3.24"
@@ -29480,6 +29520,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-dev@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-dev@1.30.9-r0?distro=dhi-3.23"
         },
         {
@@ -29496,6 +29539,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-dev@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-dev@1.30.9-r0?distro=dhi-3.24"
         },
@@ -29514,6 +29560,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.9-r0?distro=dhi-3.23"
         },
         {
@@ -29530,6 +29579,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.9-r0?distro=dhi-3.24"
         },
@@ -29548,6 +29600,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips@1.30.9-r0?distro=dhi-3.23"
         },
         {
@@ -29564,6 +29619,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30-fips@1.30.9-r0?distro=dhi-3.24"
         },
@@ -29582,6 +29640,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30@1.30.9-r0?distro=dhi-3.23"
         },
         {
@@ -29598,6 +29659,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-admin-tools-1.30@1.30.9-r0?distro=dhi-3.24"
         },
@@ -30608,6 +30672,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-dev@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-dev@1.30.6-r0?distro=dhi-3.23"
         },
         {
@@ -30675,6 +30742,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-dev@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-dev@1.30.6-r0?distro=dhi-3.24"
         },
@@ -30744,6 +30814,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-fips-dev@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-fips-dev@1.30.6-r0?distro=dhi-3.23"
         },
         {
@@ -30811,6 +30884,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-fips-dev@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-fips-dev@1.30.6-r0?distro=dhi-3.24"
         },
@@ -30880,6 +30956,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-fips@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-fips@1.30.6-r0?distro=dhi-3.23"
         },
         {
@@ -30947,6 +31026,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30-fips@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-server-1.30-fips@1.30.6-r0?distro=dhi-3.24"
         },
@@ -31016,6 +31098,9 @@
       },
       "products": [
         {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30@1.30.10-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/temporalio-server-1.30@1.30.6-r0?distro=dhi-3.23"
         },
         {
@@ -31083,6 +31168,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:apk/dhi/temporalio-server-1.30@1.30.10-r0?distro=dhi-3.24"
+        },
         {
           "@id": "pkg:apk/dhi/temporalio-server-1.30@1.30.6-r0?distro=dhi-3.24"
         },
@@ -45988,7 +46076,9 @@
           "@id": "pkg:deb/dhi/distribution-registry-dev@3.1.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry source in the DHI Debian repository for Debian 13: the distribution-registry package and the distribution-registry-dev package built from the distribution-registry source. We checked every one published as of 2026-12-07: 18 revisions of each package on each of amd64 and arm64 (72 packages), 3.1.1-0 to the current 3.1.3-0, each checked against its index SHA-256. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Each /usr/bin/registry is byte-for-byte identical to the program in the Alpine 3.23 package of the same name, upstream version, revision number and architecture (72 of 72), and each config.yml to its Alpine 3.23 copy (36 of 36). Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -46053,7 +46143,9 @@
           "@id": "pkg:deb/dhi/distribution-registry-fips-dev@3.1.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Debian 13 at the same 18 revisions on each of amd64 and arm64 as the base packages (3.1.1-0 to 3.1.3-0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Debian 13 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -46118,7 +46210,9 @@
           "@id": "pkg:deb/dhi/distribution-registry-fips@3.1.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the FIPS packages are built from package/main/distribution-registry/alpine-3.24/.distribution-registry.inc.yaml and package/main/distribution-registry/alpine-3.24/3.yaml with the same VERSION, REL counter, source ref and dependency steps as distribution-registry; the DHI security repository publishes the distribution-registry-fips and distribution-registry-fips-dev packages for Debian 13 at the same 18 revisions on each of amd64 and arm64 as the base packages (3.1.1-0 to 3.1.3-0), and this decision rests on the recipe evidence below rather than on a read of each FIPS build. We checked all three conditions for following the base decision. Same source: in each of the 18 revisions of that recipe (one per published VERSION and REL, 3.1.1 REL 0 to 3.1.3 REL 0), distribution-registry and distribution-registry-fips are built from one build entry whose two-item matrix expands into one build per variant; both builds check out the same distribution tag pinned to the same commit, install the pinned golang-1.26 toolchain package from the one package list they share, and run the same steps: update go dependencies (go/bump), patch vendored dependencies (go get, go mod tidy and go mod vendor), test (CGO_ENABLED=0 go test -short ./cmd/registry/...), a go/build step for ./cmd/registry, a second go/build step with the same fips input and strip: false for the -dev program, stage config, and one dhi/build-pkg step that packages both the main and -dev packages. The FIPS entry differs only in the fips flag of the two go/build steps, the package entitlement and the -fips package names (the matrix also declares a godebug value for the FIPS entry, which no step uses). Same version stream: both variants are packaged with the recipe's VERSION and REL, so the -fips and -fips-dev packages for Debian 13 carry the same version string as the base package built in the same revision. Not code the FIPS build replaces: this advisory is in aws-sdk-go's s3crypto package, an S3 client-side encryption library, not in Go's FIPS 140-3 cryptographic module or a FIPS-only path. Whether s3crypto is compiled in is decided by the source both variants share: no file of the distribution v3.1.1, v3.1.2 or v3.1.3 source (https://github.com/distribution/distribution), under any build tag, imports s3crypto (its only mentions are documentation comments in the vendored service/s3 package), the dependency steps change only module requirements and the vendor tree, and in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. The base decision, from the published packages: every distribution-registry and distribution-registry-dev program on Alpine 3.23 and 3.24 and Debian 13 as of 2026-12-07 (18 revisions of each package on each of two architectures per release) lists github.com/aws/aws-sdk-go v1.55.5 in its Go build information and links its S3 client (go tool nm lists 3560 functions, T and t symbols, whose names start with github.com/aws/aws-sdk-go/service/s3.), but go tool nm lists no symbol whose name contains s3crypto, and occurrence counts (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient in each, while runtime.main is found 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911)."
     },
     {
       "vulnerability": {
@@ -46183,7 +46277,9 @@
           "@id": "pkg:deb/dhi/distribution-registry@3.1.3-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2020-8911 (GHSA-f5pg-7wfw-84q9, GO-2022-0646) is a padding-oracle weakness in the V1 Amazon S3 encryption client of the AWS SDK for Go v1, the package github.com/aws/aws-sdk-go/service/s3/s3crypto: content it encrypts with AES-CBC carries no message authentication code, so an attacker who can write to the bucket and observe whether a key holder can decrypt an object can recover its plaintext. GitHub's advisory lists aws-sdk-go before 1.34.0 as affected and points to the V2 encryption and decryption clients (https://github.com/advisories/GHSA-f5pg-7wfw-84q9, https://github.com/aws/aws-sdk-go/pull/3403); the Go vulnerability database lists no fixed version, because the V1 clients remain in the module, and names s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient as the entry points (https://pkg.go.dev/vuln/GO-2022-0646). The Debian security tracker lists this CVE as NOT-FOR-US; that label says nothing about this owner, so this decision rests on the inspection below (https://security-tracker.debian.org/tracker/CVE-2020-8911). This decision covers the distribution-registry source in the DHI Debian repository for Debian 13: the distribution-registry package and the distribution-registry-dev package built from the distribution-registry source. We checked every one published as of 2026-12-07: 18 revisions of each package on each of amd64 and arm64 (72 packages), 3.1.1-0 to the current 3.1.3-0, each checked against its index SHA-256. Each distribution-registry package holds /etc/distribution/config.yml and /usr/bin/registry; each distribution-registry-dev package holds only /usr/bin/registry. Each /usr/bin/registry is byte-for-byte identical to the program in the Alpine 3.23 package of the same name, upstream version, revision number and architecture (72 of 72), and each config.yml to its Alpine 3.23 copy (36 of 36). Every program is a statically linked Go program for Linux (no program interpreter and no dynamic section) built with CGO_ENABLED=0; the distribution-registry program is built with -trimpath and the -w linker flag, and the distribution-registry-dev program without either. The Go build information of every program gives github.com/aws/aws-sdk-go v1.55.5 and has no replace directives; within each revision the Go release and module versions it records are the same on both architectures and in distribution-registry and distribution-registry-dev (only build settings differ), and the programs were built with Go 1.26.6 to 1.26.11 across these revisions. In every program, go tool nm lists 3560 functions (T and t symbols) whose names start with github.com/aws/aws-sdk-go/service/s3., the S3 client that the registry's S3 storage driver uses, and no symbol whose name contains s3crypto; occurrence counts over the whole program (grep -a -o -F | wc -l) are 0 for s3crypto, NewEncryptionClient and NewDecryptionClient, while the same count finds runtime.main 10 times in each. As a control, the same reads of a program built with Go 1.26.11 and CGO_ENABLED=0 for linux/amd64 and linux/arm64 against aws-sdk-go v1.55.5, which calls session.Must(session.NewSession()), kms.New, s3crypto.NewKMSKeyGenerator, s3crypto.AESGCMContentCipherBuilder, s3crypto.NewEncryptionClient and s3crypto.NewDecryptionClient, list 21 functions whose names start with github.com/aws/aws-sdk-go/service/s3/s3crypto. and count s3crypto 164 times, NewEncryptionClient 4 times and NewDecryptionClient 4 times on each architecture, built with or without -trimpath and -w, so these reads find the package when it is linked. The source agrees: in the distribution v3.1.1, v3.1.2 and v3.1.3 source trees (https://github.com/distribution/distribution), vendor/modules.txt lists aws-sdk-go v1.55.5 whose only service packages are cloudfront/sign, s3, sso, sso/ssoiface, ssooidc, sts and sts/stsiface, and the only mentions of s3crypto are documentation comments in the vendored service/s3 package; in aws-sdk-go v1.55.5 no file outside the service/s3/s3crypto directory imports that package. So the aws-sdk-go module that the scanner matched is present and its S3 client is linked, but no published build of this owner contains the s3crypto package that holds the vulnerable V1 encryption client."
     },
     {
       "vulnerability": {
@@ -59504,6 +59600,9 @@
           "@id": "pkg:deb/dhi/loki-canary-2.9-dev@2.9.17-17?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/loki-canary-2.9-dev@2.9.17-18?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/loki-canary-2.9-dev@2.9.17-1?distro=dhi-13"
         },
         {
@@ -59561,6 +59660,9 @@
         },
         {
           "@id": "pkg:deb/dhi/loki-canary-2.9-fips-dev@2.9.17-17?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/loki-canary-2.9-fips-dev@2.9.17-18?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/loki-canary-2.9-fips-dev@2.9.17-1?distro=dhi-13"
@@ -59622,6 +59724,9 @@
           "@id": "pkg:deb/dhi/loki-canary-2.9-fips@2.9.17-17?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/loki-canary-2.9-fips@2.9.17-18?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/loki-canary-2.9-fips@2.9.17-1?distro=dhi-13"
         },
         {
@@ -59679,6 +59784,9 @@
         },
         {
           "@id": "pkg:deb/dhi/loki-canary-2.9@2.9.17-17?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/loki-canary-2.9@2.9.17-18?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/loki-canary-2.9@2.9.17-1?distro=dhi-13"
@@ -65141,6 +65249,9 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-dev@1.30.10-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-dev@1.30.9-0?distro=dhi-13"
         },
         {
@@ -65199,6 +65310,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.10-0?distro=dhi-13"
+        },
         {
           "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-fips-dev@1.30.9-0?distro=dhi-13"
         },
@@ -65259,6 +65373,9 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-fips@1.30.10-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30-fips@1.30.9-0?distro=dhi-13"
         },
         {
@@ -65317,6 +65434,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30@1.30.10-0?distro=dhi-13"
+        },
         {
           "@id": "pkg:deb/dhi/temporalio-admin-tools-1.30@1.30.9-0?distro=dhi-13"
         },
@@ -65873,6 +65993,9 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/temporalio-server-1.30-dev@1.30.10-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/temporalio-server-1.30-dev@1.30.6-0?distro=dhi-13"
         },
         {
@@ -65940,6 +66063,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:deb/dhi/temporalio-server-1.30-fips-dev@1.30.10-0?distro=dhi-13"
+        },
         {
           "@id": "pkg:deb/dhi/temporalio-server-1.30-fips-dev@1.30.6-0?distro=dhi-13"
         },
@@ -66009,6 +66135,9 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/temporalio-server-1.30-fips@1.30.10-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/temporalio-server-1.30-fips@1.30.6-0?distro=dhi-13"
         },
         {
@@ -66076,6 +66205,9 @@
         ]
       },
       "products": [
+        {
+          "@id": "pkg:deb/dhi/temporalio-server-1.30@1.30.10-0?distro=dhi-13"
+        },
         {
           "@id": "pkg:deb/dhi/temporalio-server-1.30@1.30.6-0?distro=dhi-13"
         },
