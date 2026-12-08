@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:13:25Z",
-  "last_updated": "2026-11-30T23:19:14Z",
-  "version": 2,
+  "last_updated": "2026-12-08T14:36:27Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,59 +17,19 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-0716"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-c4ju-kljt-m2ho-rlbe",
-        "aliases": [
-          "CVE-2026-0716"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-0716"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-c4ju-kljt-m2ho-rlbe",
-        "aliases": [
-          "CVE-2026-0716"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-0716"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-c4ju-kljt-m2ho-rlbe",
-        "aliases": [
-          "CVE-2026-0716"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-0716"
+      "status": "fixed",
+      "status_notes": "CVE-2026-0716 is an out-of-bounds read in libsoup's WebSocket frame parser, process_frame() in libsoup/websocket/soup-websocket-connection.c: with max-incoming-payload-size set to 0 (no limit), a frame that declares a 64-bit payload length close to the maximum makes the 'at + payload_len' bounds check wrap around, so the parser reads past the data it has received (https://gitlab.gnome.org/GNOME/libsoup/-/issues/476). Upstream fixed the masked-frame path in commit 6ff7ef0f (https://gitlab.gnome.org/GNOME/libsoup/-/commit/6ff7ef0fd5fa4360bf99ec8322d95dd89a874770) and the unmasked-frame path, which that first fix missed, in commit 303256ed (https://gitlab.gnome.org/GNOME/libsoup/-/commit/303256edac53bd9321fb6ec61924ea82f04ed284); both first shipped in libsoup 3.7.1. Upstream commit 381a474f (https://gitlab.gnome.org/GNOME/libsoup/-/commit/381a474ff437d0f7573d2bb3e8d3027260ab584f, first in libsoup 3.7.3) then replaced that check with a cap that rejects any payload length above G_MAXINT - 1038 bytes as soon as the frame header is parsed, whatever max-incoming-payload-size is set to, for masked and unmasked frames alike; its commit message states that this makes the 'at + payload_len' arithmetic unable to overflow. Debian's tracker marks the CVE no-dsa (minor issue) for trixie and lists 3.6.5-9 in unstable as fixed (https://security-tracker.debian.org/tracker/CVE-2026-0716). This package is built from Debian's libsoup3 3.6.5-3 source plus a DHI backport of the upstream 3.7.3 fixes for CVE-2026-102555 to CVE-2026-102558, which includes the 381a474f payload cap in process_frame(), placed before both 'at + payload_len' checks. As of 2026-12-05 the DHI Debian repository publishes two builds of this source, the DHI rebuilds of Debian 3.6.5-3 starting at the fixed version below, and they ship a byte-identical libsoup-3.0.so.0.7.4 on each of amd64 and arm64. The debug symbols define no separate process_frame function: the frame parsing is compiled into on_web_socket_input, and there, on both architectures, the 64-bit length branch compares the payload length with 0x7ffffbf1 (G_MAXINT - 1038) right after the minimal-length check and calls too_big_error_and_close when it is larger, before any length addition. Debian's own libsoup-3.0-0 3.6.5-3 library for amd64, built without the backport, has no instruction that uses that constant: its 64-bit length branch goes from the minimal-length check straight to setting the header offset to 10. The 7-bit and 16-bit length forms cannot exceed 65535 bytes, so they cannot make the addition overflow."
     }
   ]
 }
