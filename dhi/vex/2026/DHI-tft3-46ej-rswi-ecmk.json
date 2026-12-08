@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-08T16:22:08Z",
-  "version": 17,
+  "last_updated": "2026-12-08T19:34:06Z",
+  "version": 18,
   "statements": [
     {
       "vulnerability": {
@@ -65,9 +65,6 @@
       },
       "products": [
         {
-          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/openssl@3.5.4-r0?distro=dhi-3.23"
         },
         {
@@ -107,7 +104,9 @@
           "@id": "pkg:apk/dhi/openssl@3.5.9-r3?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update openssl to 3.5.10-r2 or later.",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). The Alpine security tracker lists openssl 3.5.10-r0 as fixed for Alpine 3.23 (https://security.alpinelinux.org/vuln/CVE-2026-107493). The DHI Alpine 3.23 openssl packages are built separately and have their own revision numbers. Evidence: on 2026-12-08 the DHI Alpine 3.23 repository index lists openssl 3.5.4-r0, 3.5.5-r0, 3.5.5_git20260330-r1, 3.5.6-r0, 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r0, 3.5.8-r1, 3.5.9-r0, 3.5.9-r1, 3.5.9-r2, 3.5.9-r3 and 3.5.10-r2, the same 14 versions on x86_64 and on aarch64. We downloaded the libcrypto3 package, which holds libcrypto.so.3, for each of them on both architectures (28 packages, each checked against its index checksum, on 2026-12-08) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. Every build from 3.5.4-r0 to 3.5.9-r3 has the unfixed calls on both architectures; 3.5.10-r2 has the fixed calls on both architectures. The version banner in libcrypto.so.3 reads OpenSSL 3.5.10 in 3.5.10-r2, which is built from the OpenSSL 3.5.10 release with Alpine's 3.23-stable recipe for it (https://github.com/alpinelinux/aports/commit/ca300c84a591f8d66fcc58f99b6d72beb42b04c7), and an earlier 3.5 release in every other build. Builds up to 3.5.9-r3 are therefore affected, and 3.5.10-r2 is the first fixed build. This decision covers every package built from the openssl origin for DHI Alpine 3.23: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.23 repository, each at the 14 versions above, and openssl-fips in the DHI Alpine 3.23 security repository, which on 2026-12-08 lists it at the 12 of those versions from 3.5.5_git20260330-r1 to 3.5.10-r2, the same on x86_64 and on aarch64. The packages other than libcrypto3 and openssl-fips are split from the same builds at the same versions; their files were not unpacked for this review. We downloaded every openssl-fips package on both architectures (24 packages, each checked against its index checksum) and unpacked it: each holds only the FIPS provider module fips.so, the configuration files fipsmodule.cnf and openssl.cnf.fips and a post-install script, and the provider version recorded in each fips.so is the OpenSSL release of its package. No fips.so contains the source path pem_info.c, while each contains bn_lib.c (byte occurrences, counted with grep -a -o -F | wc -l); the affected code is in libcrypto.so.3, outside the FIPS module boundary, as the CVE record states, so the openssl-fips packages follow the same boundary as the libcrypto3 packages of the same version."
     },
     {
       "vulnerability": {
@@ -118,11 +117,20 @@
       },
       "products": [
         {
-          "@id": "pkg:apk/dhi/openssl@3.5.10-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.24"
-        },
+          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.23"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). The Alpine security tracker lists openssl 3.5.10-r0 as fixed for Alpine 3.23 (https://security.alpinelinux.org/vuln/CVE-2026-107493). The DHI Alpine 3.23 openssl packages are built separately and have their own revision numbers. Evidence: on 2026-12-08 the DHI Alpine 3.23 repository index lists openssl 3.5.4-r0, 3.5.5-r0, 3.5.5_git20260330-r1, 3.5.6-r0, 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r0, 3.5.8-r1, 3.5.9-r0, 3.5.9-r1, 3.5.9-r2, 3.5.9-r3 and 3.5.10-r2, the same 14 versions on x86_64 and on aarch64. We downloaded the libcrypto3 package, which holds libcrypto.so.3, for each of them on both architectures (28 packages, each checked against its index checksum, on 2026-12-08) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. Every build from 3.5.4-r0 to 3.5.9-r3 has the unfixed calls on both architectures; 3.5.10-r2 has the fixed calls on both architectures. The version banner in libcrypto.so.3 reads OpenSSL 3.5.10 in 3.5.10-r2, which is built from the OpenSSL 3.5.10 release with Alpine's 3.23-stable recipe for it (https://github.com/alpinelinux/aports/commit/ca300c84a591f8d66fcc58f99b6d72beb42b04c7), and an earlier 3.5 release in every other build. Builds up to 3.5.9-r3 are therefore affected, and 3.5.10-r2 is the first fixed build. This decision covers every package built from the openssl origin for DHI Alpine 3.23: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.23 repository, each at the 14 versions above, and openssl-fips in the DHI Alpine 3.23 security repository, which on 2026-12-08 lists it at the 12 of those versions from 3.5.5_git20260330-r1 to 3.5.10-r2, the same on x86_64 and on aarch64. The packages other than libcrypto3 and openssl-fips are split from the same builds at the same versions; their files were not unpacked for this review. We downloaded every openssl-fips package on both architectures (24 packages, each checked against its index checksum) and unpacked it: each holds only the FIPS provider module fips.so, the configuration files fipsmodule.cnf and openssl.cnf.fips and a post-install script, and the provider version recorded in each fips.so is the OpenSSL release of its package. No fips.so contains the source path pem_info.c, while each contains bn_lib.c (byte occurrences, counted with grep -a -o -F | wc -l); the affected code is in libcrypto.so.3, outside the FIPS module boundary, as the CVE record states, so the openssl-fips packages follow the same boundary as the libcrypto3 packages of the same version."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-tft3-46ej-rswi-ecmk",
+        "aliases": [
+          "CVE-2026-107493"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/openssl@3.5.6-r1?distro=dhi-3.24"
         },
@@ -143,12 +151,11 @@
         },
         {
           "@id": "pkg:apk/dhi/openssl@3.5.9-r3?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/openssl@3.5.9-r4?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "Update openssl to 3.5.9-r4 or later.",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). Alpine added the fix to its 3.24-stable openssl recipe as CVE-2026-107493.patch at revision 3.5.9-r2 (https://github.com/alpinelinux/aports/commit/451182c954b0df3bb2cfa3072612dddd3563dbe1), and the Alpine security tracker lists openssl 3.5.9-r2 as fixed for Alpine 3.24 (https://security.alpinelinux.org/vuln/CVE-2026-107493). The DHI Alpine 3.24 openssl packages are built separately and their revision numbers do not follow Alpine's: the DHI packages numbered 3.5.9-r2 and 3.5.9-r3 do not carry the fix, the first DHI package that does is 3.5.9-r4, built from that Alpine recipe, and 3.5.10-r2 is built from the OpenSSL 3.5.10 release. Evidence: on 2026-12-08 the DHI Alpine 3.24 repository index lists openssl 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r1, 3.5.9-r0, 3.5.9-r2, 3.5.9-r3, 3.5.9-r4 and 3.5.10-r2, the same nine versions on x86_64 and on aarch64. We downloaded the libcrypto3 package, which holds libcrypto.so.3, for each of them on both architectures (18 packages, each checked against its index checksum, on 2026-12-08) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. Every build from 3.5.6-r1 to 3.5.9-r3 has the unfixed calls on both architectures; 3.5.9-r4 and 3.5.10-r2 have the fixed calls on both architectures. The version banner in libcrypto.so.3 reads OpenSSL 3.5.9 in 3.5.9-r4 and OpenSSL 3.5.10 in 3.5.10-r2. Builds up to 3.5.9-r3 are therefore affected, and 3.5.9-r4 is the first fixed build. This decision covers every package built from the openssl origin for DHI Alpine 3.24: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.24 repository, each at the nine versions above, and openssl-fips in the DHI Alpine 3.24 security repository, which on 2026-12-08 lists it at the same nine versions, the same on x86_64 and on aarch64. The packages other than libcrypto3 and openssl-fips are split from the same builds at the same versions; their files were not unpacked for this review. We downloaded every openssl-fips package on both architectures (18 packages, each checked against its index checksum) and unpacked it: each holds only the FIPS provider module fips.so, the configuration files fipsmodule.cnf and openssl.cnf.fips and a post-install script, and the provider version recorded in each fips.so is the OpenSSL release of its package. No fips.so contains the source path pem_info.c, while each contains bn_lib.c (byte occurrences, counted with grep -a -o -F | wc -l); the affected code is in libcrypto.so.3, outside the FIPS module boundary, as the CVE record states, so the openssl-fips packages follow the same boundary as the libcrypto3 packages of the same version."
     },
     {
       "vulnerability": {
@@ -159,11 +166,26 @@
       },
       "products": [
         {
-          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bdhi0?distro=dhi-13"
+          "@id": "pkg:apk/dhi/openssl@3.5.10-r0?distro=dhi-3.24"
         },
         {
-          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+          "@id": "pkg:apk/dhi/openssl@3.5.10-r2?distro=dhi-3.24"
         },
+        {
+          "@id": "pkg:apk/dhi/openssl@3.5.9-r4?distro=dhi-3.24"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). Alpine added the fix to its 3.24-stable openssl recipe as CVE-2026-107493.patch at revision 3.5.9-r2 (https://github.com/alpinelinux/aports/commit/451182c954b0df3bb2cfa3072612dddd3563dbe1), and the Alpine security tracker lists openssl 3.5.9-r2 as fixed for Alpine 3.24 (https://security.alpinelinux.org/vuln/CVE-2026-107493). The DHI Alpine 3.24 openssl packages are built separately and their revision numbers do not follow Alpine's: the DHI packages numbered 3.5.9-r2 and 3.5.9-r3 do not carry the fix, the first DHI package that does is 3.5.9-r4, built from that Alpine recipe, and 3.5.10-r2 is built from the OpenSSL 3.5.10 release. Evidence: on 2026-12-08 the DHI Alpine 3.24 repository index lists openssl 3.5.6-r1, 3.5.7-r0, 3.5.7-r1, 3.5.8-r1, 3.5.9-r0, 3.5.9-r2, 3.5.9-r3, 3.5.9-r4 and 3.5.10-r2, the same nine versions on x86_64 and on aarch64. We downloaded the libcrypto3 package, which holds libcrypto.so.3, for each of them on both architectures (18 packages, each checked against its index checksum, on 2026-12-08) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. Every build from 3.5.6-r1 to 3.5.9-r3 has the unfixed calls on both architectures; 3.5.9-r4 and 3.5.10-r2 have the fixed calls on both architectures. The version banner in libcrypto.so.3 reads OpenSSL 3.5.9 in 3.5.9-r4 and OpenSSL 3.5.10 in 3.5.10-r2. Builds up to 3.5.9-r3 are therefore affected, and 3.5.9-r4 is the first fixed build. This decision covers every package built from the openssl origin for DHI Alpine 3.24: libcrypto3, libssl3, openssl, openssl-dbg, openssl-dev, openssl-doc, openssl-libs-static and openssl-misc in the DHI Alpine 3.24 repository, each at the nine versions above, and openssl-fips in the DHI Alpine 3.24 security repository, which on 2026-12-08 lists it at the same nine versions, the same on x86_64 and on aarch64. The packages other than libcrypto3 and openssl-fips are split from the same builds at the same versions; their files were not unpacked for this review. We downloaded every openssl-fips package on both architectures (18 packages, each checked against its index checksum) and unpacked it: each holds only the FIPS provider module fips.so, the configuration files fipsmodule.cnf and openssl.cnf.fips and a post-install script, and the provider version recorded in each fips.so is the OpenSSL release of its package. No fips.so contains the source path pem_info.c, while each contains bn_lib.c (byte occurrences, counted with grep -a -o -F | wc -l); the affected code is in libcrypto.so.3, outside the FIPS module boundary, as the CVE record states, so the openssl-fips packages follow the same boundary as the libcrypto3 packages of the same version."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-tft3-46ej-rswi-ecmk",
+        "aliases": [
+          "CVE-2026-107493"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1?distro=dhi-13"
         },
@@ -225,13 +247,38 @@
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bdhi1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi1?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update openssl to 3.5.10-1~deb13u1+dhi0 or later.",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). Debian lists trixie 3.5.9-1~deb13u1 as vulnerable and fixed the CVE in trixie-security with 3.5.10-1~deb13u1 (DSA-6682-1, https://security-tracker.debian.org/tracker/CVE-2026-107493). DHI backported the 3.5 branch fix commit above into its standard (non-FIPS) Debian 13 openssl builds from the third DHI rebuild of Debian 3.5.7-1~deb13u3 on, and its standard and FIPS builds of Debian 3.5.10-1~deb13u1 contain the fix from the OpenSSL 3.5.10 release; the earlier FIPS builds of this owner do not carry the backport. Standard builds: on 2026-12-08 the DHI Debian repository index lists 20 builds of the openssl source, the same on amd64 and on arm64, from the DHI build of Debian 3.5.5-1~deb13u2 to the first DHI build of Debian 3.5.10-1~deb13u1. We downloaded the libssl3t64 package, which holds libcrypto.so.3, of each of them on both architectures, each checked against its index checksum on 2026-12-08, and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. The third and fourth DHI rebuilds of Debian 3.5.7-1~deb13u3, all four DHI rebuilds of Debian 3.5.9-1~deb13u1 and the DHI build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', have the fixed calls on both architectures; every earlier build has the unfixed calls. FIPS builds (versions with a +fips marker), checked on 2026-12-08: they are published in the DHI security repository, whose index lists ten FIPS builds of the openssl source on each of amd64 and arm64: three of Debian 3.5.6-1~deb13u1, two of 3.5.6-1~deb13u2, one each of 3.5.7-1~deb13u2 and 3.5.7-1~deb13u3, two of 3.5.9-1~deb13u1 and one of 3.5.10-1~deb13u1. We downloaded the libssl3t64 package of each of them on both architectures (20 packages, each checked against its index checksum) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3 the same way. The FIPS build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', has the fixed calls on both architectures; the nine earlier FIPS builds, whose libcrypto.so.3 carries the version string of OpenSSL 3.5.6, 3.5.7 or 3.5.9, have the unfixed calls on both architectures, and the call to PEM_read_bio is found in all 20. Under Debian version ordering each FIPS build sorts above the standard builds of the same Debian release, so the range closes at the third DHI rebuild of Debian 3.5.7-1~deb13u3, reopens at its FIPS build, closes again at the first DHI build of Debian 3.5.9-1~deb13u1, reopens at its first FIPS build and closes at the standard DHI build of Debian 3.5.10-1~deb13u1; the FIPS build of Debian 3.5.10-1~deb13u1 sorts above that boundary and reads fixed. Every build named above that has the unfixed calls falls inside one of the three affected windows, and every build that has the fixed calls falls on the fixed side. The security repository also publishes openssl-provider-fips packages built from the openssl source at the versions of the 30 standard and FIPS builds published on 2026-12-08 (60 packages over the two architectures), and 17 openssl-provider-fips-oci-config packages (architecture all) at standard versions; all of them were downloaded on 2026-12-08 and checked against the index checksums. Each openssl-provider-fips package holds only the FIPS provider module fips.so and its changelog and copyright files, and each openssl-provider-fips-oci-config package holds only a container configuration file. No fips.so contains the source path crypto/pem/pem_info.c, while each contains crypto/bn/bn_lib.c; the libcrypto.so.3 of the FIPS build of Debian 3.5.10-1~deb13u1 contains crypto/pem/pem_info.c once on each architecture (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-tft3-46ej-rswi-ecmk",
+        "aliases": [
+          "CVE-2026-107493"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bdhi0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openssl@3.5.10-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bdhi2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bdhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.7-1~deb13u3%2Bfips%2Bdhi0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi0?distro=dhi-13"
@@ -244,15 +291,10 @@
         },
         {
           "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bdhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/openssl@3.5.9-1~deb13u1%2Bfips%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-107493 (use-after-free in PEM_X509_INFO_read_bio_ex() when appending to a caller-supplied stack fails): when an application passes an existing stack to PEM_X509_INFO_read_bio_ex(), or to PEM_X509_INFO_read_bio(), PEM_X509_INFO_read() or PEM_X509_INFO_read_ex(), which use the same code, and the read fails, OpenSSL frees every entry in the stack but leaves the pointers in it, so later use of the stack touches freed memory. The CVE record states that only applications that pass a stack that is not NULL are affected, and that OpenSSL's own callers, including the code that TLS uses to load CA certificates, always pass NULL; the affected code is outside the FIPS module boundary (https://osv.dev/vulnerability/CVE-2026-107493). On the OpenSSL 3.5 branch the fix is https://github.com/openssl/openssl/commit/c8f6d04f8e6d40b1bf83334e4a2ec9daf5943a3d, which records how many entries the caller's stack held and, on failure, pops and frees only the entries the call added instead of freeing every entry by index. It is in OpenSSL 3.5.10, whose release notes list this CVE (https://github.com/openssl/openssl/releases/tag/openssl-3.5.10). Debian lists trixie 3.5.9-1~deb13u1 as vulnerable and fixed the CVE in trixie-security with 3.5.10-1~deb13u1 (DSA-6682-1, https://security-tracker.debian.org/tracker/CVE-2026-107493). DHI backported the 3.5 branch fix commit above into its standard (non-FIPS) Debian 13 openssl builds from the third DHI rebuild of Debian 3.5.7-1~deb13u3 on, and its standard and FIPS builds of Debian 3.5.10-1~deb13u1 contain the fix from the OpenSSL 3.5.10 release; the earlier FIPS builds of this owner do not carry the backport. Standard builds: on 2026-12-08 the DHI Debian repository index lists 20 builds of the openssl source, the same on amd64 and on arm64, from the DHI build of Debian 3.5.5-1~deb13u2 to the first DHI build of Debian 3.5.10-1~deb13u1. We downloaded the libssl3t64 package, which holds libcrypto.so.3, of each of them on both architectures, each checked against its index checksum on 2026-12-08, and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3. An unfixed build calls OPENSSL_sk_num once and OPENSSL_sk_value once there and never OPENSSL_sk_pop, matching the unfixed source; a fixed build calls OPENSSL_sk_num twice and OPENSSL_sk_pop once and never OPENSSL_sk_value, matching the fixed source. The function's call to PEM_read_bio is found in every build as a control. The third and fourth DHI rebuilds of Debian 3.5.7-1~deb13u3, all four DHI rebuilds of Debian 3.5.9-1~deb13u1 and the DHI build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', have the fixed calls on both architectures; every earlier build has the unfixed calls. FIPS builds (versions with a +fips marker), checked on 2026-12-08: they are published in the DHI security repository, whose index lists ten FIPS builds of the openssl source on each of amd64 and arm64: three of Debian 3.5.6-1~deb13u1, two of 3.5.6-1~deb13u2, one each of 3.5.7-1~deb13u2 and 3.5.7-1~deb13u3, two of 3.5.9-1~deb13u1 and one of 3.5.10-1~deb13u1. We downloaded the libssl3t64 package of each of them on both architectures (20 packages, each checked against its index checksum) and disassembled PEM_X509_INFO_read_bio_ex in libcrypto.so.3 the same way. The FIPS build of Debian 3.5.10-1~deb13u1, whose libcrypto.so.3 carries the version string 'OpenSSL 3.5.10 1 Dec 2026', has the fixed calls on both architectures; the nine earlier FIPS builds, whose libcrypto.so.3 carries the version string of OpenSSL 3.5.6, 3.5.7 or 3.5.9, have the unfixed calls on both architectures, and the call to PEM_read_bio is found in all 20. Under Debian version ordering each FIPS build sorts above the standard builds of the same Debian release, so the range closes at the third DHI rebuild of Debian 3.5.7-1~deb13u3, reopens at its FIPS build, closes again at the first DHI build of Debian 3.5.9-1~deb13u1, reopens at its first FIPS build and closes at the standard DHI build of Debian 3.5.10-1~deb13u1; the FIPS build of Debian 3.5.10-1~deb13u1 sorts above that boundary and reads fixed. Every build named above that has the unfixed calls falls inside one of the three affected windows, and every build that has the fixed calls falls on the fixed side. The security repository also publishes openssl-provider-fips packages built from the openssl source at the versions of the 30 standard and FIPS builds published on 2026-12-08 (60 packages over the two architectures), and 17 openssl-provider-fips-oci-config packages (architecture all) at standard versions; all of them were downloaded on 2026-12-08 and checked against the index checksums. Each openssl-provider-fips package holds only the FIPS provider module fips.so and its changelog and copyright files, and each openssl-provider-fips-oci-config package holds only a container configuration file. No fips.so contains the source path crypto/pem/pem_info.c, while each contains crypto/bn/bn_lib.c; the libcrypto.so.3 of the FIPS build of Debian 3.5.10-1~deb13u1 contains crypto/pem/pem_info.c once on each architecture (byte occurrences, counted with grep -a -o -F | wc -l). The affected code is compiled from that source file, whose path OpenSSL's error-reporting calls embed in the library built from it."
     }
   ]
 }
