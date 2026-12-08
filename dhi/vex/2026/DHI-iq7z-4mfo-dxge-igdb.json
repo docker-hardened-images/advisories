@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:01:20Z",
-  "version": 1,
+  "last_updated": "2026-12-08T04:30:51Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "GNU ld dereferences a NULL pointer in elf_orphan_compatible (ld/ldelf.c) when a relocatable link (ld -r) places an orphan section that has SHF_LINK_ORDER set but no linked-to section, so a crafted object file crashes the linker (https://sourceware.org/bugzilla/show_bug.cgi?id=34450). Upstream fixed it on the master branch in commit 123e4a5eab2db300b44288dcc1a29c903f9622f9 (https://sourceware.org/git/gitweb.cgi?p=binutils-gdb.git;h=123e4a5eab2db300b44288dcc1a29c903f9622f9), which adds a NULL check on the output section's linked-to section; the bug is marked fixed for 2.48, and as of 2026-12-07 no binutils release carries the fix. Debian lists trixie binutils 2.44-3 as vulnerable with no fixed version (https://security-tracker.debian.org/tracker/CVE-2026-90828). Both binutils builds DHI publishes are DHI rebuilds of Debian binutils 2.44-3, and ld/ldelf.c in their binutils-source packages is identical: its SHF_LINK_ORDER comparison in elf_orphan_compatible dereferences the linked-to sections of both the input and the output section with no NULL check, as upstream 2.44 does. Running the bug report's PoC object (https://sourceware.org/bugzilla/attachment.cgi?id=16882) through ld -r with the amd64 x86_64-linux-gnu-ld.bfd of both builds ends in a segmentation fault, while ld -r of a small object assembled with the same packages succeeds; with the detached debug symbols of the newer build, the faulting address resolves to ldelf_place_orphan, the function that calls elf_orphan_compatible. Every published build is affected until a build carries the upstream fix."
     }
   ]
 }

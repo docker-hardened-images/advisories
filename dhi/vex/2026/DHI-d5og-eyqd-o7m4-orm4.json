@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:02:33Z",
-  "version": 1,
+  "last_updated": "2026-12-08T04:26:56Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -51,7 +52,9 @@
           "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Every published DHI binutils build is a rebuild of Debian binutils 2.44-3 and is affected. The flaw is a NULL pointer dereference in _bfd_write_merged_section (bfd/merge.c) that the linker (ld) reaches when it links a crafted object file with merged sections, for example with --shared -z now (https://sourceware.org/bugzilla/show_bug.cgi?id=34452, reported against 2.47 as a possible incomplete fix for https://sourceware.org/bugzilla/show_bug.cgi?id=33477). The 2.44 source of bfd/merge.c contains _bfd_write_merged_section with the BFD_ASSERT checks on the section merge state that the report shows failing, and the DHI build adds no change to that file: bfd/merge.c in the binutils-source package of both published builds is identical to upstream binutils 2.44. Linked with --shared -z now by the amd64 x86_64-linux-gnu-ld.bfd, the reporter's proof-of-concept object (https://sourceware.org/bugzilla/attachment.cgi?id=16884) crashes Debian's own binutils 2.44-3 linker with a segmentation fault, while the linkers of both DHI builds stop earlier with the error 'relocation R_X86_64_GOTPC32_TLSDESC against non-thread local symbol' and exit with status 1. That error comes from upstream commit 471130b39c03623ec6d78ece377ff4da3f6bfe7b (x86: Check invalid GOT/PLT/TLS relocations), which these builds carry as the fix for CVE-2026-90803; it rejects the object's TLS relocations and does not change bfd/merge.c. With the object's three TLS relocations (two in .rela.text.get_tls and one in .rela.debug_info) changed to R_X86_64_NONE, the linkers of both DHI builds print BFD assertion failures at merge.c lines 1097 and 1098, the two BFD_ASSERT checks in _bfd_write_merged_section, and then crash with a segmentation fault that valgrind, with each build's debug symbols, places in sec_merge_emit called from _bfd_write_merged_section (merge.c lines 539 and 1099). Debian's binutils 2.47.50.20261204-2 development snapshot in unstable, which also rejects the unchanged object with that error, prints a BFD assertion failure in bfd/merge.c and crashes with a segmentation fault on the changed object. Upstream has not confirmed or fixed the bug, and Debian lists trixie 2.44-3 as vulnerable with no fix, rating it unimportant because binutils is not covered by security support (https://security-tracker.debian.org/tracker/CVE-2026-90830). The impact shown is a crash of the linker on untrusted input."
     }
   ]
 }
