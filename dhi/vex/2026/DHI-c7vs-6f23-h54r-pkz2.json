@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-12T02:28:09Z",
-  "last_updated": "2026-12-05T05:23:46Z",
-  "version": 4,
+  "last_updated": "2026-12-08T22:54:26Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -48,7 +48,7 @@
       ],
       "status": "affected",
       "action_statement": "Update qemu to 1:10.0.13+ds-0+deb13u1+dhi4 or later.",
-      "status_notes": "virgl_cmd_resource_create_blob in hw/display/virtio-gpu-virgl.c, the virtio-gpu device's virglrenderer (OpenGL) backend, kept the resource it looked up for its 'resource already exists' check in an automatically freed variable, so a guest that asked to create a blob resource with the ID of an existing one could make QEMU free that existing resource by accident. The code came with https://gitlab.com/qemu-project/qemu/-/commit/7c092f17cceef10258ed23006b40e19b14996471 (QEMU 9.2.0). Upstream fixed it with https://gitlab.com/qemu-project/qemu/-/commit/30fad722ce68316d22b926ba0e6017f0440465df ('hw/display: don't accidentally autofree existing virgl resources', which names this CVE), released on the 10.0 branch as https://gitlab.com/qemu-project/qemu/-/commit/ba3ed73d27adf8d8917cf15162552f3d2d477d9b in QEMU 10.0.10; Debian lists trixie as fixed in 1:10.0.10+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-6502). The DHI Debian repository publishes three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1 (as listed on 2026-12-04), three revisions on each of amd64 and arm64, all built from QEMU 10.0.13: every qemu-system program in each build (30 on amd64, 29 on arm64) carries the version banner 'QEMU emulator version 10.0.13'. Debian's 1:10.0.13+ds-0+deb13u1 source has the fix: its virgl_cmd_resource_create_blob tests virtio_gpu_virgl_find_resource without keeping the result and hands the new resource over with g_steal_pointer (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/display/virtio-gpu-virgl.c/), and the DHI builds do not change that file. In every build on both architectures the name virgl_cmd_resource_create_blob occurs in one ELF file only, hw-display-virtio-gpu-gl.so in the qemu-system-modules-opengl package, which shows that the function the fix changes is compiled into that module. So every published build carries the fix, and fixed is set to the earliest of them. Earlier DHI builds that are no longer in the repository sort below that boundary and read as affected."
+      "status_notes": "Fixed. The flaw is in the virtio-gpu virgl resource blob creation path (hw/display/virtio-gpu-virgl.c), where a duplicate-resource check could free an existing resource by mistake, introduced upstream by commit 7c092f17 (QEMU 9.2) and fixed by commit 30fad722 (https://gitlab.com/qemu-project/qemu/-/commit/30fad722ce68316d22b926ba0e6017f0440465df), which names CVE-2026-6502. Debian lists trixie as fixed in 1:10.0.10+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-6502). The QEMU 10.0.10 and 10.0.13 stable releases carry the fixed code in virgl_cmd_resource_create_blob, and 10.0.8 does not. Every currently published DHI qemu build is based on Debian's 1:10.0.13+ds-0+deb13u1 source and carries the fix. Earlier builds based on 10.0.8 lack it and fall in the affected range."
     },
     {
       "vulnerability": {
@@ -66,10 +66,13 @@
         },
         {
           "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/qemu@1:10.0.13%2Bds-0%2Bdeb13u1%2Bdhi7?distro=dhi-13"
         }
       ],
       "status": "fixed",
-      "status_notes": "virgl_cmd_resource_create_blob in hw/display/virtio-gpu-virgl.c, the virtio-gpu device's virglrenderer (OpenGL) backend, kept the resource it looked up for its 'resource already exists' check in an automatically freed variable, so a guest that asked to create a blob resource with the ID of an existing one could make QEMU free that existing resource by accident. The code came with https://gitlab.com/qemu-project/qemu/-/commit/7c092f17cceef10258ed23006b40e19b14996471 (QEMU 9.2.0). Upstream fixed it with https://gitlab.com/qemu-project/qemu/-/commit/30fad722ce68316d22b926ba0e6017f0440465df ('hw/display: don't accidentally autofree existing virgl resources', which names this CVE), released on the 10.0 branch as https://gitlab.com/qemu-project/qemu/-/commit/ba3ed73d27adf8d8917cf15162552f3d2d477d9b in QEMU 10.0.10; Debian lists trixie as fixed in 1:10.0.10+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-6502). The DHI Debian repository publishes three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1 (as listed on 2026-12-04), three revisions on each of amd64 and arm64, all built from QEMU 10.0.13: every qemu-system program in each build (30 on amd64, 29 on arm64) carries the version banner 'QEMU emulator version 10.0.13'. Debian's 1:10.0.13+ds-0+deb13u1 source has the fix: its virgl_cmd_resource_create_blob tests virtio_gpu_virgl_find_resource without keeping the result and hands the new resource over with g_steal_pointer (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/display/virtio-gpu-virgl.c/), and the DHI builds do not change that file. In every build on both architectures the name virgl_cmd_resource_create_blob occurs in one ELF file only, hw-display-virtio-gpu-gl.so in the qemu-system-modules-opengl package, which shows that the function the fix changes is compiled into that module. So every published build carries the fix, and fixed is set to the earliest of them. Earlier DHI builds that are no longer in the repository sort below that boundary and read as affected."
+      "status_notes": "Fixed. The flaw is in the virtio-gpu virgl resource blob creation path (hw/display/virtio-gpu-virgl.c), where a duplicate-resource check could free an existing resource by mistake, introduced upstream by commit 7c092f17 (QEMU 9.2) and fixed by commit 30fad722 (https://gitlab.com/qemu-project/qemu/-/commit/30fad722ce68316d22b926ba0e6017f0440465df), which names CVE-2026-6502. Debian lists trixie as fixed in 1:10.0.10+ds-0+deb13u1 (https://security-tracker.debian.org/tracker/CVE-2026-6502). The QEMU 10.0.10 and 10.0.13 stable releases carry the fixed code in virgl_cmd_resource_create_blob, and 10.0.8 does not. Every currently published DHI qemu build is based on Debian's 1:10.0.13+ds-0+deb13u1 source and carries the fix. Earlier builds based on 10.0.8 lack it and fall in the affected range."
     }
   ]
 }
