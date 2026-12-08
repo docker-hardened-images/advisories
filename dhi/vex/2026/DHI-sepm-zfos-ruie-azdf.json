@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:14:30Z",
-  "last_updated": "2026-11-30T23:19:14Z",
-  "version": 2,
+  "last_updated": "2026-12-08T20:36:03Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,59 +17,19 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102559"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-sepm-zfos-ruie-azdf",
-        "aliases": [
-          "CVE-2026-102559"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdeb13u0%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102559"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-sepm-zfos-ruie-azdf",
-        "aliases": [
-          "CVE-2026-102559"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102559"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-sepm-zfos-ruie-azdf",
-        "aliases": [
-          "CVE-2026-102559"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libsoup3@3.6.5-3%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-102559"
+      "status": "fixed",
+      "status_notes": "CVE-2026-102559 is a heap buffer overflow in libsoup's WebSocket send path (bug 7 of https://gitlab.gnome.org/GNOME/libsoup/-/work_items/554): an outgoing frame is built in a GByteArray, so for a payload of 4 GiB or more the sizes passed to g_byte_array_sized_new() and g_byte_array_append() were truncated while the client masking routine still walked the full length. Debian's tracker names commit d7f074f8 as the fix (https://gitlab.gnome.org/GNOME/libsoup/-/commit/d7f074f8c8c90216f2476522836287c6f80fc53e, first released in libsoup 3.7.3). In send_message() it rejects a payload larger than G_MAXINT minus the 14-byte maximum frame header, once before the frame is allocated and again after extensions have processed the payload, closing the connection with the error 'WebSocket message is too large to send'. Debian's tracker marks the CVE no-dsa (minor issue) for trixie and lists 3.8.0-1 in unstable as fixed (https://security-tracker.debian.org/tracker/CVE-2026-102559). This package is built from Debian's libsoup3 3.6.5-3 source plus a DHI backport of upstream libsoup 3.7.3 fixes that includes both send_message() checks. As of 2026-12-08 the DHI Debian repository publishes two versions of this source, the DHI rebuilds of Debian 3.6.5-3 starting at the fixed version below, each for amd64 and arm64. In both versions, on both architectures, the only compiled code the packages built from this source ship is libsoup-3.0.so.0.7.4 in libsoup-3.0-0, with its detached debug symbols in libsoup-3.0-0-dbgsym; libsoup-3.0-dev, gir1.2-soup-3.0, libsoup-3.0-common and libsoup-3.0-doc contain no ELF file, static archive, PE or Mach-O file. That library is byte-identical in the two versions on each architecture. In that library, on both architectures, send_message compares the payload length with 0x7ffffff1 (G_MAXINT - 14) twice, once before calling g_byte_array_sized_new and once after the extensions run, and when the payload is larger, each comparison leads to a call of too_big_outgoing_payload_error_and_close, a function the debug symbols define; the library contains the strings 'WebSocket message is too large to send' and 'attempted to send a frame of size' once each (grep -a -o -F | wc -l). Debian's own libsoup-3.0-0 3.6.5-3 library, built without the backport, has neither string, no too_big_outgoing_payload_error_and_close function and no instruction in send_message that uses 0x7ffffff1, on either architecture (read from the disassembly, with function bounds from each build's debug symbols)."
     }
   ]
 }
