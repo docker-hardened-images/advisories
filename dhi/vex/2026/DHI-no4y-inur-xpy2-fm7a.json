@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:10:28Z",
-  "last_updated": "2026-11-30T23:15:27Z",
-  "version": 2,
+  "last_updated": "2026-12-08T15:13:48Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,107 +17,29 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1%2Bdhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1%2Bdhi1?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1%2Bdhi2?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1%2Bdhi3?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1%2Bdhi4?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4%2Bdeb13u1dhi0?distro=dhi-13"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-no4y-inur-xpy2-fm7a",
-        "aliases": [
-          "CVE-2026-14164"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/libarchive@3.7.4-4dhi0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "status_notes": "Marked no-dsa by Debian Security Team; see https://security-tracker.debian.org/tracker/CVE-2026-14164"
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-14164 is a double free in libarchive's RAR5 reader (https://github.com/libarchive/libarchive/issues/3069): init_unpack() frees window_buf and filtered_buf, and when the calloc() that follows fails it returns ARCHIVE_FATAL with filtered_buf still pointing at the freed buffer, which rar5_cleanup() then frees again. That early return came with upstream commit 620bdafa26843ea4b86d97962ad972c5ec0a7986 (16 May 2026, after the 3.8.7 release), which changed init_unpack() from a void function to one returning int. The fix, commit 1c914cdfef533cbee1ae3aa21a89ba02ed4d5f61 (pull request 3071; released in libarchive 3.8.8 as the cherry-pick f774f03b40cb109348e5c6d52b59c864e3cfa8e8), clears both pointers right after the frees. This package is built from Debian's libarchive 3.7.4 source. In libarchive/archive_read_support_format_rar5.c of Debian's 3.7.4-4+deb13u1 source, with all 17 Debian patches applied, and of the earlier 3.7.4-4 source with its 9 patches applied, init_unpack() is a void function that, right after the two frees, assigns both pointers either the new calloc() results or NULL (when the window size is 0), with no return in between, so it never leaves a freed pointer behind. Apart from rar5_cleanup(), the only other place the reader frees filtered_buf is run_filter(), which assigns the new malloc() result to it in the next statement. None of the additional upstream fixes DHI applies to this package changes the RAR5 reader. For the two builds published in the DHI Debian repository on 7 December 2026, both DHI rebuilds of Debian 3.7.4-4+deb13u1, the DWARF debug information in libarchive13t64-dbgsym, on amd64 and on arm64, gives init_unpack no return type (void), while, as a positive control, the same read of the same files gives run_filter and rar5_cleanup an int return type. Earlier DHI builds of this package are no longer downloadable; they were built from the same Debian 3.7.4-4 or 3.7.4-4+deb13u1 sources and were checked from that source, not from their binaries. Debian lists trixie (3.7.4-4+deb13u1) as vulnerable with no DSA planned, as a minor issue (https://security-tracker.debian.org/tracker/CVE-2026-14164). Its bookworm update 3.6.2-1+deb12u5 (DLA-4762-1) adds the pointer clearing to the same void init_unpack(), which has no early return there either."
     }
   ]
 }
