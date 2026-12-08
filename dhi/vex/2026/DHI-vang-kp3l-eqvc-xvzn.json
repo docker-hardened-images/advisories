@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T15:55:45Z",
-  "last_updated": "2026-11-23T15:49:01Z",
-  "version": 3,
+  "last_updated": "2026-12-08T21:39:57Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -35,9 +35,14 @@
         },
         {
           "@id": "pkg:apk/dhi/unbound@1.25.2-r5?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/unbound@1.25.2-r6?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-97206 is a use-after-free in Unbound's DNS-over-QUIC (DoQ) support: under multi-threaded operation a client-triggered QUIC path migration can free a DoQ stream while a pending mesh reply still points to it, and the later reply crashes the resolver. NLnet Labs lists Unbound 1.22.0 through 1.26.1 as affected and fixed it in 1.26.2 (https://nlnetlabs.nl/downloads/unbound/CVE-2026-97206.txt, https://community.nlnetlabs.nl/t/unbound-1-26-2-released/3495) with commit https://github.com/NLnetLabs/unbound/commit/05aa633403138b340485cf36b4854cbac983e1ea. In that commit every changed line of util/netevent.c is in DoQ code inside #ifdef HAVE_NGTCP2, and the services/mesh.c changes either sit inside #ifdef HAVE_NGTCP2 or replace calls, made only for a DoQ connection, to doq_stream_remove_mesh_state(), whose body does nothing without HAVE_NGTCP2 (the rest is comments, a header declaration and a test stub). Unbound defines HAVE_NGTCP2 only when it is configured with --with-libngtcp2, which is off by default; without it comm_point_create_doq() returns NULL and Unbound logs 'Unbound is not compiled with ngtcp2. This is required to use DNS over QUIC.' instead of opening a DoQ listener, so no setting, quic-port included, can create a DoQ stream. No build of this owner is configured with libngtcp2. This decision covers every package of the unbound origin in the DHI Alpine 3.24 repository (unbound, unbound-libs, unbound-dev, unbound-dbg, unbound-doc, unbound-openrc, unbound-migrate and py3-unbound), published at 1.25.1-r0 and 1.25.2-r0 to 1.25.2-r5 on x86_64 and aarch64. In every one of those builds on both architectures, /usr/sbin/unbound and libunbound contain that 'not compiled with ngtcp2' message, which the source compiles only when HAVE_NGTCP2 is not defined; neither contains the DoQ reply message 'doq: send_reply but' or the string libngtcp2; neither lists libngtcp2 among its ELF NEEDED entries (both list libnghttp2, for DNS over HTTPS); and the configure options recorded in /usr/sbin/unbound include --with-libnghttp2 and no --with-libngtcp2. The other programs in the unbound package (unbound-anchor, unbound-checkconf, unbound-control and unbound-host) list no libngtcp2 either. Debian marks trixie fixed in 1.26.2-0+deb13u1 (DSA-6581-1, https://security-tracker.debian.org/tracker/CVE-2026-97206), a version statement about Debian's package that does not change what these Alpine builds compile."
     },
     {
       "vulnerability": {
@@ -60,7 +65,9 @@
           "@id": "pkg:deb/dhi/unbound@1.26.2-0%2Bdeb13u1%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-97206 is a use-after-free in Unbound's DNS-over-QUIC (DoQ) support: under multi-threaded operation a client-triggered QUIC path migration can free a DoQ stream while a pending mesh reply still points to it, and the later reply crashes the resolver. NLnet Labs lists Unbound 1.22.0 through 1.26.1 as affected and fixed it in 1.26.2 (https://nlnetlabs.nl/downloads/unbound/CVE-2026-97206.txt, https://community.nlnetlabs.nl/t/unbound-1-26-2-released/3495) with commit https://github.com/NLnetLabs/unbound/commit/05aa633403138b340485cf36b4854cbac983e1ea. In that commit every changed line of util/netevent.c is in DoQ code inside #ifdef HAVE_NGTCP2, and the services/mesh.c changes either sit inside #ifdef HAVE_NGTCP2 or replace calls, made only for a DoQ connection, to doq_stream_remove_mesh_state(), whose body does nothing without HAVE_NGTCP2 (the rest is comments, a header declaration and a test stub). Unbound defines HAVE_NGTCP2 only when it is configured with --with-libngtcp2, which is off by default; without it comm_point_create_doq() returns NULL and Unbound logs 'Unbound is not compiled with ngtcp2. This is required to use DNS over QUIC.' instead of opening a DoQ listener, so no setting, quic-port included, can create a DoQ stream. No build of this owner is configured with libngtcp2. The DHI Debian repository publishes the unbound source (unbound, libunbound8, libunbound-dev, python3-unbound, unbound-anchor, unbound-host and their debug symbol packages) at 1.26.1-0+deb13u1+dhi0 and 1.26.2-0+deb13u1+dhi0 on amd64 and arm64. In all four unbound packages and all four libunbound8 packages, /usr/sbin/unbound and libunbound contain that 'not compiled with ngtcp2' message, which the source compiles only when HAVE_NGTCP2 is not defined; neither contains the DoQ reply message 'doq: send_reply but' or the string libngtcp2; neither lists libngtcp2 among its ELF NEEDED entries; and the configure options recorded in /usr/sbin/unbound include --with-libnghttp2 and no --with-libngtcp2. The earlier DHI builds of Debian's 1.22.0-2+deb13u3, no longer published, were built from Debian's packaging for that version (https://salsa.debian.org/dns-team/unbound/-/blob/debian/1.22.0-2+deb13u3/debian/rules), which configures --with-libnghttp2 and not --with-libngtcp2. Debian marks trixie fixed in 1.26.2-0+deb13u1 (DSA-6581-1, https://security-tracker.debian.org/tracker/CVE-2026-97206); that is a version statement about Debian's package, not a statement that DoQ is built in it."
     }
   ]
 }
