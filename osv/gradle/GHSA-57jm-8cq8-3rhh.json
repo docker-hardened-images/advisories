@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-07T09:53:00Z",
+  "published": "2026-12-07T09:53:00Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-57jm-8cq8-3rhh",
+  "details": "### Impact\r\n\r\nA Gradle build runs in a Gradle Daemon, a background process started by the `gradle` command or the Wrapper. For each build, the client sends its environment variables to the daemon, which applies them. The daemon keeps a log file in the Gradle user home, at `daemon/\u003cversion\u003e/daemon-\u003cpid\u003e.out.log`. This advisory is about a vulnerability in the Gradle Daemon.\r\n\r\nBefore Gradle 6.7, the daemon wrote the names and the values of all the environment variables of the client to its log file at the start of each build. The daemon writes its own messages to that file at debug level whatever the log level of the build, so this happens without `--debug`. Environment variables are a common way to give credentials to a build, in particular on CI.\r\n\r\nWhen a daemon disappears during a build, because it crashed or was killed, the client prints the last 20 lines of the daemon log file to the build output, as an error. If the daemon disappears shortly after the start of the build, these lines include the environment variables and their values. Anyone who can read the build output, such as the log of a CI job, then obtains the secrets the environment holds, and with them access to the systems these secrets protect. A proof-of-concept exists.\r\n\r\nMost at risk are CI builds that receive credentials through environment variables and whose logs are readable by people who do not have access to those credentials. The values only reach the build output when the daemon disappears before the build has produced more than a few lines of output. In all other cases they stay in the daemon log file, in the Gradle user home.\r\n\r\nBuilds run with `--no-daemon` are affected as well when Gradle forks a single-use daemon for them.\r\n\r\nThe values are not printed to the console by `--debug` or `--info`.\r\n\r\nIt is not exploitable from a remote network connection: the attacker needs read access to the build output or to the daemon log files.\r\n\r\n### Patches\r\n\r\nSince Gradle 6.7, the daemon logs the names of the environment variables only.\r\n\r\n| Fix version | Availability |\r\n| ---------- | ----------- |\r\n| 6.7 | OSS |\r\n\r\n### Workarounds\r\n\r\nUpgrading Gradle is our recommended fix.\r\n\r\nIf you cannot upgrade immediately:\r\n\r\n* **Do not give secrets to the build through environment variables** of the process that starts Gradle. The daemon logs the environment of that process.\r\n* **Treat daemon log files and the output of failed builds as sensitive.** Do not archive or share them without checking them first.\r\n\r\n### Forensics\r\n\r\nSearch build outputs and CI logs produced with Gradle versions before 6.7 for the daemon log excerpt, which starts with:\r\n\r\n```\r\n----- Last  20 lines from daemon log file - daemon-\u003cpid\u003e.out.log -----\r\n```\r\n\r\nAn excerpt exposes the environment when it contains a line of this form:\r\n\r\n```\r\n[DEBUG] [org.gradle.launcher.daemon.server.exec.EstablishBuildEnvironment] Configuring env variables: {NAME=value, ...}\r\n```\r\n\r\nThe same line is in every daemon log file written by these versions, in `daemon/\u003cversion\u003e/` under the Gradle user home. Delete these files, or handle them as secrets, on machines where they may be collected or shared.\r\n\r\nRotate the credentials found in a build output or in a daemon log file that left the machine.\r\n\r\n\u003e [!IMPORTANT]\r\n\u003e The lack of a log entry cannot be used to conclude no such exposure happened. The presence of a log entry is not a confirmation that a secret was obtained by someone else, but an indication that more investigations are needed.\r\n\r\n### References\r\n\r\n* [The Gradle Daemon](https://docs.gradle.org/current/userguide/gradle_daemon.html)\r\n* Fix: https://github.com/gradle/gradle/pull/13964\r\n\r\nMore about this type of vulnerabilities:\r\n\r\n* https://cwe.mitre.org/data/definitions/532.html",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gradle",
+        "purl": "pkg:dhi/gradle"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "6.7.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-8",
+        "purl": "pkg:apk/alpine/gradle-8?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "6.7.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-9",
+        "purl": "pkg:apk/alpine/gradle-9?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "6.7.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gradle/gradle/security/advisories/GHSA-57jm-8cq8-3rhh"
+    }
+  ]
+}
