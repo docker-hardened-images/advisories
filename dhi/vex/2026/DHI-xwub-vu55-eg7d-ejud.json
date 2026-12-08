@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:00:28Z",
-  "last_updated": "2026-11-19T10:58:32Z",
-  "version": 3,
+  "last_updated": "2026-12-08T20:16:11Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -25,7 +25,8 @@
           "@id": "pkg:deb/dhi/glib-networking@2.80.1-1%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-103963 is a denial of service in glib-networking's client-side TLS session cache (tls/base/gtlssessioncache.c): g_tls_store_session_data() appends every TLS 1.3 session ticket a server sends for one session ID to a per-session queue with no limit, while g_tls_lookup_session_data() removes only one ticket per lookup, so a malicious or compromised TLS 1.3 server that sends many NewSessionTicket messages can make a client process's memory grow until it is exhausted (https://gitlab.gnome.org/GNOME/glib-networking/-/work_items/234). That report names reachable call paths from both the GnuTLS and the OpenSSL backends. Upstream fixed it in commit 2df47856016fdd3ac7544cc7c899b22819c29c4e (https://gitlab.gnome.org/GNOME/glib-networking/-/commit/2df47856016fdd3ac7544cc7c899b22819c29c4e), first released in glib-networking 2.90.1, which caps the queue at 32 tickets per session ID and evicts and releases the oldest ticket before it stores a new one. Debian lists trixie's glib-networking 2.80.1-1 as vulnerable and unfixed with urgency unimportant, noting that the OpenSSL backend is disabled by default upstream and in Debian (https://security-tracker.debian.org/tracker/CVE-2026-103963). That note does not make this owner not affected: the GnuTLS backend it ships also stores every ticket it receives through the same function (handshake_thread_session_ticket_received_cb in tls/gnutls/gtlsclientconnection-gnutls.c, whenever session resumption is enabled, which is the default). The DHI rebuild of Debian's glib-networking 2.80.1-1, the only build of this source in the trixie index of the DHI Debian repository on 2026-12-08, applies that commit's change to tls/base/gtlssessioncache.c; it does not add the commit's new regression test. We checked the shipped GnuTLS module, libgiognutls.so, on amd64 and on arm64, with the function addresses from the matching glib-networking-dbgsym package: its g_tls_store_session_data calls g_queue_get_length, compares the queue length with 31 and, while the length is above that, calls g_queue_pop_head and releases the evicted ticket before it calls g_queue_push_tail. The same function in Debian's own glib-networking 2.80.1-1 packages for amd64 and arm64, which do not carry the fix, calls neither g_queue_get_length nor g_queue_pop_head. Of the programs and libraries built from this source, only libgiognutls.so defines g_tls_store_session_data: the symbol tables in the glib-networking, glib-networking-services and glib-networking-tests debug-symbol packages list it for that module only, on both architectures, and no OpenSSL backend module is built."
     }
   ]
 }
