@@ -4,8 +4,37 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:04:50Z",
-  "version": 1,
+  "last_updated": "2026-12-08T15:14:38Z",
+  "version": 2,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-43d4-yfy7-cuhx-seqm",
+        "aliases": [
+          "CVE-2026-90803"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update binutils to 2.44-3+deb13u0+dhi9 or later.",
+      "status_notes": "CVE-2026-90803 is a heap buffer overflow in GNU ld's x86-64 ELF backend, elf_x86_64_relocate_section in bfd/elf64-x86-64.c: when ld links a crafted object that carries GOT, PLT or TLS relocations in a section that is not allocated, the relocation code reads and writes outside that section's contents buffer. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=34444 (filed against binutils 2.47). Upstream fixed it with commit 471130b39c03623ec6d78ece377ff4da3f6bfe7b (x86: Check invalid GOT/PLT/TLS relocations), marked fixed for binutils 2.48: elf_x86_64_relocate_section now reports an error for GOT, PLT and TLS relocations in sections that are neither allocated nor debugging sections, and relocation scanning rejects a TLS relocation against a symbol that is not thread-local. Debian rates the CVE unimportant, has no fixed version, and lists trixie's binutils 2.44-3 as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-90803). The DHI Debian repository publishes two DHI rebuilds of Debian's binutils 2.44-3 source, for amd64 and arm64 (repository index read on 2026-12-08). Both carry a backport of that commit's x86-64 changes (bfd/elf64-x86-64.c and the shared x86 helpers in bfd/elfxx-x86.c and bfd/elfxx-x86.h); the backport leaves out the commit's bfd/elf32-i386.c changes, which are for 32-bit x86 code that this CVE record does not name. We ran the reporter's three proof-of-concept objects from bug 34444, with the reporter's ld options, through x86_64-linux-gnu-ld.bfd from the amd64 packages of both DHI rebuilds and of Debian's own 2.44-3, with and without valgrind. Debian's linker aborts with a BFD internal error in elf_x86_64_relocate_section on bug_12.o; on bug_15.o and bug_19.o valgrind reports invalid writes from elf_x86_64_relocate_section (located with Debian's libbinutils-dbg symbols), and without valgrind both objects crash it with a segmentation fault. The linkers of both DHI rebuilds report the crafted relocation in each object with the error message the fix adds ('relocation ... against symbol ... in non-alloc section ...'), and valgrind reports no errors for them. We also searched every ELF file and static archive in every package of both rebuilds, other than the -dbg, binutils-doc and binutils-source packages (467 ELF files and 9 static archives per rebuild on amd64, 387 and 9 on arm64), with a Python byte count. Every libbfd shared library and static archive that contains the x86-64 ELF target name elf64-x86-64 contains the string 'in non-alloc section' from that message once: per rebuild, seven on amd64 (the system library in libbinutils, the libbfd libraries of binutils-multiarch, binutils-i686-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-x86-64-gnu, and libbfd.a and libbfd_pic.a in binutils-dev) and four on arm64 (the libbfd libraries of binutils-multiarch, binutils-x86-64-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-i686-linux-gnu). Debian's libbinutils 2.44-3 for amd64 contains the target name but not that string. The only other ELF files that contain the target name are the x86 as and ld.bfd programs, and each lists as a dynamic dependency a libbfd library that contains the string: on amd64, x86_64-linux-gnu-as and x86_64-linux-gnu-ld.bfd use the system library in libbinutils, and the others use their own package's libbfd library. (Text files such as the x86 linker scripts also name the target.) Both published rebuilds carry the fix, so the range is fixed at the lower of the two."
+    },
     {
       "vulnerability": {
         "name": "DHI-43d4-yfy7-cuhx-seqm",
@@ -34,24 +63,10 @@
         },
         {
           "@id": "pkg:deb/dhi/binutils@2.44-3%2Bdhi9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/binutils@2.44-3dhi5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-90803 is a heap buffer overflow in GNU ld's x86-64 ELF backend, elf_x86_64_relocate_section in bfd/elf64-x86-64.c: when ld links a crafted object that carries GOT, PLT or TLS relocations in a section that is not allocated, the relocation code reads and writes outside that section's contents buffer. Report: https://sourceware.org/bugzilla/show_bug.cgi?id=34444 (filed against binutils 2.47). Upstream fixed it with commit 471130b39c03623ec6d78ece377ff4da3f6bfe7b (x86: Check invalid GOT/PLT/TLS relocations), marked fixed for binutils 2.48: elf_x86_64_relocate_section now reports an error for GOT, PLT and TLS relocations in sections that are neither allocated nor debugging sections, and relocation scanning rejects a TLS relocation against a symbol that is not thread-local. Debian rates the CVE unimportant, has no fixed version, and lists trixie's binutils 2.44-3 as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-90803). The DHI Debian repository publishes two DHI rebuilds of Debian's binutils 2.44-3 source, for amd64 and arm64 (repository index read on 2026-12-08). Both carry a backport of that commit's x86-64 changes (bfd/elf64-x86-64.c and the shared x86 helpers in bfd/elfxx-x86.c and bfd/elfxx-x86.h); the backport leaves out the commit's bfd/elf32-i386.c changes, which are for 32-bit x86 code that this CVE record does not name. We ran the reporter's three proof-of-concept objects from bug 34444, with the reporter's ld options, through x86_64-linux-gnu-ld.bfd from the amd64 packages of both DHI rebuilds and of Debian's own 2.44-3, with and without valgrind. Debian's linker aborts with a BFD internal error in elf_x86_64_relocate_section on bug_12.o; on bug_15.o and bug_19.o valgrind reports invalid writes from elf_x86_64_relocate_section (located with Debian's libbinutils-dbg symbols), and without valgrind both objects crash it with a segmentation fault. The linkers of both DHI rebuilds report the crafted relocation in each object with the error message the fix adds ('relocation ... against symbol ... in non-alloc section ...'), and valgrind reports no errors for them. We also searched every ELF file and static archive in every package of both rebuilds, other than the -dbg, binutils-doc and binutils-source packages (467 ELF files and 9 static archives per rebuild on amd64, 387 and 9 on arm64), with a Python byte count. Every libbfd shared library and static archive that contains the x86-64 ELF target name elf64-x86-64 contains the string 'in non-alloc section' from that message once: per rebuild, seven on amd64 (the system library in libbinutils, the libbfd libraries of binutils-multiarch, binutils-i686-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-x86-64-gnu, and libbfd.a and libbfd_pic.a in binutils-dev) and four on arm64 (the libbfd libraries of binutils-multiarch, binutils-x86-64-linux-gnu, binutils-x86-64-linux-gnux32 and binutils-i686-linux-gnu). Debian's libbinutils 2.44-3 for amd64 contains the target name but not that string. The only other ELF files that contain the target name are the x86 as and ld.bfd programs, and each lists as a dynamic dependency a libbfd library that contains the string: on amd64, x86_64-linux-gnu-as and x86_64-linux-gnu-ld.bfd use the system library in libbinutils, and the others use their own package's libbfd library. (Text files such as the x86 linker scripts also name the target.) Both published rebuilds carry the fix, so the range is fixed at the lower of the two."
     }
   ]
 }
