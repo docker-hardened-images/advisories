@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-23T20:48:33Z",
-  "last_updated": "2026-12-08T23:00:57Z",
-  "version": 67,
+  "last_updated": "2026-12-09T01:12:09Z",
+  "version": 68,
   "statements": [
     {
       "vulnerability": {
@@ -133,9 +133,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56865 (GO-2026-6179): the transparency-log tile verification in golang.org/x/mod/sumdb/tlog (tileHashReader.ReadHashes) could be bypassed, so a malicious checksum database could serve unverified hashes. It is fixed in golang.org/x/mod v0.40.0 and in the go command of Go 1.25.13 and 1.26.6 (https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744, https://go.dev/cl/814960, https://go.dev/cl/815020, https://groups.google.com/g/golang-announce/c/94pEornpRlI). Read every published alertmanager-dev package in the DHI Alpine 3.23 repository, 36 builds from 0.31.1-r0 to 0.35.0-r2, each for x86_64 and aarch64. The only regular files in each package are usr/bin/alertmanager and usr/bin/amtool, two Go programs, and their embedded Go build information gives the Go and module versions below. golang.org/x/mod (v0.32.0 to v0.42.0) appears only in amtool, and the only golang.org/x/mod package compiled into it is golang.org/x/mod/semver; no build contains any function from golang.org/x/mod/sumdb or golang.org/x/mod/sumdb/tlog, and neither program is the go command. This was checked against the function names the Go linker records in each binary. The vulnerable code is not compiled into any build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-dev is one of the two packages of the alertmanager origin in the DHI Alpine 3.23 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager-dev. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.32.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -233,7 +232,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-dev is one of the two packages of the alertmanager origin in the DHI Alpine 3.24 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager-dev. The index lists 29 versions of each on x86_64 and aarch64, 0.32.1-r3 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every Alpine 3.24 alertmanager and alertmanager-dev package has the same index checksum and size as the Alpine 3.23 package of the same version and architecture, so the 3.24 builds are the same files, and the 3.23 packages were downloaded and both programs read from them (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.35.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.32.1-r3."
     },
     {
       "vulnerability": {
@@ -361,9 +361,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56865 (GO-2026-6179): the transparency-log tile verification in golang.org/x/mod/sumdb/tlog (tileHashReader.ReadHashes) could be bypassed, so a malicious checksum database could serve unverified hashes. It is fixed in golang.org/x/mod v0.40.0 and in the go command of Go 1.25.13 and 1.26.6 (https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744, https://go.dev/cl/814960, https://go.dev/cl/815020, https://groups.google.com/g/golang-announce/c/94pEornpRlI). Read every published alertmanager-fips-dev package in the DHI Alpine 3.23 security repository, 36 builds from 0.31.1-r0 to 0.35.0-r2, each for x86_64 and aarch64. The only regular files in each package are usr/bin/alertmanager and usr/bin/amtool, two Go programs, and their embedded Go build information gives the Go and module versions below. golang.org/x/mod (v0.32.0 to v0.42.0) appears only in amtool, and the only golang.org/x/mod package compiled into it is golang.org/x/mod/semver; no build contains any function from golang.org/x/mod/sumdb or golang.org/x/mod/sumdb/tlog, and neither program is the go command. This was checked against the function names the Go linker records in each binary. The vulnerable code is not compiled into any build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips-dev is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.23 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips-dev. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.32.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -461,7 +460,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips-dev is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.24 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips-dev. The index lists 29 versions of each on x86_64 and aarch64, 0.32.1-r3 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every Alpine 3.24 alertmanager-fips and alertmanager-fips-dev package has the same index checksum and size as the Alpine 3.23 package of the same version and architecture, so the 3.24 builds are the same files, and the 3.23 packages were downloaded and both programs read from them (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.35.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.32.1-r3."
     },
     {
       "vulnerability": {
@@ -589,9 +589,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56865 (GO-2026-6179): the transparency-log tile verification in golang.org/x/mod/sumdb/tlog (tileHashReader.ReadHashes) could be bypassed, so a malicious checksum database could serve unverified hashes. It is fixed in golang.org/x/mod v0.40.0 and in the go command of Go 1.25.13 and 1.26.6 (https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744, https://go.dev/cl/814960, https://go.dev/cl/815020, https://groups.google.com/g/golang-announce/c/94pEornpRlI). Read every published alertmanager-fips package in the DHI Alpine 3.23 security repository, 36 builds from 0.31.1-r0 to 0.35.0-r2, each for x86_64 and aarch64. The only regular files in each package are usr/bin/alertmanager and usr/bin/amtool, two Go programs, and their embedded Go build information gives the Go and module versions below. golang.org/x/mod (v0.32.0 to v0.42.0) appears only in amtool, and the only golang.org/x/mod package compiled into it is golang.org/x/mod/semver; no build contains any function from golang.org/x/mod/sumdb or golang.org/x/mod/sumdb/tlog, and neither program is the go command. This was checked against the function names the Go linker records in each binary. The vulnerable code is not compiled into any build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.23 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.32.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -689,7 +688,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.24 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips. The index lists 29 versions of each on x86_64 and aarch64, 0.32.1-r3 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every Alpine 3.24 alertmanager-fips and alertmanager-fips-dev package has the same index checksum and size as the Alpine 3.23 package of the same version and architecture, so the 3.24 builds are the same files, and the 3.23 packages were downloaded and both programs read from them (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.35.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.32.1-r3."
     },
     {
       "vulnerability": {
@@ -817,9 +817,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56865 (GO-2026-6179): the transparency-log tile verification in golang.org/x/mod/sumdb/tlog (tileHashReader.ReadHashes) could be bypassed, so a malicious checksum database could serve unverified hashes. It is fixed in golang.org/x/mod v0.40.0 and in the go command of Go 1.25.13 and 1.26.6 (https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744, https://go.dev/cl/814960, https://go.dev/cl/815020, https://groups.google.com/g/golang-announce/c/94pEornpRlI). Read every published alertmanager package in the DHI Alpine 3.23 repository, 36 builds from 0.31.1-r0 to 0.35.0-r2, each for x86_64 and aarch64. The only regular files in each package are usr/bin/alertmanager and usr/bin/amtool, two Go programs, and their embedded Go build information gives the Go and module versions below. golang.org/x/mod (v0.32.0 to v0.42.0) appears only in amtool, and the only golang.org/x/mod package compiled into it is golang.org/x/mod/semver; no build contains any function from golang.org/x/mod/sumdb or golang.org/x/mod/sumdb/tlog, and neither program is the go command. This was checked against the function names the Go linker records in each binary. The vulnerable code is not compiled into any build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager is one of the two packages of the alertmanager origin in the DHI Alpine 3.23 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.32.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -917,7 +916,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager is one of the two packages of the alertmanager origin in the DHI Alpine 3.24 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager. The index lists 29 versions of each on x86_64 and aarch64, 0.32.1-r3 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every Alpine 3.24 alertmanager and alertmanager-dev package has the same index checksum and size as the Alpine 3.23 package of the same version and architecture, so the 3.24 builds are the same files, and the 3.23 packages were downloaded and both programs read from them (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.35.0 to v0.37.0 in the builds before 0.33.1-r5 and v0.40.0 to v0.42.0 from 0.33.1-r5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-r5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-r5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.32.1-r3."
     },
     {
       "vulnerability": {
@@ -43452,6 +43452,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-dev@0.37.0-r7?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-dev@0.37.0-r8?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -43511,6 +43514,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-dev@0.37.0-r7?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-dev@0.37.0-r8?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -43570,6 +43576,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-fips-dev@0.37.0-r7?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-fips-dev@0.37.0-r8?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -43629,6 +43638,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-fips-dev@0.37.0-r7?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-fips-dev@0.37.0-r8?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -43688,6 +43700,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-fips@0.37.0-r7?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-fips@0.37.0-r8?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -43747,6 +43762,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet-fips@0.37.0-r7?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet-fips@0.37.0-r8?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -43806,6 +43824,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet@0.37.0-r7?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet@0.37.0-r8?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -43865,6 +43886,9 @@
         },
         {
           "@id": "pkg:apk/dhi/luet@0.37.0-r7?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/luet@0.37.0-r8?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -43891,6 +43915,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.23"
@@ -43946,6 +43973,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.24"
         },
         {
@@ -43997,6 +44027,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.23"
@@ -44052,6 +44085,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.24"
         },
         {
@@ -44103,6 +44139,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.23"
@@ -44158,6 +44197,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.24"
         },
         {
@@ -44211,6 +44253,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -44262,6 +44307,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.24"
@@ -44320,6 +44368,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -44374,6 +44425,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.24"
@@ -44432,6 +44486,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -44486,6 +44543,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.24"
@@ -44544,6 +44604,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -44598,6 +44661,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.24"
@@ -44656,6 +44722,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -44710,6 +44779,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.24"
@@ -58459,7 +58531,8 @@
           "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-dev is one of the two packages built from the alertmanager source in the DHI Debian 13 repository (alertmanager, and alertmanager-dev, whose packages name alertmanager as their Source); both were read for every build, and this decision is for alertmanager-dev. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager and alertmanager-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.34.0 to v0.37.0 in the builds before 0.33.1-5 and v0.40.0 to v0.42.0 from 0.33.1-5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -58569,7 +58642,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips-dev is one of the two packages built from the alertmanager-fips source in the DHI Debian 13 security repository (alertmanager-fips, and alertmanager-fips-dev, whose packages name alertmanager-fips as their Source); both were read for every build, and this decision is for alertmanager-fips-dev. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager-fips and alertmanager-fips-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.34.0 to v0.37.0 in the builds before 0.33.1-5 and v0.40.0 to v0.42.0 from 0.33.1-5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -58679,7 +58753,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager-fips is one of the two packages built from the alertmanager-fips source in the DHI Debian 13 security repository (alertmanager-fips, and alertmanager-fips-dev, whose packages name alertmanager-fips as their Source); both were read for every build, and this decision is for alertmanager-fips. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager-fips and alertmanager-fips-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.34.0 to v0.37.0 in the builds before 0.33.1-5 and v0.40.0 to v0.42.0 from 0.33.1-5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -58789,7 +58864,8 @@
           "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56865 (GO-2026-6179) is in the sumdb/tlog package of golang.org/x/mod: tileHashReader.ReadHashes authenticated only some of the tiles it fetched, so tiles needed only for the requested indexes could be returned unauthenticated, and a malicious server could forge checksum-database hashes that a Go module client then trusted. It is fixed in golang.org/x/mod v0.40.0 by https://github.com/golang/mod/commit/96f62ae6e9cb1b123de383fa2542812c9ba3b7db (go.dev/cl/814960), which authenticates every tile not used for the tree hash against its parent; the advisory also lists the go command, which these packages do not ship: https://pkg.go.dev/vuln/GO-2026-6179, https://go.dev/issue/80744. alertmanager is one of the two packages built from the alertmanager source in the DHI Debian 13 repository (alertmanager, and alertmanager-dev, whose packages name alertmanager as their Source); both were read for every build, and this decision is for alertmanager. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager and alertmanager-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. amtool's Go build information, which has no replace directive for golang.org/x/mod, records golang.org/x/mod v0.34.0 to v0.37.0 in the builds before 0.33.1-5 and v0.40.0 to v0.42.0 from 0.33.1-5 on; alertmanager's build information lists no golang.org/x/mod module. The only functions of that module in amtool's function table are four from golang.org/x/mod/semver (MajorMinor, parse, parseBuild and parsePrerelease), in every build. No program in any build contains the byte string golang.org/x/mod/sumdb/tlog or tileHashReader (0 occurrences each), while golang.org/x/mod/semver occurs in every amtool program and runtime.main in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call tlog.TileHashReader(...).ReadHashes, built with Go 1.26.11 against golang.org/x/mod v0.37.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/mod/sumdb/tlog 15 times and tileHashReader 5 times on each architecture, and list 10 functions whose names start with golang.org/x/mod/sumdb/tlog. No build links the vulnerable code, the builds before 0.33.1-5 that record an affected golang.org/x/mod version included, and every build from 0.33.1-5 on carries v0.40.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -83144,6 +83220,9 @@
         },
         {
           "@id": "pkg:deb/dhi/luet-dev@0.37.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/luet-dev@0.37.0-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -83203,6 +83282,9 @@
         },
         {
           "@id": "pkg:deb/dhi/luet-fips-dev@0.37.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/luet-fips-dev@0.37.0-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -83262,6 +83344,9 @@
         },
         {
           "@id": "pkg:deb/dhi/luet-fips@0.37.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/luet-fips@0.37.0-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -83321,6 +83406,9 @@
         },
         {
           "@id": "pkg:deb/dhi/luet@0.37.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/luet@0.37.0-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -83347,6 +83435,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-1?distro=dhi-13"
@@ -83402,6 +83493,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-1?distro=dhi-13"
         },
         {
@@ -83455,6 +83549,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-1?distro=dhi-13"
         },
         {
@@ -83506,6 +83603,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-1?distro=dhi-13"
@@ -83564,6 +83664,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-1?distro=dhi-13"
         },
         {
@@ -83618,6 +83721,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-1?distro=dhi-13"
@@ -83676,6 +83782,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-1?distro=dhi-13"
         },
         {
@@ -83730,6 +83839,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-1?distro=dhi-13"
