@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-15T14:23:32Z",
-  "last_updated": "2026-12-09T12:44:32Z",
-  "version": 40,
+  "last_updated": "2026-12-09T19:23:41Z",
+  "version": 41,
   "statements": [
     {
       "vulnerability": {
@@ -125,18 +125,7 @@
         },
         {
           "@id": "pkg:apk/dhi/gitlab-rails-19@19.6.2-r8?distro=dhi-3.23"
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-5zxg-5agm-neio-pgzq",
-        "aliases": [
-          "RUSTSEC-2026-0190"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:apk/dhi/gitlab-rails-19@19.1.8-r0?distro=dhi-3.24"
         },
@@ -247,102 +236,13 @@
         },
         {
           "@id": "pkg:apk/dhi/gitlab-rails-19@19.6.2-r8?distro=dhi-3.24"
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-5zxg-5agm-neio-pgzq",
-        "aliases": [
-          "RUSTSEC-2026-0190"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:apk/dhi/rust@1.91.1-r0?distro=dhi-3.23"
         },
-        {
-          "@id": "pkg:apk/dhi/rust@1.91.1-r2?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.91.1-r3?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.91.1-r4?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.93.1-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.93.1-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.94.0-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.94.0-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.94.1-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.94.1-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.95.0-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.96.0-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.96.1-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.97.0-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.97.0-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.98.1-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.99.0-r2?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "RUSTSEC-2026-0190: in anyhow before 1.0.103, calling Error::downcast_mut on an error that carries context added with Error::context builds the mutable reference through a shared one, which is undefined behaviour under Rust's aliasing rules. It is fixed in 1.0.103 by commit 6e8c000, which changes the context downcast functions in src/error.rs to build the pointer without a shared reference; RustSec lists Error::downcast_mut as the affected function: https://rustsec.org/advisories/RUSTSEC-2026-0190.html, https://github.com/dtolnay/anyhow/issues/451, https://github.com/dtolnay/anyhow/commit/6e8c000690151cba99305092024535905b2be162 . We read every package of this owner listed in the Alpine 3.23 index of the DHI Alpine repository on 2026-11-30, for x86_64 and aarch64, each checked against its index checksum: 53 packages per architecture, being the 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file in them, including the .rlib archives and the .rmeta compiler metadata in rustc-dev, was searched for crate source paths of the form <crate>-<version>/src/, which name the crates and versions a compiled file was built from. We also read the symbol tables of the published debug files (rust-dbg 1.91.1-r0, -r3 and -r4 for x86_64 and 1.91.1-r4 for aarch64; no rust-dbg is published for 1.91.1-r2). anyhow is compiled into two programs only: /usr/bin/cargo in every build (1.91.1-r0 to -r4) and /usr/bin/rustfmt in 1.91.1-r0, -r3 and -r4, both with anyhow 1.0.99, which predates the fix. No other file contains an anyhow source path, and rustc-dev ships no anyhow compiler metadata, so no library of this owner offers anyhow to other programs. The undefined behaviour needs a call to Error::downcast_mut, and neither program makes one: the cargo source that Rust 1.91.1 builds (the whole tree of rust-lang/cargo commit ea2d978, including its own crates that use anyhow, such as cargo-util, cargo-credential and rustfix) and the rustfmt source of the Rust 1.91.1 release (src/tools/rustfmt) contain no call to downcast_mut, while the same search finds downcast_ref calls in cargo. downcast_ref reaches the same context downcast functions for shared access only, which the advisory does not report as unsound. The other anyhow versions the scan reported are entries in Cargo.lock files that rust-src ships for tools no package builds (1.0.95 for the Cranelift backend, 1.0.98 for stdarch's tools), or are named in no lock file and no compiled file of any published build (1.0.100 and 1.0.102)."
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-5zxg-5agm-neio-pgzq",
-        "aliases": [
-          "RUSTSEC-2026-0190"
-        ]
-      },
-      "products": [
         {
           "@id": "pkg:deb/dhi/chromium-toolchain@158.0.8127.107-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/chromium-toolchain@158.0.8127.107-1?distro=dhi-13"
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-5zxg-5agm-neio-pgzq",
-        "aliases": [
-          "RUSTSEC-2026-0190"
-        ]
-      },
-      "products": [
+        },
         {
           "@id": "pkg:deb/dhi/gitlab-rails-19@19.1.8-0?distro=dhi-13"
         },
@@ -501,9 +401,100 @@
         },
         {
           "@id": "pkg:deb/dhi/gitlab-rails-19@19.6.3-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-5zxg-5agm-neio-pgzq",
+        "aliases": [
+          "RUSTSEC-2026-0190"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/rust@1.91.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.91.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.91.1-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.91.1-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.93.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.93.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.94.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.94.0-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.94.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.94.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.95.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.96.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.96.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.97.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.97.0-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.98.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.99.0-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/rust@1.99.1-r0?distro=dhi-3.23"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "RUSTSEC-2026-0190: in anyhow before 1.0.103, calling Error::downcast_mut on an error that carries context added with Error::context builds the mutable reference through a shared one, which is undefined behaviour under Rust's aliasing rules. It is fixed in 1.0.103 by commit 6e8c000, which changes the context downcast functions in src/error.rs to build the pointer without a shared reference; RustSec lists Error::downcast_mut as the affected function: https://rustsec.org/advisories/RUSTSEC-2026-0190.html, https://github.com/dtolnay/anyhow/issues/451, https://github.com/dtolnay/anyhow/commit/6e8c000690151cba99305092024535905b2be162 . We read every package of this owner listed in the Alpine 3.23 index of the DHI Alpine repository on 2026-11-30, for x86_64 and aarch64, each checked against its index checksum: 53 packages per architecture, being the 17 packages (rust, cargo, rustc-dev, rustfmt, rust-clippy, rust-dbg, rust-src, rust-wasm, rust-uefi, rust-gdb, rust-lldb and the doc and completion packages) of builds 1.91.1-r0, 1.91.1-r3 and 1.91.1-r4, and build 1.91.1-r2, which publishes only rust and cargo. Every file in them, including the .rlib archives and the .rmeta compiler metadata in rustc-dev, was searched for crate source paths of the form <crate>-<version>/src/, which name the crates and versions a compiled file was built from. We also read the symbol tables of the published debug files (rust-dbg 1.91.1-r0, -r3 and -r4 for x86_64 and 1.91.1-r4 for aarch64; no rust-dbg is published for 1.91.1-r2). anyhow is compiled into two programs only: /usr/bin/cargo in every build (1.91.1-r0 to -r4) and /usr/bin/rustfmt in 1.91.1-r0, -r3 and -r4, both with anyhow 1.0.99, which predates the fix. No other file contains an anyhow source path, and rustc-dev ships no anyhow compiler metadata, so no library of this owner offers anyhow to other programs. The undefined behaviour needs a call to Error::downcast_mut, and neither program makes one: the cargo source that Rust 1.91.1 builds (the whole tree of rust-lang/cargo commit ea2d978, including its own crates that use anyhow, such as cargo-util, cargo-credential and rustfix) and the rustfmt source of the Rust 1.91.1 release (src/tools/rustfmt) contain no call to downcast_mut, while the same search finds downcast_ref calls in cargo. downcast_ref reaches the same context downcast functions for shared access only, which the advisory does not report as unsound. The other anyhow versions the scan reported are entries in Cargo.lock files that rust-src ships for tools no package builds (1.0.95 for the Cranelift backend, 1.0.98 for stdarch's tools), or are named in no lock file and no compiled file of any published build (1.0.100 and 1.0.102)."
     },
     {
       "vulnerability": {
@@ -690,41 +681,6 @@
       "status": "not_affected",
       "justification": "component_not_present",
       "impact_statement": "RUSTSEC-2026-0190: the Rust crate anyhow before 1.0.103 is unsound. When a program adds context to an error with Error::context and later calls Error::downcast_mut on the result, anyhow builds the mutable reference through a shared reference, which violates Rust's borrowing rules and is undefined behaviour. The report is https://github.com/dtolnay/anyhow/issues/451, and the fix is commit 6e8c000690151cba99305092024535905b2be162 (Eliminate pointer->reference->pointer during downcast), whose only change is to src/error.rs, released in anyhow 1.0.103. osv.dev lists the range as every version before 1.0.103 and no CVE alias. Sources: https://rustsec.org/advisories/RUSTSEC-2026-0190.html, https://osv.dev/vulnerability/RUSTSEC-2026-0190, https://github.com/dtolnay/anyhow/commit/6e8c000690151cba99305092024535905b2be162. This owner is the kapacitor-tickfmt-1 binary package, the Kapacitor TICKscript formatter. It is built from the kapacitor-1 source together with the kapacitor-1 (server) and kapacitor-cli-1 (command-line client) packages, which are separate owners and are not covered by this decision; no package in the index names kapacitor-tickfmt-1 as its Source. We read every kapacitor-tickfmt-1 package in the Debian 13 index of the DHI Debian repository on 2026-12-04: five revisions, 1.8.9-0 to 1.8.9-4, on each of amd64 and arm64 (ten .deb files), each downloaded whole and checked against its index SHA-256; the index lists no debug-symbol package for it. Each package's data archive holds one file, /usr/bin/tickfmt, besides the usr and usr/bin directory entries. The program is built from Kapacitor's v1.8.9 tag (commit acdeb951399e424437df095eea22d71422df8dd0) as the main package github.com/influxdata/kapacitor/tick/cmd/tickfmt, whose source imports only flag, fmt, io, log, os, path/filepath and Kapacitor's own tick package (https://github.com/influxdata/kapacitor/blob/v1.8.9/tick/cmd/tickfmt/main.go). The file has the same MD5 in all five revisions of each architecture, and each search below was run on all ten programs and gave the same counts in every revision. It is a statically linked ELF executable for x86-64 or AArch64 (no program interpreter and no NEEDED entries), built with go1.26.11 and CGO_ENABLED=1 and not stripped. Its Go build information has no replace directives and lists the same Go release and the same five dependency modules on both architectures (github.com/dustin/go-humanize, github.com/gogo/protobuf, github.com/influxdata/influxql, github.com/pkg/errors and github.com/zeebo/mwc), and no github.com/influxdata/flux module; only the GOARCH, GOAMD64, GOARM64 and -tags build settings differ. In Kapacitor, Rust crates come from the Flux language library: Kapacitor v1.8.9 requires github.com/influxdata/flux v0.201.0 (https://github.com/influxdata/kapacitor/blob/v1.8.9/go.mod), whose libflux/Cargo.lock lists anyhow 1.0.100 (https://github.com/influxdata/flux/blob/v0.201.0/libflux/Cargo.lock), and libflux, the Rust part of Flux, reaches a Go program through the cgo bindings of Flux's Go packages, which tickfmt does not import. In all ten tickfmt programs, a byte search of the whole file (non-overlapping occurrences, as grep -o | wc -l counts them) finds 0 occurrences of each of anyhow, anyhow-1.0.100, cargo/registry, index.crates.io, /rustc/, rust_panic, libflux and github.com/influxdata/flux, and the symbol table read with go tool nm has no symbol whose name contains anyhow, github.com/influxdata/flux or rust_, and no symbol whose name begins with _ZN or _R (the prefixes of Rust's legacy and v0 symbol mangling). The same two searches find runtime.main (10 byte occurrences and 6 symbols whose names contain it) and github.com/influxdata/influxql (847 byte occurrences and 413 symbols whose names contain it) in every program. As a positive control, the same two searches of /usr/bin/kapacitor from kapacitor-cli-1 1.8.9-4, the Kapacitor command-line program, which does link libflux, were run on its amd64 and arm64 packages. The byte search finds cargo/registry 222 times on amd64 and 217 on arm64, index.crates.io 205 times on amd64 and 203 on arm64, /rustc/ 112 times on amd64 and 110 on arm64, rust_panic 2 times on each of amd64 and arm64, libflux 8 times on each of amd64 and arm64, github.com/influxdata/flux 3,131 times on each of amd64 and arm64, anyhow 442 times on each of amd64 and arm64 and anyhow-1.0.100 2 times on each of amd64 and arm64. Its symbol table read with go tool nm has 1,654 symbols on each of amd64 and arm64 whose names contain github.com/influxdata/flux, 27 symbols on each of amd64 and arm64 whose names contain rust_, 448 symbols on each of amd64 and arm64 whose names contain anyhow, 24,195 symbols on amd64 and 23,969 on arm64 whose names begin with _R and none whose name begins with _ZN (its Rust code uses v0 mangling). Of those occurrences of anyhow, 2 on each architecture are inside the cargo registry source path of anyhow-1.0.100, so the crate's own name is a working positive control. So no published kapacitor-tickfmt-1 build contains libflux or other Rust code built from crates.io crates, and anyhow is not present in it."
-    },
-    {
-      "vulnerability": {
-        "name": "DHI-5zxg-5agm-neio-pgzq",
-        "aliases": [
-          "RUSTSEC-2026-0190"
-        ]
-      },
-      "products": [
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
-        }
-      ],
-      "status": "under_investigation"
     }
   ]
 }
