@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-09T23:20:00Z",
-  "last_updated": "2026-11-21T00:31:41Z",
-  "version": 2,
+  "last_updated": "2026-12-09T17:00:02Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -31,8 +31,9 @@
           "@id": "pkg:deb/dhi/libgcrypt20@1.11.0-7dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation",
-      "status_notes": "CVE-2018-6829: libgcrypt's ElGamal implementation (cipher/elgamal.c) does not encode plaintexts with semantic security, so an application that uses it to encrypt messages directly, rather than in hybrid mode, leaks information to a ciphertext-only attacker (https://github.com/weikengchen/attack-on-libgcrypt-elgamal). The reply on the libgcrypt list treats this as misuse by the calling application, since ElGamal is meant for hybrid encryption (https://lists.gnupg.org/pipermail/gcrypt-devel/2018-February/004401.html), and Debian rates it unimportant and unfixed, noting that GnuPG uses ElGamal only in hybrid mode: https://security-tracker.debian.org/tracker/CVE-2018-6829. The DHI Debian repository publishes libgcrypt20 for Debian 13 as a single rebuild of Debian's 1.11.0-7+deb13u1 (amd64 and arm64), whose shipped changelog adds no change beyond the rebuild. Its ElGamal code is unchanged, so an application that encrypts messages directly with it is still exposed. Pending: a decision on whether this owner is recorded as not affected because exploitation depends on an application using ElGamal outside hybrid mode, which needs a recorded maintainer decision, or as affected."
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2018-6829: libgcrypt's ElGamal implementation (cipher/elgamal.c) does not encode plaintexts with semantic security, so an application that uses it to encrypt messages directly, rather than to encrypt a random session key in hybrid mode, leaks information about those messages to an attacker who sees the ciphertext (https://github.com/weikengchen/attack-on-libgcrypt-elgamal). Replying on the libgcrypt development list, a GnuPG project developer stated that this weakness is well known, that how any algorithm in libgcrypt is applied is decided by the application that uses it rather than by libgcrypt, and that OpenPGP uses ElGamal only as an encryption subkey (https://lists.gnupg.org/pipermail/gcrypt-devel/2018-February/004401.html). Debian rates the issue unimportant and unfixed, noting that GnuPG uses ElGamal in hybrid mode only and that the flaw is in an application using libgcrypt insecurely (https://security-tracker.debian.org/tracker/CVE-2018-6829); Red Hat (https://access.redhat.com/security/cve/CVE-2018-6829) and Ubuntu (https://ubuntu.com/security/CVE-2018-6829) treat it as a flaw in applications that misuse libgcrypt. Every DHI libgcrypt20 build for Debian 13, on amd64 and arm64, is a rebuild of Debian's libgcrypt20 1.11.0-7 or 1.11.0-7+deb13u1 with no change to the ElGamal code. That code is present and unchanged: ElGamal encryption in libgcrypt encrypts exactly the value the calling application passes in, so whether a message is exposed depends on what the application chooses to encrypt, not on anything an attacker supplies. Docker has decided to record this package as not affected on that basis, treating direct ElGamal encryption of messages as misuse by the calling application, as upstream and the distributions above do. Applications that do not use ElGamal, or that use it only in hybrid mode as GnuPG does, are not affected. An application that encrypts its own messages directly with ElGamal is exposed by that design and should use hybrid encryption or another scheme."
     }
   ]
 }
