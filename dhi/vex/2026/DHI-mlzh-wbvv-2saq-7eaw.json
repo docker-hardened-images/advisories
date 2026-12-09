@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-08T23:42:15Z",
-  "version": 64,
+  "last_updated": "2026-12-09T04:21:12Z",
+  "version": 70,
   "statements": [
     {
       "vulnerability": {
@@ -133,9 +133,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): the golang.org/x/crypto/ssh/knownhosts package did not check a CA's signature key against @revoked entries, so a revoked CA key could still be accepted (hostKeyDB.IsRevoked). It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published alertmanager-dev package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3; v0.49.0 in 0.31.1-r4; v0.50.0 in 0.31.1-r5 to 0.32.1-r1; v0.52.0 in 0.32.1-r2 to 0.32.2-r0; v0.53.0 in 0.33.0-r0 to 0.33.1-r1; v0.54.0 in 0.33.1-r2 to 0.33.1-r3; v0.55.0 in 0.33.1-r5 to 0.34.0-r3; v0.56.0 in 0.34.0-r4; v0.57.0 in 0.34.0-r5 to 0.34.1-r1; v0.58.0 in 0.34.1-r2 to 0.35.0-r2. Checked against the function names the Go linker records in each binary, no build of either program contains any function from golang.org/x/crypto/ssh or its agent and knownhosts subpackages, so the vulnerable code is not present in any published build, including those with a golang.org/x/crypto older than v0.52.0 (0.32.1-r2 and every later build carry v0.52.0 or later). The same search finds golang.org/x/crypto/bcrypt functions, such as golang.org/x/crypto/bcrypt.init, in both programs in every build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-dev is one of the two packages of the alertmanager origin in the DHI Alpine 3.23 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager-dev. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.47.0 to v0.59.0 depending on the build: v0.47.0 to v0.50.0 before 0.32.1-r2, and v0.52.0 or later in every build from 0.32.1-r2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-r2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-r2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -263,9 +262,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): the golang.org/x/crypto/ssh/knownhosts package did not check a CA's signature key against @revoked entries, so a revoked CA key could still be accepted (hostKeyDB.IsRevoked). It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published alertmanager-fips-dev package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3; v0.49.0 in 0.31.1-r4; v0.50.0 in 0.31.1-r5 to 0.32.1-r1; v0.52.0 in 0.32.1-r2 to 0.32.2-r0; v0.53.0 in 0.33.0-r0 to 0.33.1-r1; v0.54.0 in 0.33.1-r2 to 0.33.1-r3; v0.55.0 in 0.33.1-r5 to 0.34.0-r3; v0.56.0 in 0.34.0-r4; v0.57.0 in 0.34.0-r5 to 0.34.1-r1; v0.58.0 in 0.34.1-r2 to 0.35.0-r2. Checked against the function names the Go linker records in each binary, no build of either program contains any function from golang.org/x/crypto/ssh or its agent and knownhosts subpackages, so the vulnerable code is not present in any published build, including those with a golang.org/x/crypto older than v0.52.0 (0.32.1-r2 and every later build carry v0.52.0 or later). The same search finds golang.org/x/crypto/bcrypt functions, such as golang.org/x/crypto/bcrypt.init, in both programs in every build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-fips-dev is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.23 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips-dev. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.47.0 to v0.59.0 depending on the build: v0.47.0 to v0.50.0 before 0.32.1-r2, and v0.52.0 or later in every build from 0.32.1-r2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-r2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-r2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -393,9 +391,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): the golang.org/x/crypto/ssh/knownhosts package did not check a CA's signature key against @revoked entries, so a revoked CA key could still be accepted (hostKeyDB.IsRevoked). It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published alertmanager-fips package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3; v0.49.0 in 0.31.1-r4; v0.50.0 in 0.31.1-r5 to 0.32.1-r1; v0.52.0 in 0.32.1-r2 to 0.32.2-r0; v0.53.0 in 0.33.0-r0 to 0.33.1-r1; v0.54.0 in 0.33.1-r2 to 0.33.1-r3; v0.55.0 in 0.33.1-r5 to 0.34.0-r3; v0.56.0 in 0.34.0-r4; v0.57.0 in 0.34.0-r5 to 0.34.1-r1; v0.58.0 in 0.34.1-r2 to 0.35.0-r2. Checked against the function names the Go linker records in each binary, no build of either program contains any function from golang.org/x/crypto/ssh or its agent and knownhosts subpackages, so the vulnerable code is not present in any published build, including those with a golang.org/x/crypto older than v0.52.0 (0.32.1-r2 and every later build carry v0.52.0 or later). The same search finds golang.org/x/crypto/bcrypt functions, such as golang.org/x/crypto/bcrypt.init, in both programs in every build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-fips is one of the two packages of the alertmanager-fips origin in the DHI Alpine 3.23 security repository (alertmanager-fips and alertmanager-fips-dev); both were read for every build, and this decision is for alertmanager-fips. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.47.0 to v0.59.0 depending on the build: v0.47.0 to v0.50.0 before 0.32.1-r2, and v0.52.0 or later in every build from 0.32.1-r2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-r2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-r2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -523,9 +520,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): the golang.org/x/crypto/ssh/knownhosts package did not check a CA's signature key against @revoked entries, so a revoked CA key could still be accepted (hostKeyDB.IsRevoked). It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published alertmanager package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3; v0.49.0 in 0.31.1-r4; v0.50.0 in 0.31.1-r5 to 0.32.1-r1; v0.52.0 in 0.32.1-r2 to 0.32.2-r0; v0.53.0 in 0.33.0-r0 to 0.33.1-r1; v0.54.0 in 0.33.1-r2 to 0.33.1-r3; v0.55.0 in 0.33.1-r5 to 0.34.0-r3; v0.56.0 in 0.34.0-r4; v0.57.0 in 0.34.0-r5 to 0.34.1-r1; v0.58.0 in 0.34.1-r2 to 0.35.0-r2. Checked against the function names the Go linker records in each binary, no build of either program contains any function from golang.org/x/crypto/ssh or its agent and knownhosts subpackages, so the vulnerable code is not present in any published build, including those with a golang.org/x/crypto older than v0.52.0 (0.32.1-r2 and every later build carry v0.52.0 or later). The same search finds golang.org/x/crypto/bcrypt functions, such as golang.org/x/crypto/bcrypt.init, in both programs in every build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager is one of the two packages of the alertmanager origin in the DHI Alpine 3.23 repository (alertmanager and alertmanager-dev); both were read for every build, and this decision is for alertmanager. The index lists 39 versions of each on x86_64 and aarch64, 0.31.1-r0 to the current 0.35.1-r2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; every package was downloaded and both programs read from it (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l). The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.47.0 to v0.59.0 depending on the build: v0.47.0 to v0.50.0 before 0.32.1-r2, and v0.52.0 or later in every build from 0.32.1-r2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-r2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-r2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-r0."
     },
     {
       "vulnerability": {
@@ -5613,9 +5609,8 @@
           "@id": "pkg:apk/dhi/external-dns-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): golang.org/x/crypto/ssh/knownhosts checked only the presented key, not its CA signature key, against @revoked entries, so a certificate signed by a revoked CA key was not rejected. It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://github.com/advisories/GHSA-5cgq-3rg8-m6cv, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published external-dns-dev package in the DHI Alpine 3.23 repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64; every download was checked against the checksum in the package index. Each package installs one file, the Go program /usr/bin/external-dns. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3; v0.49.0 in 0.20.0-r4 to 0.21.0-r1; v0.50.0 in 0.21.0-r2 to 0.21.0-r3; v0.51.0 in 0.21.0-r4; v0.52.0 in 0.21.0-r5 to 0.21.0-r6; v0.53.0 in 0.21.0-r7 to 0.21.0-r9; v0.54.0 in 0.21.0-r10 to 0.21.0-r11; v0.55.0 in 0.21.0-r12 to 0.22.0-r1; v0.56.0 in 0.22.0-r2; v0.57.0 in 0.22.0-r3 to 0.23.0-r2; v0.58.0 in 0.23.0-r3 to 0.24.0-r5, so the module is below v0.52.0 in 0.20.0-r0 to 0.21.0-r4. Checked the function names recorded in the program's Go function table (pclntab) in every build: it contains no function from golang.org/x/crypto/ssh/knownhosts or golang.org/x/crypto/ssh, including (*hostKeyDB).IsRevoked, which the advisory names. The only golang.org/x/crypto packages with functions in the program are cryptobyte, md4, pbkdf2, pkcs12 and scrypt in every build, plus chacha20poly1305, sha3 or the initialisation function of the separate ssh/terminal package in some builds. So the vulnerable code is not present in any published build, including those that carry a module version before v0.52.0. The same reader finds runtime.main and main.main in every build, and lists knownhosts.New, (*hostKeyDB).check and the (*hostKeyDB).IsRevoked method value in a test program built for linux/amd64 against golang.org/x/crypto v0.51.0 that uses knownhosts.New as an SSH host key callback."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns origin family (external-dns and external-dns-dev) in the DHI Alpine 3.23 main repository. Every published build of both packages listed in that index on 2026-12-09 was downloaded and read, x86_64 and aarch64 (34 builds per package per architecture, 0.20.0-r0 to 0.24.0-r6); each package installs only /usr/bin/external-dns, a static Go program. Read with go version -m, the 0.20.0 builds and the 0.21.0 builds up to 0.21.0-r4 record golang.org/x/crypto v0.45.0, v0.49.0, v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -5728,9 +5723,8 @@
           "@id": "pkg:apk/dhi/external-dns-fips-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): golang.org/x/crypto/ssh/knownhosts checked only the presented key, not its CA signature key, against @revoked entries, so a certificate signed by a revoked CA key was not rejected. It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://github.com/advisories/GHSA-5cgq-3rg8-m6cv, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published external-dns-fips-dev package in the authenticated DHI Alpine 3.23 security repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64; every download was checked against the checksum in the package index. Each package installs one file, the Go program /usr/bin/external-dns. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3; v0.49.0 in 0.20.0-r4 to 0.21.0-r1; v0.50.0 in 0.21.0-r2 to 0.21.0-r3; v0.51.0 in 0.21.0-r4; v0.52.0 in 0.21.0-r5 to 0.21.0-r6; v0.53.0 in 0.21.0-r7 to 0.21.0-r9; v0.54.0 in 0.21.0-r10 to 0.21.0-r11; v0.55.0 in 0.21.0-r12 to 0.22.0-r1; v0.56.0 in 0.22.0-r2; v0.57.0 in 0.22.0-r3 to 0.23.0-r2; v0.58.0 in 0.23.0-r3 to 0.24.0-r5, so the module is below v0.52.0 in 0.20.0-r0 to 0.21.0-r4. Checked the function names recorded in the program's Go function table (pclntab) in every build: it contains no function from golang.org/x/crypto/ssh/knownhosts or golang.org/x/crypto/ssh, including (*hostKeyDB).IsRevoked, which the advisory names. The only golang.org/x/crypto packages with functions in the program are cryptobyte, md4, pbkdf2, pkcs12 and scrypt in every build, plus chacha20poly1305, sha3 or the initialisation function of the separate ssh/terminal package in some builds. So the vulnerable code is not present in any published build, including those that carry a module version before v0.52.0. The same reader finds runtime.main and main.main in every build, and lists knownhosts.New, (*hostKeyDB).check and the (*hostKeyDB).IsRevoked method value in a test program built for linux/amd64 against golang.org/x/crypto v0.51.0 that uses knownhosts.New as an SSH host key callback."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns-fips origin family (external-dns-fips and external-dns-fips-dev) in the DHI Alpine 3.23 security repository. Every published build of both packages listed in that index on 2026-12-09 was downloaded and read, x86_64 and aarch64 (34 builds per package per architecture, 0.20.0-r0 to 0.24.0-r6); each package installs only /usr/bin/external-dns, a static Go program. Each of these programs records GOFIPS140=v1.0.0-c2097c7c in its Go build information; the knownhosts code is x/crypto protocol code that FIPS mode does not replace. Read with go version -m, the 0.20.0 builds and the 0.21.0 builds up to 0.21.0-r4 record golang.org/x/crypto v0.45.0, v0.49.0, v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -5843,9 +5837,8 @@
           "@id": "pkg:apk/dhi/external-dns-fips@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): golang.org/x/crypto/ssh/knownhosts checked only the presented key, not its CA signature key, against @revoked entries, so a certificate signed by a revoked CA key was not rejected. It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://github.com/advisories/GHSA-5cgq-3rg8-m6cv, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published external-dns-fips package in the authenticated DHI Alpine 3.23 security repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64; every download was checked against the checksum in the package index. Each package installs one file, the Go program /usr/bin/external-dns. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3; v0.49.0 in 0.20.0-r4 to 0.21.0-r1; v0.50.0 in 0.21.0-r2 to 0.21.0-r3; v0.51.0 in 0.21.0-r4; v0.52.0 in 0.21.0-r5 to 0.21.0-r6; v0.53.0 in 0.21.0-r7 to 0.21.0-r9; v0.54.0 in 0.21.0-r10 to 0.21.0-r11; v0.55.0 in 0.21.0-r12 to 0.22.0-r1; v0.56.0 in 0.22.0-r2; v0.57.0 in 0.22.0-r3 to 0.23.0-r2; v0.58.0 in 0.23.0-r3 to 0.24.0-r5, so the module is below v0.52.0 in 0.20.0-r0 to 0.21.0-r4. Checked the function names recorded in the program's Go function table (pclntab) in every build: it contains no function from golang.org/x/crypto/ssh/knownhosts or golang.org/x/crypto/ssh, including (*hostKeyDB).IsRevoked, which the advisory names. The only golang.org/x/crypto packages with functions in the program are cryptobyte, md4, pbkdf2, pkcs12 and scrypt in every build, plus chacha20poly1305, sha3 or the initialisation function of the separate ssh/terminal package in some builds. So the vulnerable code is not present in any published build, including those that carry a module version before v0.52.0. The same reader finds runtime.main and main.main in every build, and lists knownhosts.New, (*hostKeyDB).check and the (*hostKeyDB).IsRevoked method value in a test program built for linux/amd64 against golang.org/x/crypto v0.51.0 that uses knownhosts.New as an SSH host key callback."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns-fips origin family (external-dns-fips and external-dns-fips-dev) in the DHI Alpine 3.23 security repository. Every published build of both packages listed in that index on 2026-12-09 was downloaded and read, x86_64 and aarch64 (34 builds per package per architecture, 0.20.0-r0 to 0.24.0-r6); each package installs only /usr/bin/external-dns, a static Go program. Each of these programs records GOFIPS140=v1.0.0-c2097c7c in its Go build information; the knownhosts code is x/crypto protocol code that FIPS mode does not replace. Read with go version -m, the 0.20.0 builds and the 0.21.0 builds up to 0.21.0-r4 record golang.org/x/crypto v0.45.0, v0.49.0, v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -5958,9 +5951,8 @@
           "@id": "pkg:apk/dhi/external-dns@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv): golang.org/x/crypto/ssh/knownhosts checked only the presented key, not its CA signature key, against @revoked entries, so a certificate signed by a revoked CA key was not rejected. It is fixed in golang.org/x/crypto v0.52.0: https://pkg.go.dev/vuln/GO-2026-5021, https://github.com/advisories/GHSA-5cgq-3rg8-m6cv, https://go.dev/issue/79568, https://go.dev/cl/781220, https://groups.google.com/g/golang-announce/c/a082jnz-LvI. Read every published external-dns package in the DHI Alpine 3.23 repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64; every download was checked against the checksum in the package index. Each package installs one file, the Go program /usr/bin/external-dns. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3; v0.49.0 in 0.20.0-r4 to 0.21.0-r1; v0.50.0 in 0.21.0-r2 to 0.21.0-r3; v0.51.0 in 0.21.0-r4; v0.52.0 in 0.21.0-r5 to 0.21.0-r6; v0.53.0 in 0.21.0-r7 to 0.21.0-r9; v0.54.0 in 0.21.0-r10 to 0.21.0-r11; v0.55.0 in 0.21.0-r12 to 0.22.0-r1; v0.56.0 in 0.22.0-r2; v0.57.0 in 0.22.0-r3 to 0.23.0-r2; v0.58.0 in 0.23.0-r3 to 0.24.0-r5, so the module is below v0.52.0 in 0.20.0-r0 to 0.21.0-r4. Checked the function names recorded in the program's Go function table (pclntab) in every build: it contains no function from golang.org/x/crypto/ssh/knownhosts or golang.org/x/crypto/ssh, including (*hostKeyDB).IsRevoked, which the advisory names. The only golang.org/x/crypto packages with functions in the program are cryptobyte, md4, pbkdf2, pkcs12 and scrypt in every build, plus chacha20poly1305, sha3 or the initialisation function of the separate ssh/terminal package in some builds. So the vulnerable code is not present in any published build, including those that carry a module version before v0.52.0. The same reader finds runtime.main and main.main in every build, and lists knownhosts.New, (*hostKeyDB).check and the (*hostKeyDB).IsRevoked method value in a test program built for linux/amd64 against golang.org/x/crypto v0.51.0 that uses knownhosts.New as an SSH host key callback."
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns origin family (external-dns and external-dns-dev) in the DHI Alpine 3.23 main repository. Every published build of both packages listed in that index on 2026-12-09 was downloaded and read, x86_64 and aarch64 (34 builds per package per architecture, 0.20.0-r0 to 0.24.0-r6); each package installs only /usr/bin/external-dns, a static Go program. Read with go version -m, the 0.20.0 builds and the 0.21.0 builds up to 0.21.0-r4 record golang.org/x/crypto v0.45.0, v0.49.0, v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -16319,6 +16311,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -16419,6 +16414,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -16518,6 +16516,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -16617,6 +16618,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -16729,6 +16733,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16780,6 +16787,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.24"
@@ -16835,6 +16845,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16886,6 +16899,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.24"
@@ -16941,6 +16957,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16992,6 +17011,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.24"
@@ -17047,6 +17069,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -17098,6 +17123,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.24"
@@ -17156,6 +17184,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17210,6 +17241,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.24"
@@ -17268,6 +17302,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17322,6 +17359,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.24"
@@ -17380,6 +17420,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17434,6 +17477,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.24"
@@ -17492,6 +17538,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17546,6 +17595,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.24"
@@ -17693,6 +17745,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -17787,6 +17842,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -17881,6 +17939,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -17975,6 +18036,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -18039,6 +18103,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation-dev@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r2?distro=dhi-3.23"
@@ -18127,6 +18194,9 @@
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -18213,6 +18283,9 @@
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation-fips@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -18297,6 +18370,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation@1.3.2-r2?distro=dhi-3.23"
@@ -18416,6 +18492,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18511,6 +18590,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18606,6 +18688,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18701,6 +18786,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18832,6 +18920,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18963,6 +19054,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19094,6 +19188,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19225,6 +19322,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19314,6 +19414,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19403,6 +19506,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19492,6 +19598,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19581,6 +19690,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -24466,6 +24578,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -24661,6 +24776,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.93.4-r0?distro=dhi-3.23"
@@ -24860,6 +24978,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -25055,6 +25176,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -25344,7 +25468,8 @@
           "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-dev is one of the two packages built from the alertmanager source in the DHI Debian 13 repository (alertmanager, and alertmanager-dev, whose packages name alertmanager as their Source); both were read for every build, and this decision is for alertmanager-dev. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager and alertmanager-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build: v0.50.0 in every build before 0.32.1-2, and v0.52.0 or later in every build from 0.32.1-2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -25454,7 +25579,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-fips-dev is one of the two packages built from the alertmanager-fips source in the DHI Debian 13 security repository (alertmanager-fips, and alertmanager-fips-dev, whose packages name alertmanager-fips as their Source); both were read for every build, and this decision is for alertmanager-fips-dev. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager-fips and alertmanager-fips-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build: v0.50.0 in every build before 0.32.1-2, and v0.52.0 or later in every build from 0.32.1-2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -25564,7 +25690,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager-fips is one of the two packages built from the alertmanager-fips source in the DHI Debian 13 security repository (alertmanager-fips, and alertmanager-fips-dev, whose packages name alertmanager-fips as their Source); both were read for every build, and this decision is for alertmanager-fips. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager-fips and alertmanager-fips-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. Every program in these FIPS packages records GOFIPS140=v1.0.0-c2097c7c in its build information and the same Go release and the same golang.org/x/crypto and golang.org/x/mod versions as the alertmanager package of the same version; this is a per-build read, not an inference from the base package. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build: v0.50.0 in every build before 0.32.1-2, and v0.52.0 or later in every build from 0.32.1-2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -25674,7 +25801,8 @@
           "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in the golang.org/x/crypto/ssh/knownhosts package: hostKeyDB.IsRevoked looked up only the presented certificate's own key in the @revoked entries of a known_hosts file, not the certificate authority key that signed it (its SignatureKey), so a host certificate signed by a revoked CA key was not reported as revoked. It is fixed in golang.org/x/crypto v0.52.0 by https://github.com/golang/crypto/commit/f717e29698a271c548239ed56bf5dd9516d6f7e8 (go.dev/cl/781220, which adds the SignatureKey lookup to IsRevoked): https://pkg.go.dev/vuln/GO-2026-5021, https://go.dev/issue/79568. alertmanager is one of the two packages built from the alertmanager source in the DHI Debian 13 repository (alertmanager, and alertmanager-dev, whose packages name alertmanager as their Source); both were read for every build, and this decision is for alertmanager. The index lists 33 versions of each on amd64 and arm64, 0.31.1-6 to the current 0.35.1-2, on 2026-12-08. Each package holds two statically linked Go programs, /usr/bin/alertmanager and /usr/bin/amtool, and nothing else; the md5sums in each Debian package's control archive equal the md5 of the program of the same name in the Alpine 3.23 package of the same version and architecture (each Debian build -N carries the programs of the Alpine build -rN of the same upstream version), for every program of every alertmanager and alertmanager-dev Debian build, and those Alpine programs were read (Go build information, the function table in .gopclntab, and byte searches counted with grep -a -o -F | wc -l); two Debian packages were also downloaded and read directly. The programs' Go build information, which has no replace directive for golang.org/x/crypto, records golang.org/x/crypto v0.50.0 to v0.59.0 depending on the build: v0.50.0 in every build before 0.32.1-2, and v0.52.0 or later in every build from 0.32.1-2 on. No program in any build contains the byte string golang.org/x/crypto/ssh or golang.org/x/crypto/ssh/knownhosts (0 occurrences each), and no function name in any program's function table starts with golang.org/x/crypto/ssh: the only packages of the golang.org/x/crypto module in the function tables are bcrypt and blowfish in alertmanager and bcrypt in amtool (the tables also list functions of the Go standard library's own vendored copies under vendor/golang.org/x/crypto, which include no ssh package), and golang.org/x/crypto/bcrypt and runtime.main occur in every program. As a positive control, the same searches on linux/amd64 and linux/arm64 programs that call knownhosts.New and then ssh.Dial with that callback, built with Go 1.26.11 against golang.org/x/crypto v0.50.0 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w', find golang.org/x/crypto/ssh 348 times and golang.org/x/crypto/ssh/knownhosts 38 times on each architecture, and list 294 functions whose names start with golang.org/x/crypto/ssh, among them golang.org/x/crypto/ssh/knownhosts.(*hostKeyDB).IsRevoked-fm. No build links the vulnerable code, the builds before 0.32.1-2 that record an affected golang.org/x/crypto version included, and every build from 0.32.1-2 on carries v0.52.0 or later, so the fixed boundary is the first published build, 0.31.1-6."
     },
     {
       "vulnerability": {
@@ -29600,7 +29728,8 @@
           "@id": "pkg:deb/dhi/external-dns-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns-dev package (Debian Source external-dns, which builds external-dns and external-dns-dev) in the DHI Debian 13 main repository. Every published build of external-dns-dev listed in that index on 2026-12-09 was downloaded and read, amd64 and arm64 (27 builds per architecture, 0.21.0-2 to 0.24.0-6); each installs only /usr/bin/external-dns, a static Go program. Read with go version -m, revisions 0.21.0-2 to 0.21.0-4 record golang.org/x/crypto v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -29692,7 +29821,8 @@
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns-fips-dev package (Debian Source external-dns-fips, which builds external-dns-fips and external-dns-fips-dev) in the DHI Debian 13 security repository. Every published build of external-dns-fips-dev listed in that index on 2026-12-09 was downloaded and read, amd64 and arm64 (27 builds per architecture, 0.21.0-2 to 0.24.0-6); each installs only /usr/bin/external-dns, a static Go program. Each of these programs records GOFIPS140=v1.0.0-c2097c7c in its Go build information; the knownhosts code is x/crypto protocol code that FIPS mode does not replace. Read with go version -m, revisions 0.21.0-2 to 0.21.0-4 record golang.org/x/crypto v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -29784,7 +29914,8 @@
           "@id": "pkg:deb/dhi/external-dns-fips@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns-fips package (Debian Source external-dns-fips, which builds external-dns-fips and external-dns-fips-dev) in the DHI Debian 13 security repository. Every published build of external-dns-fips and of external-dns-fips-dev listed in that index on 2026-12-09 was downloaded and read, amd64 and arm64 (27 builds per package per architecture, 0.21.0-2 to 0.24.0-6); each package installs only /usr/bin/external-dns, a static Go program. Each of these programs records GOFIPS140=v1.0.0-c2097c7c in its Go build information; the knownhosts code is x/crypto protocol code that FIPS mode does not replace. Read with go version -m, revisions 0.21.0-2 to 0.21.0-4 record golang.org/x/crypto v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -29876,7 +30007,8 @@
           "@id": "pkg:deb/dhi/external-dns@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-42508 (GO-2026-5021, GHSA-5cgq-3rg8-m6cv) is in golang.org/x/crypto/ssh/knownhosts: a host key signed by a certificate authority whose signing key is marked @revoked was not rejected, because only the key itself was looked up in the revoked set. The fix (https://go.dev/cl/781220, https://go.dev/issue/79568) shipped in golang.org/x/crypto v0.52.0, whose knownhosts.go also checks the certificate's SignatureKey against the revoked set (compared against v0.51.0 from the Go module proxy). This decision covers the external-dns package (Debian Source external-dns, which builds external-dns and external-dns-dev) in the DHI Debian 13 main repository. Every published build of external-dns and of external-dns-dev listed in that index on 2026-12-09 was downloaded and read, amd64 and arm64 (27 builds per package per architecture, 0.21.0-2 to 0.24.0-6); each package installs only /usr/bin/external-dns, a static Go program. Read with go version -m, revisions 0.21.0-2 to 0.21.0-4 record golang.org/x/crypto v0.50.0 or v0.51.0, and every later build records v0.52.0 or newer. A positive control, a program that calls knownhosts.New from golang.org/x/crypto v0.51.0, built with Go 1.26.11 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, contains the byte string golang.org/x/crypto/ssh/knownhosts 78 times; the same byte search finds it 0 times in /usr/bin/external-dns of every build read, while runtime.main is found in each. Where any golang.org/x/crypto/ssh name appears in those programs, it belongs to the init function of golang.org/x/crypto/ssh/terminal and that package's init task record; the terminal package imports only io and golang.org/x/term, not knownhosts. The builds with an affected golang.org/x/crypto therefore never link the vulnerable code, and every later build carries the fixed module, so the owner is FIXED from its lowest published build."
     },
     {
       "vulnerability": {
@@ -38548,6 +38680,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38630,6 +38765,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -38711,6 +38849,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -38792,6 +38933,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38863,6 +39007,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-1?distro=dhi-13"
         },
         {
@@ -38914,6 +39061,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-1?distro=dhi-13"
@@ -38969,6 +39119,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-1?distro=dhi-13"
         },
         {
@@ -39020,6 +39173,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-1?distro=dhi-13"
@@ -39078,6 +39234,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-1?distro=dhi-13"
         },
         {
@@ -39132,6 +39291,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-1?distro=dhi-13"
@@ -39190,6 +39352,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-1?distro=dhi-13"
         },
         {
@@ -39244,6 +39409,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-1?distro=dhi-13"
@@ -39359,6 +39527,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -39433,6 +39604,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -39507,6 +39681,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -39581,6 +39758,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -39637,6 +39817,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation-dev@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-5?distro=dhi-13"
@@ -39710,6 +39893,9 @@
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-5?distro=dhi-13"
         },
         {
@@ -39781,6 +39967,9 @@
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation-fips@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-5?distro=dhi-13"
         },
         {
@@ -39850,6 +40039,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation@1.3.2-5?distro=dhi-13"
@@ -39942,6 +40134,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40019,6 +40214,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40096,6 +40294,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40173,6 +40374,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40283,6 +40487,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40393,6 +40600,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40503,6 +40713,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40613,6 +40826,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40687,6 +40903,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40761,6 +40980,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40835,6 +41057,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40909,6 +41134,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -45086,6 +45314,9 @@
           "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-dev@3.94.3-2?distro=dhi-13"
         },
         {
@@ -45239,6 +45470,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.94.3-2?distro=dhi-13"
@@ -45396,6 +45630,9 @@
           "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-fips@3.94.3-2?distro=dhi-13"
         },
         {
@@ -45549,6 +45786,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.94.3-2?distro=dhi-13"
