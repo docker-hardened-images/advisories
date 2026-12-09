@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-18T23:13:35Z",
-  "last_updated": "2026-12-08T06:25:35Z",
-  "version": 57,
+  "last_updated": "2026-12-09T06:21:46Z",
+  "version": 68,
   "statements": [
     {
       "vulnerability": {
@@ -4070,6 +4070,9 @@
         },
         {
           "@id": "pkg:apk/dhi/cosign-2-dev@2.6.5-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/cosign-2-dev@2.6.6-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -4180,6 +4183,9 @@
         },
         {
           "@id": "pkg:apk/dhi/cosign-2-fips-dev@2.6.5-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/cosign-2-fips-dev@2.6.6-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -4290,6 +4296,9 @@
         },
         {
           "@id": "pkg:apk/dhi/cosign-2-fips@2.6.5-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/cosign-2-fips@2.6.6-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -4400,6 +4409,9 @@
         },
         {
           "@id": "pkg:apk/dhi/cosign-2@2.6.5-r9?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/cosign-2@2.6.6-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -5643,9 +5655,8 @@
           "@id": "pkg:apk/dhi/external-dns-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39827 (GO-2026-5016, GHSA-qpw4-5x99-6vjp): a golang.org/x/crypto/ssh server kept every channel it rejected in the connection's channel list, so an authenticated client that repeatedly opened channels the server rejected could grow its memory without bound and crash it. It is fixed in golang.org/x/crypto v0.52.0 by commit 6c195c8 (CL 781320, the change GO-2026-5016 cites for this CVE; the commit message itself names CVE-2026-3982): https://pkg.go.dev/vuln/GO-2026-5016, https://github.com/advisories/GHSA-qpw4-5x99-6vjp, https://go.dev/issue/35127, https://go.dev/cl/781320, https://github.com/golang/crypto/commit/6c195c8a97ae. The Go vulnerability database lists the vulnerable function as channel.Reject in the golang.org/x/crypto/ssh package. We read every published external-dns-dev package for Alpine 3.23 in the DHI Alpine repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64 and each matching its repository index checksum. Each package holds one file, /usr/bin/external-dns (a full listing, symlinks included), a statically linked Go program (no program interpreter and no shared-library dependencies) built with CGO_ENABLED=0. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3, v0.49.0 in 0.20.0-r4 to 0.21.0-r1, v0.50.0 in 0.21.0-r2 and 0.21.0-r3, v0.51.0 in 0.21.0-r4, and v0.52.0 or later from 0.21.0-r5 on (v0.58.0 in the current build), with no replace directive for it, so the builds before 0.21.0-r5 are in the advisory's version range. The program does not contain the vulnerable code. A Go function-table (pclntab) reader finds runtime.main in every build, which shows the listing works on that file, but no function of the golang.org/x/crypto/ssh package and none of golang.org/x/crypto/ssh/agent in any build: the only name under golang.org/x/crypto/ssh is golang.org/x/crypto/ssh/terminal.init, the initializer of the separate ssh/terminal package, in 0.20.0-r0 to 0.21.0-r13. A byte search of every build, which also catches the names of inlined functions, finds no \"golang.org/x/crypto/ssh.\" at all. As a positive control, the same reader and byte search find ssh.(*channel).Reject in a test program we built against golang.org/x/crypto v0.51.0, the last release before the fix, for linux/amd64 and linux/arm64. The golang.org/x/crypto version in the build information therefore does not make this package affected."
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers external-dns-dev; in the APKINDEX external-dns-dev has origin external-dns, so external-dns and external-dns-dev form one origin family. All published builds of external-dns and external-dns-dev in the DHI Alpine 3.23 repository index on 2026-12-09 were read, 34 versions of each package (0.20.0-r0 to 0.24.0-r6) on each of x86_64 and aarch64, 136 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.45.0 to v0.51.0 up to 0.21.0 revision 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.20.0 and 0.21.0 builds (0.20.0-r0 to 0.21.0-r13) also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-r0 on links it. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -5758,9 +5769,8 @@
           "@id": "pkg:apk/dhi/external-dns-fips-dev@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39827 (GO-2026-5016, GHSA-qpw4-5x99-6vjp): a golang.org/x/crypto/ssh server kept every channel it rejected in the connection's channel list, so an authenticated client that repeatedly opened channels the server rejected could grow its memory without bound and crash it. It is fixed in golang.org/x/crypto v0.52.0 by commit 6c195c8 (CL 781320, the change GO-2026-5016 cites for this CVE; the commit message itself names CVE-2026-3982): https://pkg.go.dev/vuln/GO-2026-5016, https://github.com/advisories/GHSA-qpw4-5x99-6vjp, https://go.dev/issue/35127, https://go.dev/cl/781320, https://github.com/golang/crypto/commit/6c195c8a97ae. The Go vulnerability database lists the vulnerable function as channel.Reject in the golang.org/x/crypto/ssh package. We read every published external-dns-fips-dev package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64 and each matching its repository index checksum. Each package holds one file, /usr/bin/external-dns (a full listing, symlinks included), a statically linked Go program (no program interpreter and no shared-library dependencies) built with CGO_ENABLED=0. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3, v0.49.0 in 0.20.0-r4 to 0.21.0-r1, v0.50.0 in 0.21.0-r2 and 0.21.0-r3, v0.51.0 in 0.21.0-r4, and v0.52.0 or later from 0.21.0-r5 on (v0.58.0 in the current build), with no replace directive for it, so the builds before 0.21.0-r5 are in the advisory's version range. The program does not contain the vulnerable code. A Go function-table (pclntab) reader finds runtime.main in every build, which shows the listing works on that file, but no function of the golang.org/x/crypto/ssh package and none of golang.org/x/crypto/ssh/agent in any build: the only name under golang.org/x/crypto/ssh is golang.org/x/crypto/ssh/terminal.init, the initializer of the separate ssh/terminal package, in 0.20.0-r0 to 0.21.0-r13. A byte search of every build, which also catches the names of inlined functions, finds no \"golang.org/x/crypto/ssh.\" at all. As a positive control, the same reader and byte search find ssh.(*channel).Reject in a test program we built against golang.org/x/crypto v0.51.0, the last release before the fix, for linux/amd64 and linux/arm64. The golang.org/x/crypto version in the build information therefore does not make this package affected."
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers external-dns-fips-dev; external-dns-fips and external-dns-fips-dev are built from one recipe. All published builds of external-dns-fips and external-dns-fips-dev in the DHI Alpine 3.23 security repository index on 2026-12-09 were read, 34 versions of each package (0.20.0-r0 to 0.24.0-r6) on each of x86_64 and aarch64, 136 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.45.0 to v0.51.0 up to 0.21.0 revision 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.20.0 and 0.21.0 builds (0.20.0-r0 to 0.21.0-r13) also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-r0 on links it. The FIPS builds use the Go FIPS 140-3 module (GOFIPS140); the SSH channel code is the same x/crypto protocol code in FIPS and non-FIPS builds. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -5873,9 +5883,8 @@
           "@id": "pkg:apk/dhi/external-dns-fips@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39827 (GO-2026-5016, GHSA-qpw4-5x99-6vjp): a golang.org/x/crypto/ssh server kept every channel it rejected in the connection's channel list, so an authenticated client that repeatedly opened channels the server rejected could grow its memory without bound and crash it. It is fixed in golang.org/x/crypto v0.52.0 by commit 6c195c8 (CL 781320, the change GO-2026-5016 cites for this CVE; the commit message itself names CVE-2026-3982): https://pkg.go.dev/vuln/GO-2026-5016, https://github.com/advisories/GHSA-qpw4-5x99-6vjp, https://go.dev/issue/35127, https://go.dev/cl/781320, https://github.com/golang/crypto/commit/6c195c8a97ae. The Go vulnerability database lists the vulnerable function as channel.Reject in the golang.org/x/crypto/ssh package. We read every published external-dns-fips package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64 and each matching its repository index checksum. Each package holds one file, /usr/bin/external-dns (a full listing, symlinks included), a statically linked Go program (no program interpreter and no shared-library dependencies) built with CGO_ENABLED=0. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3, v0.49.0 in 0.20.0-r4 to 0.21.0-r1, v0.50.0 in 0.21.0-r2 and 0.21.0-r3, v0.51.0 in 0.21.0-r4, and v0.52.0 or later from 0.21.0-r5 on (v0.58.0 in the current build), with no replace directive for it, so the builds before 0.21.0-r5 are in the advisory's version range. The program does not contain the vulnerable code. A Go function-table (pclntab) reader finds runtime.main in every build, which shows the listing works on that file, but no function of the golang.org/x/crypto/ssh package and none of golang.org/x/crypto/ssh/agent in any build: the only name under golang.org/x/crypto/ssh is golang.org/x/crypto/ssh/terminal.init, the initializer of the separate ssh/terminal package, in 0.20.0-r0 to 0.21.0-r13. A byte search of every build, which also catches the names of inlined functions, finds no \"golang.org/x/crypto/ssh.\" at all. As a positive control, the same reader and byte search find ssh.(*channel).Reject in a test program we built against golang.org/x/crypto v0.51.0, the last release before the fix, for linux/amd64 and linux/arm64. The golang.org/x/crypto version in the build information therefore does not make this package affected."
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers external-dns-fips; external-dns-fips and external-dns-fips-dev are built from one recipe. All published builds of external-dns-fips and external-dns-fips-dev in the DHI Alpine 3.23 security repository index on 2026-12-09 were read, 34 versions of each package (0.20.0-r0 to 0.24.0-r6) on each of x86_64 and aarch64, 136 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.45.0 to v0.51.0 up to 0.21.0 revision 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.20.0 and 0.21.0 builds (0.20.0-r0 to 0.21.0-r13) also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-r0 on links it. The FIPS builds use the Go FIPS 140-3 module (GOFIPS140); the SSH channel code is the same x/crypto protocol code in FIPS and non-FIPS builds. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -5988,9 +5997,8 @@
           "@id": "pkg:apk/dhi/external-dns@0.24.0-r6?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39827 (GO-2026-5016, GHSA-qpw4-5x99-6vjp): a golang.org/x/crypto/ssh server kept every channel it rejected in the connection's channel list, so an authenticated client that repeatedly opened channels the server rejected could grow its memory without bound and crash it. It is fixed in golang.org/x/crypto v0.52.0 by commit 6c195c8 (CL 781320, the change GO-2026-5016 cites for this CVE; the commit message itself names CVE-2026-3982): https://pkg.go.dev/vuln/GO-2026-5016, https://github.com/advisories/GHSA-qpw4-5x99-6vjp, https://go.dev/issue/35127, https://go.dev/cl/781320, https://github.com/golang/crypto/commit/6c195c8a97ae. The Go vulnerability database lists the vulnerable function as channel.Reject in the golang.org/x/crypto/ssh package. We read every published external-dns package for Alpine 3.23 in the DHI Alpine repository: 33 builds, 0.20.0-r0 to the current 0.24.0-r5, each for x86_64 and aarch64 and each matching its repository index checksum. Each package holds one file, /usr/bin/external-dns (a full listing, symlinks included), a statically linked Go program (no program interpreter and no shared-library dependencies) built with CGO_ENABLED=0. Its Go build information lists golang.org/x/crypto v0.45.0 in 0.20.0-r0 to 0.20.0-r3, v0.49.0 in 0.20.0-r4 to 0.21.0-r1, v0.50.0 in 0.21.0-r2 and 0.21.0-r3, v0.51.0 in 0.21.0-r4, and v0.52.0 or later from 0.21.0-r5 on (v0.58.0 in the current build), with no replace directive for it, so the builds before 0.21.0-r5 are in the advisory's version range. The program does not contain the vulnerable code. A Go function-table (pclntab) reader finds runtime.main in every build, which shows the listing works on that file, but no function of the golang.org/x/crypto/ssh package and none of golang.org/x/crypto/ssh/agent in any build: the only name under golang.org/x/crypto/ssh is golang.org/x/crypto/ssh/terminal.init, the initializer of the separate ssh/terminal package, in 0.20.0-r0 to 0.21.0-r13. A byte search of every build, which also catches the names of inlined functions, finds no \"golang.org/x/crypto/ssh.\" at all. As a positive control, the same reader and byte search find ssh.(*channel).Reject in a test program we built against golang.org/x/crypto v0.51.0, the last release before the fix, for linux/amd64 and linux/arm64. The golang.org/x/crypto version in the build information therefore does not make this package affected."
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers external-dns; in the APKINDEX external-dns-dev has origin external-dns, so external-dns and external-dns-dev form one origin family. All published builds of external-dns and external-dns-dev in the DHI Alpine 3.23 repository index on 2026-12-09 were read, 34 versions of each package (0.20.0-r0 to 0.24.0-r6) on each of x86_64 and aarch64, 136 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.45.0 to v0.51.0 up to 0.21.0 revision 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.20.0 and 0.21.0 builds (0.20.0-r0 to 0.21.0-r13) also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-r0 on links it. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -6283,6 +6291,9 @@
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.11-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.12-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.2-r3?distro=dhi-3.23"
         },
         {
@@ -6333,6 +6344,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.11-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.12-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.3-r0?distro=dhi-3.24"
@@ -6402,6 +6416,9 @@
           "@id": "pkg:apk/dhi/golang-1.26@1.26.11-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/golang-1.26@1.26.12-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.2-r3?distro=dhi-3.23"
         },
         {
@@ -6452,6 +6469,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.11-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.26@1.26.12-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.3-r0?distro=dhi-3.24"
@@ -11291,6 +11311,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -11362,6 +11385,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.24"
@@ -11461,6 +11487,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -11531,6 +11560,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.24"
@@ -11629,6 +11661,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -11699,6 +11734,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.24"
@@ -11797,6 +11835,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -11868,6 +11909,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.24"
@@ -16313,6 +16357,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -16413,6 +16460,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -16512,6 +16562,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -16611,6 +16664,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -16723,6 +16779,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16774,6 +16833,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-dev@6.0.4-r1?distro=dhi-3.24"
@@ -16829,6 +16891,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16880,6 +16945,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-r1?distro=dhi-3.24"
@@ -16935,6 +17003,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -16986,6 +17057,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6-fips@6.0.4-r1?distro=dhi-3.24"
@@ -17041,6 +17115,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.23"
         },
         {
@@ -17092,6 +17169,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-6@6.0.4-r1?distro=dhi-3.24"
@@ -17150,6 +17230,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17204,6 +17287,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-dev@7.1.1-r1?distro=dhi-3.24"
@@ -17262,6 +17348,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17316,6 +17405,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-r1?distro=dhi-3.24"
@@ -17374,6 +17466,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17428,6 +17523,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7-fips@7.1.1-r1?distro=dhi-3.24"
@@ -17486,6 +17584,9 @@
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.23"
         },
         {
@@ -17540,6 +17641,9 @@
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r14?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r15?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/minio-operator-sidecar-7@7.1.1-r1?distro=dhi-3.24"
@@ -17687,6 +17791,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -17781,6 +17888,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -17874,6 +17984,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -17967,6 +18080,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -18031,6 +18147,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation-dev@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r2?distro=dhi-3.23"
@@ -18119,6 +18238,9 @@
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -18205,6 +18327,9 @@
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation-fips@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -18289,6 +18414,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation@1.3.2-r2?distro=dhi-3.23"
@@ -18408,6 +18536,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18503,6 +18634,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18598,6 +18732,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18693,6 +18830,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18824,6 +18964,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18955,6 +19098,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19086,6 +19232,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19217,6 +19366,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19306,6 +19458,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19395,6 +19550,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19484,6 +19642,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19573,6 +19734,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -20862,6 +21026,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -20933,6 +21100,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -21007,6 +21177,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -21078,6 +21251,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -21152,6 +21328,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -21223,6 +21402,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -21297,6 +21479,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -21368,6 +21553,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -24432,6 +24620,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -24627,6 +24818,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.93.4-r0?distro=dhi-3.23"
@@ -24826,6 +25020,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -25021,6 +25218,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -28215,6 +28415,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cosign-2-dev@2.6.5-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cosign-2-dev@2.6.6-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -28304,6 +28507,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cosign-2-fips-dev@2.6.5-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cosign-2-fips-dev@2.6.6-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -28393,6 +28599,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cosign-2-fips@2.6.5-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cosign-2-fips@2.6.6-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -28482,6 +28691,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cosign-2@2.6.5-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cosign-2@2.6.6-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -29548,7 +29760,8 @@
           "@id": "pkg:deb/dhi/external-dns-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers the Debian 13 package external-dns-dev; in the trixie index external-dns-dev has Source external-dns, so external-dns and external-dns-dev are the binary packages of this owner's source. All published builds of external-dns and external-dns-dev in the DHI Debian 13 repository index on 2026-12-09 were read, 27 versions of each package (0.21.0-2 to 0.24.0-6) on each of amd64 and arm64, 108 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.50.0 or v0.51.0 in the 0.21.0 revisions 2 to 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.21.0 revisions 2 to 13 also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-0 on links it. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -29640,7 +29853,8 @@
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers the Debian 13 package external-dns-fips-dev; in the trixie security index external-dns-fips-dev has Source external-dns-fips, so external-dns-fips and external-dns-fips-dev are the binary packages of this owner's source. All published builds of external-dns-fips and external-dns-fips-dev in the DHI Debian 13 security repository index on 2026-12-09 were read, 27 versions of each package (0.21.0-2 to 0.24.0-6) on each of amd64 and arm64, 108 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.50.0 or v0.51.0 in the 0.21.0 revisions 2 to 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.21.0 revisions 2 to 13 also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-0 on links it. The FIPS builds use the Go FIPS 140-3 module (GOFIPS140); the SSH channel code is the same x/crypto protocol code in FIPS and non-FIPS builds. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -29732,7 +29946,8 @@
           "@id": "pkg:deb/dhi/external-dns-fips@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers the Debian 13 package external-dns-fips; in the trixie security index external-dns-fips-dev has Source external-dns-fips, so external-dns-fips and external-dns-fips-dev are the binary packages of this owner's source. All published builds of external-dns-fips and external-dns-fips-dev in the DHI Debian 13 security repository index on 2026-12-09 were read, 27 versions of each package (0.21.0-2 to 0.24.0-6) on each of amd64 and arm64, 108 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.50.0 or v0.51.0 in the 0.21.0 revisions 2 to 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.21.0 revisions 2 to 13 also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-0 on links it. The FIPS builds use the Go FIPS 140-3 module (GOFIPS140); the SSH channel code is the same x/crypto protocol code in FIPS and non-FIPS builds. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -29824,7 +30039,8 @@
           "@id": "pkg:deb/dhi/external-dns@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "golang.org/x/crypto/ssh is fixed in golang.org/x/crypto v0.52.0 (GO-2026-5016, GHSA-qpw4-5x99-6vjp, https://pkg.go.dev/vuln/GO-2026-5016, fix https://go.dev/cl/781320); the vulnerable function is (*channel).Reject in golang.org/x/crypto/ssh, which leaked memory for rejected SSH channels. This decision covers the Debian 13 package external-dns; in the trixie index external-dns-dev has Source external-dns, so external-dns and external-dns-dev are the binary packages of this owner's source. All published builds of external-dns and external-dns-dev in the DHI Debian 13 repository index on 2026-12-09 were read, 27 versions of each package (0.21.0-2 to 0.24.0-6) on each of amd64 and arm64, 108 packages in all: each installs only /usr/bin/external-dns, a static Go program (CGO_ENABLED=0). Its Go build information records golang.org/x/crypto v0.50.0 or v0.51.0 in the 0.21.0 revisions 2 to 4, and v0.52.0 or later (rising to v0.58.0) from 0.21.0 revision 5 on; no later build drops below v0.52.0. The 0.21.0 revisions 2 to 13 also link golang.org/x/crypto/ssh/terminal, a separate package (a wrapper around golang.org/x/term) whose init function and init task are the only golang.org/x/crypto/ssh names in them (3 occurrences of golang.org/x/crypto/ssh per program); it holds none of the SSH channel code. No build from 0.22.0-0 on links it. Every build was searched for the text golang.org/x/crypto/ssh. in /usr/bin/external-dns, counting occurrences (grep -a -o -F | wc -l), and none contains it, while other x/crypto packages (cryptobyte, scrypt) are linked, so the SSH package is not. Control: the same count finds golang.org/x/crypto/ssh. 967 times in /usr/bin/gitea from the DHI Alpine 3.23 gitea package, version 28.4.0 revision 2 (go1.27.4, golang.org/x/crypto v0.59.0). The builds that carry an affected x/crypto version never link the vulnerable code and every later build carries the fix, so the range states every published build as fixed, with the lowest published build as the boundary."
     },
     {
       "vulnerability": {
@@ -30067,6 +30283,12 @@
           "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.11-9?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.12-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.12-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.4-0?distro=dhi-13"
         },
         {
@@ -30162,6 +30384,12 @@
         },
         {
           "@id": "pkg:deb/dhi/golang-1.26@1.26.11-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.26@1.26.12-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.26@1.26.12-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/golang-1.26@1.26.4-0?distro=dhi-13"
@@ -33947,6 +34175,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-1?distro=dhi-13"
         },
         {
@@ -34027,6 +34258,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-1?distro=dhi-13"
@@ -34110,6 +34344,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-1?distro=dhi-13"
         },
         {
@@ -34189,6 +34426,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-1?distro=dhi-13"
@@ -38478,6 +38718,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38560,6 +38803,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -38641,6 +38887,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -38722,6 +38971,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38793,6 +39045,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-dev@6.0.4-1?distro=dhi-13"
         },
         {
@@ -38844,6 +39099,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips-dev@6.0.4-1?distro=dhi-13"
@@ -38899,6 +39157,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6-fips@6.0.4-1?distro=dhi-13"
         },
         {
@@ -38950,6 +39211,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-6@6.0.4-1?distro=dhi-13"
@@ -39008,6 +39272,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-dev@7.1.1-1?distro=dhi-13"
         },
         {
@@ -39062,6 +39329,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips-dev@7.1.1-1?distro=dhi-13"
@@ -39120,6 +39390,9 @@
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7-fips@7.1.1-1?distro=dhi-13"
         },
         {
@@ -39174,6 +39447,9 @@
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/minio-operator-sidecar-7@7.1.1-1?distro=dhi-13"
@@ -39289,6 +39565,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -39365,6 +39644,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -39440,6 +39722,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -39515,6 +39800,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -39573,6 +39861,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation-dev@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-5?distro=dhi-13"
@@ -39646,6 +39937,9 @@
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-5?distro=dhi-13"
         },
         {
@@ -39717,6 +40011,9 @@
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation-fips@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-5?distro=dhi-13"
         },
         {
@@ -39786,6 +40083,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation@1.3.2-5?distro=dhi-13"
@@ -39878,6 +40178,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -39955,6 +40258,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40032,6 +40338,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40109,6 +40418,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40219,6 +40531,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40329,6 +40644,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40439,6 +40757,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40549,6 +40870,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40623,6 +40947,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40697,6 +41024,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40771,6 +41101,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -40845,6 +41178,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -41994,6 +42330,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -42068,6 +42407,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -42142,6 +42484,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -42216,6 +42561,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -45064,6 +45412,9 @@
           "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-dev@3.94.3-2?distro=dhi-13"
         },
         {
@@ -45217,6 +45568,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.94.3-2?distro=dhi-13"
@@ -45374,6 +45728,9 @@
           "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-fips@3.94.3-2?distro=dhi-13"
         },
         {
@@ -45527,6 +45884,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.94.3-2?distro=dhi-13"
