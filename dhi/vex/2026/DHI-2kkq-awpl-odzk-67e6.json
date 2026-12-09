@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T18:22:35Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 14,
+  "last_updated": "2026-12-09T03:21:14Z",
+  "version": 15,
   "statements": [
     {
       "vulnerability": {
@@ -52,7 +52,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-44216 (GHSA-p8xm-42r7-89xg, RUSTSEC-2026-0114) is a host panic in Wasmtime's on-demand instance allocator: computing the byte size of a WebAssembly table uses checked multiplication that panics on overflow, which a guest can reach only with a 64-bit (memory64) table of enormous size, declared at instantiation or grown with table.grow. The advisory notes that 32-bit tables cannot overflow. The upstream fix (bytecodealliance/wasmtime commit efe2dc06f6, #13243, released in 36.0.8, 43.0.2 and 44.0.1) returns an error instead of panicking. InfluxDB 3 links wasmtime 41.0.4, a version in the affected range, only for its Python UDF support (the influxdata/datafusion-udf-wasm host at commit 89ab4ae). That host is built without wasmtime's compiler: in all 24 influxdb3-3.10 packages in the DHI Debian repository index on 2026-12-09 (3.10.6-0 to 3.10.6-11, amd64 and arm64) a byte search of /usr/bin/influxdb3 finds cranelift_codegen 0 times against hundreds of wasmtime_environ occurrences (counted as grep -a -o -F | wc -l would), so the program cannot compile WebAssembly that a user supplies. The only WebAssembly it instantiates is the Python component that InfluxDB embeds at build time (core/iox_query_udf in influxdata/influxdb, loaded with WasmComponentPrecompiled::load). It is an artifact of the upstream datafusion-udf-wasm release tagged wasm-binaries/2026-01-28T11-46-19/89ab4ae6312c3a44859ddd43d9df4d4300d3086a (the inspected binaries contain datafusion_udf_wasm_python.release.<target>.elf byte for byte, sha256 a3d850ffee7508ce8545343b6b0f4bfb636ef9ee400385dadff0290149179131 for aarch64-unknown-linux-gnu and 0d9ec4d5b4dfcdffbfe8092cd09dd88b625336cf59f4366213828d395ca320a2 for x86_64-unknown-linux-gnu). We decoded the WebAssembly component in the same release (datafusion_udf_wasm_python.release.wasm, sha256 c8ec8137cc26a3f343e7e36c110a9eaa96b107178d9ec2da0b44f48f13dee8ac) with wasm-tools: its four core modules define two tables, both 32-bit funcref tables with a fixed size (10079 and 123 entries, minimum equal to maximum), declare no 64-bit table, and contain no table.grow instruction. Table sizes are therefore set by the embedded component and never change, and no query, Python UDF code or setting can make the runtime allocate a 64-bit table, so the overflowing size calculation cannot be reached. Debian tracks the CVE for its own rust-wasmtime source as open (https://security-tracker.debian.org/tracker/CVE-2026-44216); that concerns Debian's wasmtime packages, not the copy compiled into this program."
     },
     {
       "vulnerability": {
@@ -102,7 +104,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "CVE-2026-44216 (GHSA-p8xm-42r7-89xg, RUSTSEC-2026-0114) is a host panic in Wasmtime's on-demand instance allocator: computing the byte size of a WebAssembly table uses checked multiplication that panics on overflow, which a guest can reach only with a 64-bit (memory64) table of enormous size, declared at instantiation or grown with table.grow. The advisory notes that 32-bit tables cannot overflow. The upstream fix (bytecodealliance/wasmtime commit efe2dc06f6, #13243, released in 36.0.8, 43.0.2 and 44.0.1) returns an error instead of panicking. InfluxDB 3 links wasmtime 41.0.4, a version in the affected range, only for its Python UDF support (the influxdata/datafusion-udf-wasm host at commit 89ab4ae). That host is built without wasmtime's compiler: in all 26 influxdb3-3.11 packages in the DHI Debian repository index on 2026-12-09 (3.11.8-0 and 3.11.10-0 to 3.11.10-11, amd64 and arm64) a byte search of /usr/bin/influxdb3 finds cranelift_codegen 0 times against hundreds of wasmtime_environ occurrences (counted as grep -a -o -F | wc -l would), so the program cannot compile WebAssembly that a user supplies. The only WebAssembly it instantiates is the Python component that InfluxDB embeds at build time (core/iox_query_udf in influxdata/influxdb, loaded with WasmComponentPrecompiled::load). It is an artifact of the upstream datafusion-udf-wasm release tagged wasm-binaries/2026-01-28T11-46-19/89ab4ae6312c3a44859ddd43d9df4d4300d3086a (the inspected binaries contain datafusion_udf_wasm_python.release.<target>.elf byte for byte, sha256 a3d850ffee7508ce8545343b6b0f4bfb636ef9ee400385dadff0290149179131 for aarch64-unknown-linux-gnu and 0d9ec4d5b4dfcdffbfe8092cd09dd88b625336cf59f4366213828d395ca320a2 for x86_64-unknown-linux-gnu). We decoded the WebAssembly component in the same release (datafusion_udf_wasm_python.release.wasm, sha256 c8ec8137cc26a3f343e7e36c110a9eaa96b107178d9ec2da0b44f48f13dee8ac) with wasm-tools: its four core modules define two tables, both 32-bit funcref tables with a fixed size (10079 and 123 entries, minimum equal to maximum), declare no 64-bit table, and contain no table.grow instruction. Table sizes are therefore set by the embedded component and never change, and no query, Python UDF code or setting can make the runtime allocate a 64-bit table, so the overflowing size calculation cannot be reached. Debian tracks the CVE for its own rust-wasmtime source as open (https://security-tracker.debian.org/tracker/CVE-2026-44216); that concerns Debian's wasmtime packages, not the copy compiled into this program."
     }
   ]
 }

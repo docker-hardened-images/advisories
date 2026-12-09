@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T18:22:35Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 14,
+  "last_updated": "2026-12-09T03:20:36Z",
+  "version": 15,
   "statements": [
     {
       "vulnerability": {
@@ -52,7 +52,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-115387 (GHSA-j2g9-4prp-pf6h, RUSTSEC-2026-0314) is a host panic in wasmtime-wasi's own WASI filesystem implementation: its handlers for wasip1 path_filestat_set_times and fd_filestat_set_times and for wasip2/wasip3 set-times and set-times-at convert a guest timestamp with std::time::Duration::new, which panics when the sub-second field overflows the seconds field (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-j2g9-4prp-pf6h; fixed in Wasmtime 36.0.16, 48.0.3 and 49.0.1). In wasmtime-wasi 41.0.4 that conversion (systemtime_from and systemtimespec_from in src/p2/host/filesystem.rs) is called only from the set_times and set_times_at methods of wasmtime-wasi's own filesystem view, WasiFilesystemCtxView. This package builds upstream InfluxDB v3.10.6, whose Cargo.lock pins wasmtime-wasi 41.0.4 through datafusion-udf-wasm-host at commit 89ab4ae and has no wiggle crate (which wasmtime-wasi's wasip1 host needs), and /usr/bin/influxdb3 does contain wasmtime-wasi 41.0.4 code, so the crate version is inside the advisory's range. That host does not use wasmtime-wasi's filesystem implementation: it links wasi:filesystem/types and wasi:filesystem/preopens to its own read-only in-memory file system, whose set_times and set_times_at return a read-only error without reading the timestamps (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/vfs/mod.rs and host/src/linker.rs), and it links only WASIp2 interfaces. We read /usr/bin/influxdb3 in all 24 amd64 and arm64 builds of this package in the DHI Debian repository index on 2026-12-09. In each, the only symbol in the symbol table naming a filesystem set-times handler is datafusion-udf-wasm-host's (VfsCtxView as HostDescriptor)::set_times_at; no symbol names a wasmtime-wasi wasip1 or wasip3 host module (mangled prefixes 13wasmtime_wasi2p1 and 13wasmtime_wasi2p3, 0 occurrences, against 2,132 to 2,205 symbols with the wasip2 prefix 13wasmtime_wasi2p2 per build); and counting occurrences of the name in the program's bytes (grep -o, which also covers the symbol table) finds WasiFilesystemCtxView 0 times. As a positive control, the same count finds wasmtime-wasi's own socket view, WasiSocketsCtxView, 62 to 68 times in each of those builds, so wasmtime-wasi's host types keep their names in this program. The vulnerable timestamp conversion is therefore not in the program."
     },
     {
       "vulnerability": {
@@ -102,7 +104,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-115387 (GHSA-j2g9-4prp-pf6h, RUSTSEC-2026-0314) is a host panic in wasmtime-wasi's own WASI filesystem implementation: its handlers for wasip1 path_filestat_set_times and fd_filestat_set_times and for wasip2/wasip3 set-times and set-times-at convert a guest timestamp with std::time::Duration::new, which panics when the sub-second field overflows the seconds field (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-j2g9-4prp-pf6h; fixed in Wasmtime 36.0.16, 48.0.3 and 49.0.1). In wasmtime-wasi 41.0.4 that conversion (systemtime_from and systemtimespec_from in src/p2/host/filesystem.rs) is called only from the set_times and set_times_at methods of wasmtime-wasi's own filesystem view, WasiFilesystemCtxView. This package builds upstream InfluxDB v3.11.8 (its first build) and v3.11.10, whose Cargo.lock pins wasmtime-wasi 41.0.4 through datafusion-udf-wasm-host at commit 89ab4ae and has no wiggle crate (which wasmtime-wasi's wasip1 host needs), and /usr/bin/influxdb3 does contain wasmtime-wasi 41.0.4 code, so the crate version is inside the advisory's range. That host does not use wasmtime-wasi's filesystem implementation: it links wasi:filesystem/types and wasi:filesystem/preopens to its own read-only in-memory file system, whose set_times and set_times_at return a read-only error without reading the timestamps (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/vfs/mod.rs and host/src/linker.rs), and it links only WASIp2 interfaces. We read /usr/bin/influxdb3 in all 26 amd64 and arm64 builds of this package in the DHI Debian repository index on 2026-12-09. In each, the only symbol in the symbol table naming a filesystem set-times handler is datafusion-udf-wasm-host's (VfsCtxView as HostDescriptor)::set_times_at; no symbol names a wasmtime-wasi wasip1 or wasip3 host module (mangled prefixes 13wasmtime_wasi2p1 and 13wasmtime_wasi2p3, 0 occurrences, against 2,127 to 2,204 symbols with the wasip2 prefix 13wasmtime_wasi2p2 per build); and counting occurrences of the name in the program's bytes (grep -o, which also covers the symbol table) finds WasiFilesystemCtxView 0 times. As a positive control, the same count finds wasmtime-wasi's own socket view, WasiSocketsCtxView, 61 to 67 times in each of those builds, so wasmtime-wasi's host types keep their names in this program. The vulnerable timestamp conversion is therefore not in the program."
     }
   ]
 }

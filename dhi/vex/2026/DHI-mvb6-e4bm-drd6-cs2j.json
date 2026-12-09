@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:54Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 98,
+  "last_updated": "2026-12-09T03:20:16Z",
+  "version": 99,
   "statements": [
     {
       "vulnerability": {
@@ -1392,7 +1392,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Rustls GHSA-c8m5-c952-6cm4 (RUSTSEC-2026-0346, https://github.com/rustls/rustls/security/advisories/GHSA-c8m5-c952-6cm4) is a disclosure through Debug formatting of the client session values Tls12ClientSessionValue and Tls13ClientSessionValue: only a custom ClientSessionStore implementation that formats those values, for example by logging them, exposes the secret. Upstream states that ordinary connection and built-in cache diagnostics remain redacted. The influxdb3 program in this package is built from the upstream InfluxDB 3 source; the Cargo.lock of v3.10.6 (the only InfluxDB release this package has published) locks rustls 0.22.4 (through tokio-rustls 0.25.0 and wasmtime-wasi-http 41.0.4), which has no fixed release. Its rustls 0.23 copy, 0.23.40 in the upstream lock file, is raised by this package's build to 0.23.46, the release that carries the fix: the Cargo SBOM bundled in every published build lists rustls 0.22.4 and 0.23.46, and /usr/bin/influxdb3 carries cargo registry source paths for rustls-0.22.4 and rustls-0.23.46 only. The decision below rests on the 0.22.4 copy. We searched the source of every crate in that lock file that depends on rustls or on a crate that re-exports it (tokio-rustls, quinn, quinn-proto), including hyper-rustls, reqwest, tonic, sqlx, ureq, rustls-platform-verifier, wasmtime-wasi-http, datafusion-udf-wasm-host and the InfluxDB 3 workspace crates: none implements ClientSessionStore or names Tls12ClientSessionValue or Tls13ClientSessionValue, while the same search, run as a positive control on the rustls 0.22.4 and 0.23 sources, finds both of rustls's own implementations (NoClientSessionStorage and ClientSessionMemoryCache, in src/client/handy.rs). The program therefore uses only rustls's own session stores, whose Debug output omits the stored sessions (ClientSessionMemoryCache in rustls 0.22.4 and 0.23 formats as an empty struct), and rustls's own log messages never format a session value. The session store is fixed when the program is compiled; no configuration, plugin or input can supply another one, so the vulnerable Debug formatting is never called."
     },
     {
       "vulnerability": {
@@ -1442,7 +1444,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Rustls GHSA-c8m5-c952-6cm4 (RUSTSEC-2026-0346, https://github.com/rustls/rustls/security/advisories/GHSA-c8m5-c952-6cm4) is a disclosure through Debug formatting of the client session values Tls12ClientSessionValue and Tls13ClientSessionValue: only a custom ClientSessionStore implementation that formats those values, for example by logging them, exposes the secret. Upstream states that ordinary connection and built-in cache diagnostics remain redacted. The influxdb3 program in this package is built from the upstream InfluxDB 3 source; the Cargo.lock of v3.11.8 and v3.11.10 (the releases this package has published) locks rustls 0.22.4 (through tokio-rustls 0.25.0 and wasmtime-wasi-http 41.0.4), which has no fixed release, and its rustls 0.23 copy is 0.23.46, which carries the fix. We searched the source of every crate in that lock file that depends on rustls or on a crate that re-exports it (tokio-rustls, quinn, quinn-proto), including hyper-rustls, reqwest, tonic, sqlx, ureq, rustls-platform-verifier, wasmtime-wasi-http, datafusion-udf-wasm-host and the InfluxDB 3 workspace crates: none implements ClientSessionStore or names Tls12ClientSessionValue or Tls13ClientSessionValue, while the same search, run as a positive control on the rustls 0.22.4 and 0.23 sources, finds both of rustls's own implementations (NoClientSessionStorage and ClientSessionMemoryCache, in src/client/handy.rs). The program therefore uses only rustls's own session stores, whose Debug output omits the stored sessions (ClientSessionMemoryCache in rustls 0.22.4 and 0.23 formats as an empty struct), and rustls's own log messages never format a session value. The session store is fixed when the program is compiled; no configuration, plugin or input can supply another one, so the vulnerable Debug formatting is never called."
     },
     {
       "vulnerability": {
