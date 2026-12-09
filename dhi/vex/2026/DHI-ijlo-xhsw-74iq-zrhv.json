@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-12-08T22:21:52Z",
-  "version": 90,
+  "last_updated": "2026-12-09T05:16:37Z",
+  "version": 91,
   "statements": [
     {
       "vulnerability": {
@@ -2661,7 +2661,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Not affected: no code in this package can reach the multithreaded zstd sequence that RUSTSEC-2026-0406 describes. The advisory covers the Rust crate zstd-safe before 7.4.0 and from 8.0.0 before 8.2.0: when a multithreaded frame (NbWorkers set) is left unfinished and the context is then reset, unloading or replacing its dictionary (load_dictionary, ref_cdict, ref_prefix, disable_dictionary, init, or reset with parameters) or changing NbWorkers frees memory a worker thread is still using (https://rustsec.org/advisories/RUSTSEC-2026-0406.html, https://github.com/gyscos/zstd-rs/pull/384). zstd-safe 7.4.0 carries the fix as https://github.com/gyscos/zstd-rs/commit/d6a1fc4331005fa390f6458df4413fdee82bbb3e and 8.2.0 as https://github.com/gyscos/zstd-rs/commit/e224018a2389915d68ed17f30109bebad36e9734; both refuse those calls while such a frame is unfinished. The DHI Debian 13 repository index (read on 2026-12-09) lists two miniconda3-26 builds, 26.7.1-1-0 and 26.7.1-1-1, on amd64 and arm64, with no debug-symbol package. In all four packages the only file built from zstd-safe is opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so (py-rattler 0.28.1), byte-identical between the two builds per architecture; it compiles zstd-safe 7.2.4, an affected version, with the zstdmt feature on. We read the py-rattler 0.28.1 source distribution from PyPI, which that extension is built from, together with zstd 0.13.3 and compression-codecs 0.4.38, the two crates in it that call zstd-safe. The only place any of them sets NbWorkers is write_conda_package in the rattler_package_streaming crate (zstd::Encoder::multithread); outside tests nothing in the source distribution calls it, and the Python API offers no way to create a package or a zstd context. compression-codecs sets NbWorkers only when its caller passes a CParameter::nb_workers parameter, which reaches it through async-compression's ZstdEncoder::with_quality_and_params; nothing in the source distribution calls that function (the repodata cache uses ZstdEncoder::new, single-threaded), and the one caller among the crates its Cargo.lock pins, the response compression of tower-http 0.6.11, passes only window_log(23). Even in write_conda_package the workers are set before any data is written and the frame is finished without a dictionary change or a second NbWorkers change. zstd 0.13.3 resets a compression context only after a frame has finished (a session-only reset, in zstd::stream::zio::Writer), and the only dictionary call made on a compression context is the one zstd's own Encoder::new makes through raw::Encoder::with_dictionary, which loads an empty dictionary into the newly created context before NbWorkers is set and before any data is written. So no context is ever changed while multithreaded jobs are still running, which is the condition the advisory requires."
     },
     {
       "vulnerability": {
@@ -3188,6 +3190,9 @@
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-1?distro=dhi-13"
         },
         {
@@ -3293,6 +3298,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-1?distro=dhi-13"
@@ -3402,6 +3410,9 @@
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-1?distro=dhi-13"
         },
         {
@@ -3507,6 +3518,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-1?distro=dhi-13"

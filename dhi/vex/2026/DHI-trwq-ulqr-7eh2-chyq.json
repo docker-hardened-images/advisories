@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T22:46:09Z",
-  "last_updated": "2026-12-08T22:21:52Z",
-  "version": 79,
+  "last_updated": "2026-12-09T05:13:39Z",
+  "version": 80,
   "statements": [
     {
       "vulnerability": {
@@ -1769,7 +1769,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0405 is an out-of-bounds read in the Rust crate zstd-safe, versions 7.2.2 up to but not including 7.4.0 and 8.0.0 up to but not including 8.2.0: the function zstd_safe::seekable::SeekableCStream::compress_stream passes an unchecked InBuffer position to the C function ZSTD_seekable_compressStream, which reads past the end of the input (https://rustsec.org/advisories/RUSTSEC-2026-0405.html, fix https://github.com/gyscos/zstd-rs/pull/384, commit https://github.com/gyscos/zstd-rs/commit/20d397c0d68d8b4300c5493875ebfa10e355fcdd). The seekable module of zstd-safe is compiled only when its optional seekable feature is enabled (src/lib.rs of zstd-safe 7.2.4: #[cfg(feature = \"seekable\")] pub mod seekable;), and that feature is what builds zstd's seekable-format C code (seekable = [\"zstd-sys/seekable\"] in its Cargo.toml). In this owner zstd-safe 7.2.4 is compiled into one file, the Rust extension module rattler/rattler.abi3.so of py-rattler 0.28.1 under /opt/conda. The DHI Debian repository publishes two builds of the miniconda3-26 package (Miniconda 26.7.1-1, releases 0 and 1), and we unpacked all of them on amd64 and arm64, verified against the index checksums. We byte-searched the whole payload of every build for zstd-safe: apart from the py-rattler CycloneDX SBOM and the package SPDX SBOM, which list it, rattler.abi3.so is the only file that contains it, and it is byte-identical in both builds of each architecture. Its embedded cargo-auditable dependency list records zstd-safe 7.2.4 with zstd-sys 2.0.16+zstd.1.5.7, used only through zstd 0.13.3 and compression-codecs 0.4.38. zstd 0.13.3 has no seekable feature, the only zstd-safe feature compression-codecs 0.4.38 can enable is zstdmt, and none of the crates that depend on zstd here (rattler_package_streaming 0.27.15, rattler_index 0.33.5, rattler_repodata_gateway 0.36.5, compression-codecs 0.4.38) mentions seekable in its published Cargo.toml. The machine code agrees, with a positive control. We searched the .text section of each architecture's rattler.abi3.so for each magic number as an instruction immediate: on amd64 as its four little-endian bytes, on arm64 as a movz/movk instruction pair that loads it into one register. The seek-table magic number 0x8F92EAB1 that zstd's seekable C code writes and checks occurs 0 times on either architecture, while the same search finds the ordinary zstd frame magic number 0xFD2FB528 (4 times on amd64, 7 on arm64) and the skippable-frame magic number 0x184D2A50 (8 times on amd64, 10 on arm64). The file's dynamic symbol table also defines no ZSTD_seekable symbol. So the vulnerable function and the C function it calls are not in any published build of this owner."
     },
     {
       "vulnerability": {
@@ -2296,6 +2298,9 @@
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-1?distro=dhi-13"
         },
         {
@@ -2401,6 +2406,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-1?distro=dhi-13"
@@ -2510,6 +2518,9 @@
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-1?distro=dhi-13"
         },
         {
@@ -2615,6 +2626,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-1?distro=dhi-13"

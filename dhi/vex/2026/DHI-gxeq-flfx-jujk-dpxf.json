@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T22:46:09Z",
-  "last_updated": "2026-12-08T22:21:52Z",
-  "version": 80,
+  "last_updated": "2026-12-09T04:49:49Z",
+  "version": 81,
   "statements": [
     {
       "vulnerability": {
@@ -1769,7 +1769,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0396: in the Rust zstd-safe crate 7.2.2 to before 7.4.0 and 8.0.0 to before 8.2.0 (RustSec's ranges), Seekable did not record whether it was initialized, so its decompress, offset_to_frame_index and frame_decompressed_size functions could make the zstd C library read a NULL or stale seek table, and frame_decompressed_size on Seekable and SeekTable could read one entry past the end of the seek table. RustSec lists zstd-safe 7.4.0 and 8.2.0 as patched and cites the fix, which refuses to use a Seekable until an initialization succeeds and checks the frame index (https://github.com/gyscos/zstd-rs/pull/384, https://github.com/gyscos/zstd-rs/commit/a9626069d6f2e90b782b8f627f57a361cfe8ef85): https://rustsec.org/advisories/RUSTSEC-2026-0396.html , https://osv.dev/vulnerability/RUSTSEC-2026-0396 . The affected code is the zstd_safe::seekable module, which zstd-safe compiles only when its optional seekable feature is enabled (lib.rs: #[cfg(feature = \"seekable\")] pub mod seekable;), and that feature in turn makes zstd-sys compile zstd's contrib/seekable_format C code. The miniconda3 source package publishes one binary package, miniconda3-26; we downloaded every build of it the DHI Debian repository lists for Debian 13 on 2026-12-08, 26.7.1-1-0 and 26.7.1-1-1 on amd64 and arm64 (four .deb files; no debug-symbol package is published), and searched every file in each for zstd-safe. In all four, the only file that contains zstd-safe is the Rust extension of conda-forge py-rattler 0.28.1, /opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so, which is byte for byte the same in both builds on each architecture. The crate list that cargo-auditable embeds in it (543 crates) names zstd-safe 7.2.4 (with zstd-sys 2.0.16+zstd.1.5.7), used only by zstd 0.13.3 and compression-codecs 0.4.38 (through async-compression 0.4.43); zstd 0.13.3 is used by rattler_index, rattler_package_streaming and rattler_repodata_gateway. So zstd-safe is in the build, but the seekable feature is not enabled: a Cargo feature of zstd-safe can only be turned on by a crate that depends on it, zstd 0.13.3 depends on it with default features off and the std feature, and defines no seekable feature of its own, and compression-codecs 0.4.38 depends on it with default features off and enables only zstdmt; no Cargo.toml in the py-rattler 0.28.1 source distribution on PyPI (https://pypi.org/project/py-rattler/0.28.1/), which carries the rattler crates at the versions the extension lists, mentions seekable at all. The binaries agree: the extension's zstd-safe source paths name only zstd-safe-7.2.4/src/lib.rs, never src/seekable.rs, and the seekable format's footer magic number 0x8F92EAB1 does not appear in it (0 little-endian 32-bit occurrences on amd64; 0 movz/movk instruction pairs loading it on arm64), while the zstd frame magic 0xFD2FB528 that the same zstd library checks appears 4 times on amd64 and is loaded by 7 movz/movk pairs on arm64. So the vulnerable Seekable and SeekTable code is not compiled into any published miniconda3-26 build."
     },
     {
       "vulnerability": {
@@ -2296,6 +2298,9 @@
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-1?distro=dhi-13"
         },
         {
@@ -2401,6 +2406,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-1?distro=dhi-13"
@@ -2510,6 +2518,9 @@
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-1?distro=dhi-13"
         },
         {
@@ -2615,6 +2626,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-1?distro=dhi-13"
