@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-12-08T22:21:52Z",
-  "version": 90,
+  "last_updated": "2026-12-08T23:05:23Z",
+  "version": 91,
   "statements": [
     {
       "vulnerability": {
@@ -2661,7 +2661,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Not affected: the advisory's one-shot zstd context methods are never called in this package. Every published miniconda3-26 build (26.7.1-1-0 and 26.7.1-1-1, amd64 and arm64) was unpacked. In each one, the only file built from the zstd-safe crate is /opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so (py-rattler 0.28.1), which carries zstd-safe 7.2.4. Besides zstd 0.13.3 itself, its embedded cargo-auditable dependency list names four crates that use zstd or zstd-safe: compression-codecs 0.4.38, rattler_index 0.33.5, rattler_package_streaming 0.27.15 and rattler_repodata_gateway 0.36.5. RUSTSEC-2026-0400 covers zstd_safe::DCtx::decompress, decompress_using_dict and decompress_using_ddict. Its fix (https://github.com/gyscos/zstd-rs/commit/d34502a0ed07f80ab2aa4c65059578e0466f2467, https://github.com/gyscos/zstd-rs/pull/384) resets the context after those one-shot calls and the matching CCtx compress calls. In zstd 0.13.3, only the zstd::bulk module (bulk/decompressor.rs, bulk/compressor.rs) calls these methods. zstd::decode_all and zstd::encode_all use the streaming Decoder and Encoder, and each one creates its own context. In the py-rattler 0.28.1 source distribution, the rattler crates call only zstd::decode_all, zstd::encode_all, zstd::stream::encode_all, zstd::stream::read::Decoder and zstd::Encoder. compression-codecs 0.4.38 uses zstd::stream::raw streaming decoders and encoders and, from zstd-safe directly, only get_error_name and find_frame_compressed_size. No crate calls zstd::bulk or the zstd-safe one-shot context methods, and the Python API exposes no zstd context. So no context is ever used for both a stream and a one-shot call, which is the condition the advisory requires."
     },
     {
       "vulnerability": {

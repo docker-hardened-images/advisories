@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:10:41Z",
-  "last_updated": "2026-12-08T22:18:11Z",
-  "version": 92,
+  "last_updated": "2026-12-08T23:05:27Z",
+  "version": 93,
   "statements": [
     {
       "vulnerability": {
@@ -2661,7 +2661,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0403 affects the Rust crate zstd-safe from 4.0.0 before 7.4.0 and from 8.0.0 before 8.2.0, and only when decompression fails inside a legacy-format frame (zstd v0.4 to v0.7): the bundled zstd library's legacy decoders then report the output buffer as fully written, and DCtx::decompress_stream committed that position even on error. zstd-safe 7.4.0 and 8.2.0 fix it by committing buffer positions only after a successful call: https://rustsec.org/advisories/RUSTSEC-2026-0403.html, https://github.com/gyscos/zstd-rs/commit/006e1d1ad1eeaf6b5d4c28329e70217adabcec43 (https://github.com/gyscos/zstd-rs/pull/384). The DHI Debian 13 index (read on 2026-12-08) lists two miniconda3-26 builds, 26.7.1-1-0 and 26.7.1-1-1, for amd64 and arm64, with no debug-symbol package. We unpacked all four packages: the only file with a zstd-safe crate source path is opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so (py-rattler 0.28.1), byte-identical in both builds per architecture, and it compiles zstd-safe 7.2.4, an affected version. In that build, the legacy decoders are not compiled in. The py-rattler 0.28.1 source distribution on PyPI declares zstd 0.13 with default-features = false, and no manifest in it enables the zstd legacy feature. Apart from the rattler crates and zstd itself, the only crate in its Cargo.lock that depends on zstd or zstd-safe is compression-codecs 0.4.38 (used through async-compression 0.4.43), which also turns their default features off. Without that feature, zstd-sys 2.0.16 does not compile zstd's lib/legacy directory or define ZSTD_LEGACY_SUPPORT (its build.rs). The shipped library agrees on both architectures. Counting every occurrence of each magic number as a 4-byte little-endian value in the file, on amd64 the legacy frame magic numbers 0xFD2FB522 to 0xFD2FB527 occur 0 times in rattler.abi3.so, while the current frame magic 0xFD2FB528 occurs 4 times. On arm64 the constant is built with movz/movk, so the count is of movz instructions (shown as mov by llvm-objdump -d) whose immediate is the low half: no movz instruction loads the low half of a legacy magic (0xB522 to 0xB527), while 7 load 0xB528. As a positive control, the same searches find every marker in opt/conda/lib/libzstd.so.1.5.7, a zstd library in the same 26.7.1-1-1 packages that was built with legacy support: on amd64 0xFD2FB522 to 0xFD2FB528 occur 3, 3, 9, 5, 6, 2 and 4 times; on arm64 movz instructions load 0xB522 to 0xB528 3, 3, 7, 4, 2, 2 and 3 times. That library is not built from zstd-safe and is not in the scope of this advisory. A legacy frame is therefore rejected as an unknown format, the failure that exposes uninitialized memory cannot happen, and the vulnerable code is not present in this package."
     },
     {
       "vulnerability": {
