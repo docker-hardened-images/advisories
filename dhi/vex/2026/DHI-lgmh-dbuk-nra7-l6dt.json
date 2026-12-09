@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-04T02:13:58Z",
-  "last_updated": "2026-12-08T21:25:56Z",
-  "version": 39,
+  "last_updated": "2026-12-08T23:04:59Z",
+  "version": 41,
   "statements": [
     {
       "vulnerability": {
@@ -1403,6 +1403,9 @@
         },
         {
           "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-r7?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -1435,6 +1438,9 @@
         },
         {
           "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-r7?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -1467,6 +1473,9 @@
         },
         {
           "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-r7?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -1499,6 +1508,9 @@
         },
         {
           "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-r6?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-r7?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -7777,6 +7789,9 @@
         },
         {
           "@id": "pkg:deb/dhi/datahub-ingestion@1.9.0.3-16?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/datahub-ingestion@1.9.0.4-16?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -8486,6 +8501,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grist@1.7.23-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grist@1.7.23-4?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -8736,6 +8754,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -8768,6 +8789,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -9505,7 +9529,9 @@
           "@id": "pkg:deb/dhi/kibana-9.4@9.4.9-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137198 (GHSA-m6qr-m48x-3xhh, https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-m6qr-m48x-3xhh) is a Windows-only argument injection in the npm package cross-spawn, affecting 6.0.6 and 7.0.4 up to but not including 7.1.0: when a command is routed through cmd.exe, runs of backslashes before a double quote or at the end of an argument are not doubled, so attacker-controlled text can escape the argument's closing quote. The advisory states it does not affect other platforms. The fix (commits 244ffeaa8473de0080c93ebbf779bb953b94114b and 1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a, https://github.com/moxystudio/node-cross-spawn/pull/191 and /pull/192, released in 6.0.7 and 7.1.0) changes lib/parse.js and lib/util/escape.js, the cmd.exe quoting path. We read the installed-file list (the md5sums in the control archive) of all 24 kibana-9.4 builds (9.4.5-1 to 9.4.10-2) published in the DHI Debian repository on 2026-12-08, on amd64 and arm64. Every one installs a single cross-spawn package directory, usr/share/kibana/node_modules/cross-spawn, whose eight files (index.js, package.json, LICENSE, lib/parse.js, lib/enoent.js and lib/util/escape.js, readShebang.js and resolveCommand.js) have the same MD5 digests as cross-spawn 7.0.6 on npm, so the code is present and unfixed. In that code the only caller of the escaping functions is parseNonShell in lib/parse.js, which returns the command and arguments unchanged unless process.platform is 'win32' (lib/enoent.js, which turns a failed Windows command lookup into an ENOENT error, acts only behind its own process.platform === 'win32' check). Node.js on Linux reports process.platform as 'linux', so no setting or input of the packaged Linux program reaches the vulnerable quoting code. We confirmed this by running cross-spawn 7.0.6 under Node.js on Linux: an argument ending in two backslashes and a double quote reached the child process byte for byte, and with process.platform forced to 'win32' the same call was rewritten into a cmd.exe /d /s /c command line, the path this advisory is about. Upgrading cross-spawn to 7.1.0 in a later build remains desirable hygiene."
     },
     {
       "vulnerability": {
@@ -9573,7 +9599,9 @@
           "@id": "pkg:deb/dhi/kibana-9.5@9.5.7-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-137198 (GHSA-m6qr-m48x-3xhh, https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-m6qr-m48x-3xhh) is a Windows-only argument injection in the npm package cross-spawn, affecting 6.0.6 and 7.0.4 up to but not including 7.1.0: when a command is routed through cmd.exe, runs of backslashes before a double quote or at the end of an argument are not doubled, so attacker-controlled text can escape the argument's closing quote. The advisory states it does not affect other platforms. The fix (commits 244ffeaa8473de0080c93ebbf779bb953b94114b and 1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a, https://github.com/moxystudio/node-cross-spawn/pull/191 and /pull/192, released in 6.0.7 and 7.1.0) changes lib/parse.js and lib/util/escape.js, the cmd.exe quoting path. We read the installed-file list (the md5sums in the control archive) of all 19 kibana-9.5 builds (9.5.5-0 to 9.5.7-2) published in the DHI Debian repository on 2026-12-08, on amd64 and arm64. Every one installs a single cross-spawn package directory, usr/share/kibana/node_modules/cross-spawn, whose eight files (index.js, package.json, LICENSE, lib/parse.js, lib/enoent.js and lib/util/escape.js, readShebang.js and resolveCommand.js) have the same MD5 digests as cross-spawn 7.0.6 on npm, so the code is present and unfixed. In that code the only caller of the escaping functions is parseNonShell in lib/parse.js, which returns the command and arguments unchanged unless process.platform is 'win32' (lib/enoent.js, which turns a failed Windows command lookup into an ENOENT error, acts only behind its own process.platform === 'win32' check). Node.js on Linux reports process.platform as 'linux', so no setting or input of the packaged Linux program reaches the vulnerable quoting code. We confirmed this by running cross-spawn 7.0.6 under Node.js on Linux: an argument ending in two backslashes and a double quote reached the child process byte for byte, and with process.platform forced to 'win32' the same call was rewritten into a cmd.exe /d /s /c command line, the path this advisory is about. Upgrading cross-spawn to 7.1.0 in a later build remains desirable hygiene."
     },
     {
       "vulnerability": {
