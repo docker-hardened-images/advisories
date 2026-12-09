@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T08:02:41Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 18,
+  "last_updated": "2026-12-09T10:13:33Z",
+  "version": 19,
   "statements": [
     {
       "vulnerability": {
@@ -102,7 +102,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-34988 (GHSA-6wgr-89rj-399p, RUSTSEC-2026-0088, https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-6wgr-89rj-399p): Wasmtime's pooling instance allocator can leak a previous guest's linear memory to the next instance, fixed in Wasmtime 36.0.7, 42.0.2 and 43.0.1. The advisory says all four of these must hold: the pooling allocator is in use, Config::memory_guard_size is 0, Config::memory_reservation is under 4 GiB, and the pooling allocator's max_memory_size equals memory_reservation. It also says Wasmtime is not vulnerable with its default settings. The fix (the 42.0.x backport in https://github.com/bytecodealliance/wasmtime/compare/v42.0.1...v42.0.2, file crates/wasmtime/src/runtime/vm/cow.rs) changes one predicate in MemoryImageSlot::instantiate, and that predicate is only evaluated when memory_guard_size is 0. The influxdb3-3.10 package (the single deb influxdb3-3.10, origin influxdata/influxdb v3.10.6) uses Wasmtime 41.0.4 only through the WebAssembly UDF host of influxdata/datafusion-udf-wasm at revision 89ab4ae, per the upstream Cargo.lock. That host's only engine setup (create_engine in host/src/component.rs) turns on async support, epoch interruption and copy-on-write memory initialization and turns off Wasm backtraces, and never calls allocation_strategy, memory_guard_size or memory_reservation. So Wasmtime 41.0.4's defaults apply: the on-demand allocator (InstanceAllocationStrategy::OnDemand in src/config.rs) and, on 64-bit Linux hosts with native signals, a 32 MiB memory guard (Tunables::default_u64 in wasmtime-environ 41.0.4). The vulnerable predicate is therefore never reached. The host also enables wasmtime with default features off. In every build in the DHI Debian repository index on 2026-12-09 (12 revisions on each of amd64 and arm64, 3.10.6-0 through 3.10.6-11, all downloaded and read), /usr/bin/influxdb3 contains wasmtime-41.0.4 source paths for runtime/vm/instance/allocator.rs and allocator/on_demand.rs but none under allocator/pooling, so the pooling allocator is not compiled in."
     },
     {
       "vulnerability": {
@@ -152,7 +154,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-34988 (GHSA-6wgr-89rj-399p, RUSTSEC-2026-0088, https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-6wgr-89rj-399p): Wasmtime's pooling instance allocator can leak a previous guest's linear memory to the next instance, fixed in Wasmtime 36.0.7, 42.0.2 and 43.0.1. The advisory says all four of these must hold: the pooling allocator is in use, Config::memory_guard_size is 0, Config::memory_reservation is under 4 GiB, and the pooling allocator's max_memory_size equals memory_reservation. It also says Wasmtime is not vulnerable with its default settings. The fix (the 42.0.x backport in https://github.com/bytecodealliance/wasmtime/compare/v42.0.1...v42.0.2, file crates/wasmtime/src/runtime/vm/cow.rs) changes one predicate in MemoryImageSlot::instantiate, and that predicate is only evaluated when memory_guard_size is 0. The influxdb3-3.11 package (the single deb influxdb3-3.11, origin influxdata/influxdb v3.11.8 and v3.11.10) uses Wasmtime 41.0.4 only through the WebAssembly UDF host of influxdata/datafusion-udf-wasm at revision 89ab4ae, per the upstream Cargo.lock. That host's only engine setup (create_engine in host/src/component.rs) turns on async support, epoch interruption and copy-on-write memory initialization and turns off Wasm backtraces, and never calls allocation_strategy, memory_guard_size or memory_reservation. So Wasmtime 41.0.4's defaults apply: the on-demand allocator (InstanceAllocationStrategy::OnDemand in src/config.rs) and, on 64-bit Linux hosts with native signals, a 32 MiB memory guard (Tunables::default_u64 in wasmtime-environ 41.0.4). The vulnerable predicate is therefore never reached. The host also enables wasmtime with default features off. In every build in the DHI Debian repository index on 2026-12-09 (13 revisions on each of amd64 and arm64: 3.11.8-0 and 3.11.10-0 through 3.11.10-11, all downloaded and read), /usr/bin/influxdb3 contains wasmtime-41.0.4 source paths for runtime/vm/instance/allocator.rs and allocator/on_demand.rs but none under allocator/pooling, so the pooling allocator is not compiled in."
     }
   ]
 }
