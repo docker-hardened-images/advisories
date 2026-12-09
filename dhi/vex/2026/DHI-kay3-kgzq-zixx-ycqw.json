@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-07T09:24:02Z",
-  "last_updated": "2026-12-09T03:48:39Z",
-  "version": 20,
+  "last_updated": "2026-12-09T06:07:47Z",
+  "version": 23,
   "statements": [
     {
       "vulnerability": {
@@ -7437,7 +7437,9 @@
           "@id": "pkg:deb/dhi/kapacitor-1-fips@1.8.9-5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0650 (https://github.com/serde-rs/json/issues/1383, fixed in serde_json 1.0.157) is in serde_json's optional raw_value feature: deserializing into serde_json::Value treats an object whose key is $serde_json::private::RawValue as a raw value and parses the string under it again with a fresh recursion limit, so a nested payload can overflow the stack. That key handling (KeyClass::RawValue in src/value/de.rs) and serde_json's whole raw module are compiled only when the raw_value feature is enabled (each sits behind a cfg attribute on that feature in serde_json 1.0.145). The Kapacitor server, /usr/bin/kapacitord, is a Go program that statically links the flux Rust library (libflux) from github.com/influxdata/flux v0.201.0, whose libflux/Cargo.lock (https://github.com/influxdata/flux/blob/v0.201.0/libflux/Cargo.lock) pins serde_json 1.0.145. libflux is built with --no-default-features --features=cffi; the crates in that lock file that depend on serde_json (flux, flux-core, and the not-linked lsp-types, criterion and tinytemplate) all ask for its default features only, and none enables raw_value, so serde_json is built without it whichever libflux features are selected. This decision rests on a per-build read of every published build of kapacitor-1-fips. We read every kapacitor-1-fips package in the DHI Debian 13 security repository index on 2026-12-09: revisions 1.8.9-0 to 1.8.9-5, six on each of amd64 and arm64 (12 .deb files), downloading each whole package and checking it against its index checksum; no debug-symbol package is published. Each installs /usr/bin/kapacitord, /etc/kapacitor/kapacitor.conf and a Cargo SBOM document under /opt/docker/sbom/flux-cargo. It is built from the v1.8.9 tag by the same recipe as kapacitor-1; the FIPS variant changes only the -fips package names, the build entitlement and the fips-compliant setting that makes the Go build select Go's FIPS 140-3 module (its build information records GOFIPS140=v1.0.0-c2097c7c and the fips140v1.0 build tag). The packages built from the same source, kapacitor-cli-1-fips and kapacitor-tickfmt-1-fips, were read too (1.8.9-0 to 1.8.9-5 on both architectures): the kapacitor client gives the same counts as kapacitord below, and tickfmt contains no serde_json. In every kapacitord, the Go build information records go1.26.11 and github.com/influxdata/flux v0.201.0; the program is byte for byte the same in 1.8.9-0 to 1.8.9-3 on each architecture and differs at 1.8.9-4 and again at 1.8.9-5, and all six distinct programs were read. The string serde_json-1.0.145 (part of serde_json's source paths) occurs 5 times and no other serde_json version occurs, the symbol table lists 4 serde_json symbols whose names contain 13KeyClassifier (the key classifier Value deserialization uses), and the token string $serde_json::private::RawValue, the source path serde_json-1.0.145/src/raw.rs and any serde_json RawValue symbol occur 0 times. As a positive control for the search, the same search (grep -a -o -F, counting occurrences) finds serde_json's error message 'recursion limit exceeded' once in each kapacitord; no raw_value build of this program exists to serve as a control for the token string itself, so the decision rests on the feature resolution above, which the binary agrees with. The code this advisory is about is not compiled into any build of this owner."
     },
     {
       "vulnerability": {
@@ -7466,7 +7468,9 @@
           "@id": "pkg:deb/dhi/kapacitor-1@1.8.9-5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0650 (https://github.com/serde-rs/json/issues/1383, fixed in serde_json 1.0.157) is in serde_json's optional raw_value feature: deserializing into serde_json::Value treats an object whose key is $serde_json::private::RawValue as a raw value and parses the string under it again with a fresh recursion limit, so a nested payload can overflow the stack. That key handling (KeyClass::RawValue in src/value/de.rs) and serde_json's whole raw module are compiled only when the raw_value feature is enabled (each sits behind a cfg attribute on that feature in serde_json 1.0.145). The Kapacitor server, /usr/bin/kapacitord, is a Go program that statically links the flux Rust library (libflux) from github.com/influxdata/flux v0.201.0, whose libflux/Cargo.lock (https://github.com/influxdata/flux/blob/v0.201.0/libflux/Cargo.lock) pins serde_json 1.0.145. libflux is built with --no-default-features --features=cffi; the crates in that lock file that depend on serde_json (flux, flux-core, and the not-linked lsp-types, criterion and tinytemplate) all ask for its default features only, and none enables raw_value, so serde_json is built without it whichever libflux features are selected. This decision rests on a per-build read of every published build of kapacitor-1. We read every kapacitor-1 package in the DHI Debian 13 repository index on 2026-12-09: revisions 1.8.9-0 to 1.8.9-5, six on each of amd64 and arm64 (12 .deb files), downloading each whole package and checking it against its index checksum; no debug-symbol package is published. Each installs /usr/bin/kapacitord, /etc/kapacitor/kapacitor.conf and a Cargo SBOM document under /opt/docker/sbom/flux-cargo. The packages built from the same source, kapacitor-cli-1 and kapacitor-tickfmt-1, were read too (1.8.9-0 to 1.8.9-5 on both architectures): the kapacitor client gives the same counts as kapacitord below, and tickfmt contains no serde_json. In every kapacitord, the Go build information records go1.26.11 and github.com/influxdata/flux v0.201.0; the program is byte for byte the same in 1.8.9-0 to 1.8.9-3 on each architecture and differs at 1.8.9-4 and again at 1.8.9-5, and all six distinct programs were read. The string serde_json-1.0.145 (part of serde_json's source paths) occurs 5 times and no other serde_json version occurs, the symbol table lists 4 serde_json symbols whose names contain 13KeyClassifier (the key classifier Value deserialization uses), and the token string $serde_json::private::RawValue, the source path serde_json-1.0.145/src/raw.rs and any serde_json RawValue symbol occur 0 times. As a positive control for the search, the same search (grep -a -o -F, counting occurrences) finds serde_json's error message 'recursion limit exceeded' once in each kapacitord; no raw_value build of this program exists to serve as a control for the token string itself, so the decision rests on the feature resolution above, which the binary agrees with. The code this advisory is about is not compiled into any build of this owner."
     },
     {
       "vulnerability": {
@@ -9538,7 +9542,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "RUSTSEC-2026-0650 (https://rustsec.org/advisories/RUSTSEC-2026-0650.html, report https://github.com/serde-rs/json/issues/1383) lists serde_json 1.0.29 to before 1.0.157 as affected: a JSON document using the $serde_json::private::RawValue key bypasses the deserializer's nesting-depth limit, so parsing it into a serde_json Value can overflow the stack. The miniconda3-26 package family is the miniconda3-26 package alone. Both of its builds in the DHI Debian 13 repository index on 2026-12-09 were unpacked on amd64 and arm64, and every file, including the contents of the bundled pip wheel and gettext archive, was searched for serde_json. Two Python extensions carry the crate in each build: the py-rattler 0.28.1 extension rattler/rattler.abi3.so, whose embedded cargo-auditable dependency list names serde_json 1.0.151 (used by rattler's repodata gateway, networking, cache and sigstore crates) and which contains the $serde_json::private::RawValue token, and the pydantic-core 2.46.4 extension, which carries serde_json 1.0.149 source paths. Both versions are inside the advisory's range, and no build ships serde_json 1.0.157 or later. The overflow is in code that serde_json compiles only with its raw_value feature: when a serde_json Value is deserialized, an object whose key is $serde_json::private::RawValue has its string value parsed again with serde_json::from_str, which starts a fresh nesting limit (the KeyClass::RawValue branch in src/value/de.rs of serde_json 1.0.151). The py-rattler extension is built with that feature, which the sparse feature of rattler_repodata_gateway enables and py-rattler 0.28.1 turns on, and the $serde_json::private::RawValue token occurs once in rattler.abi3.so and 0 times in the pydantic-core extension in every build (occurrence counts, grep -a -o -F | wc -l), so the decision rests on the py-rattler copy. That copy is reachable from untrusted JSON: py-rattler exposes rattler.AboutJson to Python (from_str, from_path and from_package_directory), which parses a package's info/about.json with serde_json::from_str and keeps its extra field as a map of serde_json Value objects (crates/rattler_conda_types/src/package/about.rs in the py-rattler 0.28.1 source release on PyPI), so a crafted about.json reaches the unbounded nesting. Every published build is therefore affected until a rebuild ships a py-rattler built with serde_json 1.0.157 or later."
     },
     {
       "vulnerability": {
@@ -9974,6 +9980,9 @@
           "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
         }
       ],
@@ -10110,6 +10119,9 @@
           "@id": "pkg:deb/dhi/teleport-17-dev@17.7.34-12?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-17-dev@17.7.34-13?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-17-dev@17.7.34-1?distro=dhi-13"
         },
         {
@@ -10230,6 +10242,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-17-fips-dev@17.7.34-12?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-17-fips-dev@17.7.34-13?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-17-fips-dev@17.7.34-1?distro=dhi-13"
@@ -10354,6 +10369,9 @@
           "@id": "pkg:deb/dhi/teleport-17-fips@17.7.34-12?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-17-fips@17.7.34-13?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-17-fips@17.7.34-1?distro=dhi-13"
         },
         {
@@ -10476,6 +10494,9 @@
           "@id": "pkg:deb/dhi/teleport-17@17.7.34-12?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-17@17.7.34-13?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-17@17.7.34-1?distro=dhi-13"
         },
         {
@@ -10581,6 +10602,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18-dev@18.11.10-1?distro=dhi-13"
@@ -10690,6 +10714,9 @@
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-fips-dev@18.11.10-1?distro=dhi-13"
         },
         {
@@ -10797,6 +10824,9 @@
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-14?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-15?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/teleport-18-fips@18.11.10-1?distro=dhi-13"
         },
         {
@@ -10902,6 +10932,9 @@
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/teleport-18@18.11.10-15?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/teleport-18@18.11.10-1?distro=dhi-13"
