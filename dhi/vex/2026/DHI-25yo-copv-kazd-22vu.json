@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-23T20:42:17Z",
-  "last_updated": "2026-12-09T03:20:56Z",
-  "version": 127,
+  "last_updated": "2026-12-09T11:47:24Z",
+  "version": 131,
   "statements": [
     {
       "vulnerability": {
@@ -4504,18 +4504,6 @@
       },
       "products": [
         {
-          "@id": "pkg:apk/dhi/docker@29.10.0-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/docker@29.10.0-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/docker@29.10.1-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/docker@29.10.1-r1?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/docker@29.4.0-r1?distro=dhi-3.23"
         },
         {
@@ -4532,6 +4520,31 @@
         },
         {
           "@id": "pkg:apk/dhi/docker@29.5.0-r0?distro=dhi-3.23"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update docker to 29.5.1-r0 or later.",
+      "status_notes": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668): a race in the Docker daemon's `docker cp` mount setup lets a malicious container with a volume mount swap a path component for a symlink, so the daemon creates empty files or directories at arbitrary absolute paths on the host. The vulnerable code is the method (*Daemon).openContainerFS in the daemon package and the helper it calls to create the mountpoint: the function createIfNotExists in github.com/moby/moby/v2/daemon, and up to v28.5.2 fileutils.CreateIfNotExists in github.com/docker/docker/pkg/fileutils (daemon/containerfs_linux.go at tag v28.5.2 defines no createIfNotExists and calls fileutils.CreateIfNotExists; GO-2026-5668 lists the symbols as Daemon.createIfNotExists and Daemon.openContainerFS under all three daemon import paths, github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). It is fixed in Docker Engine 29.5.1 by https://github.com/moby/moby/commit/64a22d80b93ddc1416b501b5145df02947312249 (\"daemon/copy: Fix symlink escape in mount destination creation\"), which changes daemon/containerfs_linux.go and its test so that openContainerFS opens the container root with os.Root and createIfNotExists creates mountpoints only through it: https://github.com/moby/moby/security/advisories/GHSA-vp62-88p7-qqf5, https://pkg.go.dev/vuln/GO-2026-5668, https://security-tracker.debian.org/tracker/CVE-2026-41568. The docker package for Alpine 3.23 is built from the upstream Docker Engine release of the same version. Its origin family in the DHI Alpine repository holds eleven packages: docker, docker-engine, docker-cli, docker-doc, docker-bash-completion, docker-fish-completion, docker-zsh-completion, docker-openrc, docker-rootless-extras, docker-rootless-extras-openrc and docker-systemd, and this decision covers all of them. In the repository index on 2026-12-09, docker and docker-cli are published at 41 versions, 29.4.0-r1 to 29.10.1-r1, for x86_64 and aarch64; docker-engine at the same 41 versions for aarch64 and 40 for x86_64 (29.4.3-r0 is published for aarch64 only), 81 packages in all; the other eight stop at 29.10.0-r0 (38 versions per architecture, docker-zsh-completion 37, without 29.4.1-r0). The daemon, /usr/bin/dockerd, is in docker-engine, and we read dockerd in all 81 docker-engine packages; We also listed the files of every package of the other ten in the index on 2026-12-09 (82 docker, 82 docker-cli, 76 each of docker-doc, docker-bash-completion, docker-fish-completion, docker-openrc, docker-rootless-extras, docker-rootless-extras-openrc and docker-systemd, and 74 docker-zsh-completion, across both architectures). docker holds no files: it only depends on docker-engine, docker-cli and docker-cli-buildx. docker-cli holds one file, the client program /usr/bin/docker; in all 82 its Go function table (.gopclntab, read with Go's debug/gosym) has 0 names containing openContainerFS, createIfNotExists or CreateIfNotExists. docker-doc holds 179 manual pages under /usr/share/man/man1; docker-bash-completion, docker-fish-completion and docker-zsh-completion hold one completion file each; docker-openrc holds /etc/init.d/docker and /etc/conf.d/docker, docker-rootless-extras-openrc holds /etc/user/init.d/docker, and docker-systemd holds docker.service and docker.socket; docker-rootless-extras holds the shell script /usr/bin/dockerd-rootless and the file /usr/lib/modules-load.d/docker-rootless-extras.conf. None of them holds /usr/bin/dockerd, and they are versioned and built with the docker package, so they do not move the boundary. dockerd's Go build information records its main module as (devel) with no source revision; the version and commit come from its -ldflags setting (dockerversion.Version and dockerversion.GitCommit). In 29.5.1-r0 it records 29.5.1 and dd24a3adc1db4c762fb1b26b35c08ffd936f2d8f, the docker-v29.5.1 release commit (https://github.com/moby/moby/releases/tag/docker-v29.5.1), which contains the fix commit; every later build records a later release commit that contains it too, and none of the builds 29.4.0-r1 to 29.5.0-r0, which record releases 29.4.0 to 29.5.0, contains it. In the binaries, the string 'open container root', which the fix adds to openContainerFS, occurs 0 times in dockerd of 29.4.0-r1, 29.4.1-r0, 29.4.2-r0, 29.4.3-r0, 29.4.3-r1 and 29.5.0-r0 and once in every build from 29.5.1-r0 to 29.10.1-r1, on both architectures. No earlier build carries a separate fix for this advisory. The first build that ships the fix is 29.5.1-r0."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-25yo-copv-kazd-22vu",
+        "aliases": [
+          "CVE-2026-41568"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/docker@29.10.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/docker@29.10.0-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/docker@29.10.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/docker@29.10.1-r1?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/docker@29.5.1-r0?distro=dhi-3.23"
@@ -4627,7 +4640,8 @@
           "@id": "pkg:apk/dhi/docker@29.9.3-r4?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668): a race in the Docker daemon's `docker cp` mount setup lets a malicious container with a volume mount swap a path component for a symlink, so the daemon creates empty files or directories at arbitrary absolute paths on the host. The vulnerable code is the method (*Daemon).openContainerFS in the daemon package and the helper it calls to create the mountpoint: the function createIfNotExists in github.com/moby/moby/v2/daemon, and up to v28.5.2 fileutils.CreateIfNotExists in github.com/docker/docker/pkg/fileutils (daemon/containerfs_linux.go at tag v28.5.2 defines no createIfNotExists and calls fileutils.CreateIfNotExists; GO-2026-5668 lists the symbols as Daemon.createIfNotExists and Daemon.openContainerFS under all three daemon import paths, github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). It is fixed in Docker Engine 29.5.1 by https://github.com/moby/moby/commit/64a22d80b93ddc1416b501b5145df02947312249 (\"daemon/copy: Fix symlink escape in mount destination creation\"), which changes daemon/containerfs_linux.go and its test so that openContainerFS opens the container root with os.Root and createIfNotExists creates mountpoints only through it: https://github.com/moby/moby/security/advisories/GHSA-vp62-88p7-qqf5, https://pkg.go.dev/vuln/GO-2026-5668, https://security-tracker.debian.org/tracker/CVE-2026-41568. The docker package for Alpine 3.23 is built from the upstream Docker Engine release of the same version. Its origin family in the DHI Alpine repository holds eleven packages: docker, docker-engine, docker-cli, docker-doc, docker-bash-completion, docker-fish-completion, docker-zsh-completion, docker-openrc, docker-rootless-extras, docker-rootless-extras-openrc and docker-systemd, and this decision covers all of them. In the repository index on 2026-12-09, docker and docker-cli are published at 41 versions, 29.4.0-r1 to 29.10.1-r1, for x86_64 and aarch64; docker-engine at the same 41 versions for aarch64 and 40 for x86_64 (29.4.3-r0 is published for aarch64 only), 81 packages in all; the other eight stop at 29.10.0-r0 (38 versions per architecture, docker-zsh-completion 37, without 29.4.1-r0). The daemon, /usr/bin/dockerd, is in docker-engine, and we read dockerd in all 81 docker-engine packages; We also listed the files of every package of the other ten in the index on 2026-12-09 (82 docker, 82 docker-cli, 76 each of docker-doc, docker-bash-completion, docker-fish-completion, docker-openrc, docker-rootless-extras, docker-rootless-extras-openrc and docker-systemd, and 74 docker-zsh-completion, across both architectures). docker holds no files: it only depends on docker-engine, docker-cli and docker-cli-buildx. docker-cli holds one file, the client program /usr/bin/docker; in all 82 its Go function table (.gopclntab, read with Go's debug/gosym) has 0 names containing openContainerFS, createIfNotExists or CreateIfNotExists. docker-doc holds 179 manual pages under /usr/share/man/man1; docker-bash-completion, docker-fish-completion and docker-zsh-completion hold one completion file each; docker-openrc holds /etc/init.d/docker and /etc/conf.d/docker, docker-rootless-extras-openrc holds /etc/user/init.d/docker, and docker-systemd holds docker.service and docker.socket; docker-rootless-extras holds the shell script /usr/bin/dockerd-rootless and the file /usr/lib/modules-load.d/docker-rootless-extras.conf. None of them holds /usr/bin/dockerd, and they are versioned and built with the docker package, so they do not move the boundary. dockerd's Go build information records its main module as (devel) with no source revision; the version and commit come from its -ldflags setting (dockerversion.Version and dockerversion.GitCommit). In 29.5.1-r0 it records 29.5.1 and dd24a3adc1db4c762fb1b26b35c08ffd936f2d8f, the docker-v29.5.1 release commit (https://github.com/moby/moby/releases/tag/docker-v29.5.1), which contains the fix commit; every later build records a later release commit that contains it too, and none of the builds 29.4.0-r1 to 29.5.0-r0, which record releases 29.4.0 to 29.5.0, contains it. In the binaries, the string 'open container root', which the fix adds to openContainerFS, occurs 0 times in dockerd of 29.4.0-r1, 29.4.1-r0, 29.4.2-r0, 29.4.3-r0, 29.4.3-r1 and 29.5.0-r0 and once in every build from 29.5.1-r0 to 29.10.1-r1, on both architectures. No earlier build carries a separate fix for this advisory. The first build that ships the fix is 29.5.1-r0."
     },
     {
       "vulnerability": {
@@ -8341,7 +8355,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-dev@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-r12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18 origin family in the APKINDEX (o:). On 2026-12-09 every gitlab-runner-helper-18-dev build in the DHI Alpine 3.23 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -8397,7 +8413,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-dev@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-r12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18 origin family in the APKINDEX (o:). On 2026-12-09 every gitlab-runner-helper-18-dev build in the DHI Alpine 3.24 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -8453,7 +8471,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-fips-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-r12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18-fips origin family in the APKINDEX (o:). On 2026-12-09 every gitlab-runner-helper-18-fips-dev build in the DHI Alpine 3.23 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64, from the DHI security repository. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -8509,7 +8529,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-fips-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-r12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18-fips origin family in the APKINDEX (o:). On 2026-12-09 every gitlab-runner-helper-18-fips-dev build in the DHI Alpine 3.24 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64, from the DHI security repository. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -8565,7 +8587,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-fips origin family in the APKINDEX (o:), the gitlab-runner-helper-18-fips package and its gitlab-runner-helper-18-fips-dev subpackage; its -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18-fips build in the DHI Alpine 3.23 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64, from the DHI security repository. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -8621,7 +8645,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-fips origin family in the APKINDEX (o:), the gitlab-runner-helper-18-fips package and its gitlab-runner-helper-18-fips-dev subpackage; its -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18-fips build in the DHI Alpine 3.24 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64, from the DHI security repository. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -8677,7 +8703,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18 origin family in the APKINDEX (o:), the gitlab-runner-helper-18 package and its gitlab-runner-helper-18-dev subpackage; its -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18 build in the DHI Alpine 3.23 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -8733,7 +8761,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18 origin family in the APKINDEX (o:), the gitlab-runner-helper-18 package and its gitlab-runner-helper-18-dev subpackage; its -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18 build in the DHI Alpine 3.24 repository index was read: all 15 builds of 18.11.4 (revisions r1 to r15) on both x86_64 and aarch64. The Alpine 3.23 and 3.24 packages of each build have identical index checksums. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -13272,6 +13302,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-dev@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-dev@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13361,6 +13394,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-dev@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-dev@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13450,6 +13486,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13539,6 +13578,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13628,6 +13670,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13717,6 +13762,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13806,6 +13854,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13895,6 +13946,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -14348,7 +14402,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-dev@3.5.5-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Alpine 3.23 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5 on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14437,7 +14493,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-dev@3.5.5-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Alpine 3.24 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5 on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14526,7 +14584,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-fips-dev@3.5.5-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Alpine 3.23 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14615,7 +14675,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-fips-dev@3.5.5-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Alpine 3.24 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14704,7 +14766,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-fips@3.5.5-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Alpine 3.23 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14793,7 +14857,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5-fips@3.5.5-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Alpine 3.24 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-fips-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14882,7 +14948,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5@3.5.5-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Alpine 3.23 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5 on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -14971,7 +15039,9 @@
           "@id": "pkg:apk/dhi/prometheus-3.5@3.5.5-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Alpine 3.24 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on aarch64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5 on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29; prometheus-3.5-dev on x86_64, 26 builds from 3.5.5-r1 to 3.5.5-r29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -18233,6 +18303,9 @@
         },
         {
           "@id": "pkg:apk/dhi/syft-fips@1.57.2-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/syft-fips@1.57.2-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18385,6 +18458,9 @@
         },
         {
           "@id": "pkg:apk/dhi/syft@1.57.2-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/syft@1.57.2-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19495,6 +19571,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -19692,6 +19771,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -19827,6 +19909,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.93.4-r0?distro=dhi-3.23"
@@ -20026,6 +20111,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -20161,6 +20249,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
@@ -20360,6 +20451,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -20495,6 +20589,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -20692,6 +20789,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.95.4-r0?distro=dhi-3.24"
@@ -20933,6 +21033,9 @@
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy-dev@1.22.0-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-1?distro=dhi-13"
         },
         {
@@ -21082,6 +21185,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-1?distro=dhi-13"
@@ -21235,6 +21341,9 @@
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy-fips@1.22.0-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-1?distro=dhi-13"
         },
         {
@@ -21384,6 +21493,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy@1.22.0-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy@1.22.0-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy@1.22.0-1?distro=dhi-13"
@@ -29186,7 +29298,9 @@
           "@id": "pkg:deb/dhi/docker-buildx-plugin@0.39.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker Engine daemon's 'docker cp' mount setup: a malicious container can swap a symlink into a mount destination and make the daemon create empty files or directories at arbitrary host paths. The vulnerable code is the daemon package (Daemon.openContainerFS and Daemon.createIfNotExists) of github.com/docker/docker and github.com/moby/moby, which have no fixed release, and of github.com/moby/moby/v2 before 2.0.0-beta.14; Docker Engine 29.5.1 carries the fix (https://github.com/moby/moby/security/advisories/GHSA-vp62-88p7-qqf5, https://pkg.go.dev/vuln/GO-2026-5668). docker-buildx-plugin is the Docker Buildx client plugin; the docker-buildx-plugin packages in the index have no Source field and no other package names docker-buildx-plugin as its Source, so this owner is that one package name, with no -dev or -dbgsym package. The docker-buildx-plugin-fips package, built from the same Buildx source and published in the DHI Debian security repository, is a separate owner that this decision does not cover. Read all 94 docker-buildx-plugin packages in the DHI Debian 13 repository index on 2026-12-09: 47 versions, 0.35.0-2 to 0.39.1-4, each for amd64 and arm64. Each package holds one file, the Go program /usr/libexec/docker/cli-plugins/docker-buildx. Its Go build info lists github.com/docker/docker v28.5.2+incompatible in every build, a version the advisory covers, and neither the github.com/moby/moby nor the github.com/moby/moby/v2 module (only the separate github.com/moby/moby/api and github.com/moby/moby/client modules). Its Go function table (.gopclntab, read with Go's debug/gosym) contains no function whose name contains a /daemon. or /daemon/ package path and no function named openContainerFS or createIfNotExists in any of the 94 programs; the only github.com/docker/docker function linked is pkg/namesgenerator.GetRandomName. As a control, the same read of /usr/bin/dockerd from the DHI docker-ce 29.10.1 package for amd64 finds 10 functions named after the two vulnerable functions (with their closures) and 10,642 functions whose names start with github.com/moby/moby/v2/daemon (11,402 whose names contain a /daemon. or /daemon/ package path). The plugin talks to a Docker daemon over its API and does not contain the daemon code that handles 'docker cp'; no build ships the vulnerable code, and no fixed version of the github.com/docker/docker module exists to ship."
     },
     {
       "vulnerability": {
@@ -29504,7 +29618,9 @@
           "@id": "pkg:deb/dhi/docker-compose-plugin@5.8.1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668): a race in the Docker daemon's `docker cp` mount setup lets a malicious container with a volume mount swap a path component for a symlink, so the daemon creates empty files or directories at arbitrary absolute paths on the host. The vulnerable code is the method (*Daemon).openContainerFS in the daemon package and the helper it calls to create the mountpoint: the function createIfNotExists in github.com/moby/moby/v2/daemon, and up to v28.5.2 fileutils.CreateIfNotExists in github.com/docker/docker/pkg/fileutils (daemon/containerfs_linux.go at tag v28.5.2 defines no createIfNotExists and calls fileutils.CreateIfNotExists; GO-2026-5668 lists the symbols as Daemon.createIfNotExists and Daemon.openContainerFS under all three daemon import paths, github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). It is fixed in Docker Engine 29.5.1 by https://github.com/moby/moby/commit/64a22d80b93ddc1416b501b5145df02947312249 (\"daemon/copy: Fix symlink escape in mount destination creation\"), which changes daemon/containerfs_linux.go and its test so that openContainerFS opens the container root with os.Root and createIfNotExists creates mountpoints only through it: https://github.com/moby/moby/security/advisories/GHSA-vp62-88p7-qqf5, https://pkg.go.dev/vuln/GO-2026-5668, https://security-tracker.debian.org/tracker/CVE-2026-41568. We read every docker-compose-plugin package for Debian 13 in the DHI Debian repository index on 2026-12-09: 43 versions, 5.3.1-2 to 5.8.1-1, each for amd64 and arm64, 86 packages in all, after verifying each download against its index SHA256. The source publishes no other binary package and no debug-symbol package. Each package holds one file, the Go program /usr/libexec/docker/cli-plugins/docker-compose, a client of the Docker API. Its build information records github.com/moby/moby/api and github.com/moby/moby/client in every build and, in 5.3.1-2 to 5.5.0-3, also github.com/docker/docker v28.5.2+incompatible (the moby/moby repository's module path up to v28); no build records github.com/moby/moby or github.com/moby/moby/v2. We read each program's Go function table (.gopclntab, with Go's debug/gosym) and counted function names: 0 contain createIfNotExists, CreateIfNotExists or openContainerFS, 0 start with github.com/docker/docker/daemon., github.com/moby/moby/daemon. or github.com/moby/moby/v2/daemon., and 0 start with github.com/docker/docker/ (with the trailing slash; github.com/docker/docker-credential-helpers is a different module, recorded in the build information of every build), so no code of the github.com/docker/docker module is compiled in even in the 18 builds that record it; the same count finds 3 function names containing runtime.main in each program. As a positive control, the same count on dockerd in the DHI docker-engine packages for Alpine 3.23 finds, for Docker Engine 29.5.0 and 29.5.1, 6 and 7 names containing openContainerFS, 1 and 1 containing createIfNotExists (github.com/moby/moby/v2/daemon.createIfNotExists), and 1051 and 1053 starting with github.com/moby/moby/v2/daemon. Those dockerd programs are built from the v2 module: they hold no function of github.com/docker/docker/daemon or github.com/moby/moby/daemon, no function starting with github.com/docker/docker/ and no function containing CreateIfNotExists, so they are no positive control for the v28 path or its helper. For those markers we built a control program with Go 1.26.11 that imports github.com/docker/docker v28.5.2+incompatible and calls fileutils.CreateIfNotExists: the same count finds 1 name containing CreateIfNotExists (github.com/docker/docker/pkg/fileutils.CreateIfNotExists) and 1 starting with github.com/docker/docker/. The method openContainerFS has the same name in the v28 daemon package (daemon/containerfs_linux.go at tag v28.5.2), and no function name containing openContainerFS, createIfNotExists or CreateIfNotExists occurs in any docker-compose program. The vulnerable daemon code is not compiled into this package."
     },
     {
       "vulnerability": {
@@ -31612,7 +31728,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-dev@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18 source package (Source:). On 2026-12-09 every gitlab-runner-helper-18-dev build in the DHI Debian 13 repository index was read: all 15 builds of 18.11.4 (revisions 1 to 15) on both amd64 and arm64. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -31668,7 +31786,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner is the gitlab-runner-helper-18-fips-dev package, the -dev build of the same program (built without -trimpath, and from 18.11.4-12 on also carrying DWARF debug information), which belongs to the gitlab-runner-helper-18-fips source package (Source:). On 2026-12-09 every gitlab-runner-helper-18-fips-dev build in the DHI Debian 13 repository index was read: all 15 builds of 18.11.4 (revisions 1 to 15) on both amd64 and arm64, from the DHI security repository. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -31724,7 +31844,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-fips@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner covers the binaries of the gitlab-runner-helper-18-fips source package: gitlab-runner-helper-18-fips and gitlab-runner-helper-18-fips-dev; the -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18-fips build in the DHI Debian 13 repository index was read: all 15 builds of 18.11.4 (revisions 1 to 15) on both amd64 and arm64, from the DHI security repository. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner. Every published build of this FIPS owner was downloaded and read directly; the decision is not an inference from the non-FIPS package."
     },
     {
       "vulnerability": {
@@ -31780,7 +31902,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp mount setup: the vulnerable code is the daemon package of the Moby repository (github.com/docker/docker/daemon, functions Daemon.openContainerFS and createIfNotExists, as listed in GO-2026-5668). gitlab-runner-helper is a client-side helper program, not a Docker daemon. This owner covers the binaries of the gitlab-runner-helper-18 source package: gitlab-runner-helper-18 and gitlab-runner-helper-18-dev; the -dev package is decided separately. On 2026-12-09 every gitlab-runner-helper-18 build in the DHI Debian 13 repository index was read: all 15 builds of 18.11.4 (revisions 1 to 15) on both amd64 and arm64. Each package ships one program, usr/bin/gitlab-runner-helper, built with Go 1.26.7 to 1.26.11 and recording github.com/docker/docker v28.5.2+incompatible. Its Go function table (.gopclntab, read with Go's debug/gosym) links only three functions from that module, the package initialisers of github.com/docker/docker/client, api/types/network and api/types/swarm/runtime. In every build read, 0 functions have names starting with github.com/docker/docker/daemon. or github.com/docker/docker/daemon/, 0 contain openContainerFS and 0 contain createIfNotExists. Positive control: the same reader on the dockerd program of the DHI Alpine docker-engine 29.5.2 package (x86_64) (Go 1.26.4), where the daemon lives under the module path github.com/moby/moby/v2, finds 7 functions containing openContainerFS, 1 containing createIfNotExists and 1378 whose names contain github.com/moby/moby/v2/daemon. (1053 of them start with it); the github.com/docker/docker/daemon prefix has no usable control there because that release no longer uses the docker/docker path. The advisory lists no fixed github.com/docker/docker version; the vulnerable daemon code is not in any build of this owner."
     },
     {
       "vulnerability": {
@@ -35577,6 +35701,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-dev@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-dev@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -35666,6 +35793,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-fips-dev@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-fips-dev@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -35755,6 +35885,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-fips@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-fips@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -35844,6 +35977,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -36140,7 +36276,9 @@
           "@id": "pkg:deb/dhi/prometheus-3.5-dev@3.5.5-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Debian 13 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-dev on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5 on arm64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-dev on arm64, 26 builds from 3.5.5-1 to 3.5.5-29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -36229,7 +36367,9 @@
           "@id": "pkg:deb/dhi/prometheus-3.5-fips-dev@3.5.5-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Debian 13 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips-dev on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips on arm64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips-dev on arm64, 26 builds from 3.5.5-1 to 3.5.5-29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -36318,7 +36458,9 @@
           "@id": "pkg:deb/dhi/prometheus-3.5-fips@3.5.5-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5-fips origin family (prometheus-3.5-fips and prometheus-3.5-fips-dev). All 104 published packages of that family for Debian 13 in the DHI security repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5-fips on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips-dev on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips on arm64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-fips-dev on arm64, 26 builds from 3.5.5-1 to 3.5.5-29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -36407,7 +36549,9 @@
           "@id": "pkg:deb/dhi/prometheus-3.5@3.5.5-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-41568 (GHSA-vp62-88p7-qqf5, GO-2026-5668) is a race in the Docker daemon's docker cp handling that lets a container create empty files on the host, in Daemon.createIfNotExists and Daemon.openContainerFS of the daemon package (github.com/docker/docker/daemon, github.com/moby/moby/daemon and github.com/moby/moby/v2/daemon). Prometheus 3.5 uses the github.com/docker/docker module (v28.5.2+incompatible; no fixed release of that module exists) only for its Docker and Docker Swarm service discovery, through the module's client and api/types packages, and does not import the daemon package. The owner is the prometheus-3.5 origin family (prometheus-3.5 and prometheus-3.5-dev). All 104 published packages of that family for Debian 13 in the DHI main repository index read on 2026-12-09 were downloaded and read, every published build one by one: prometheus-3.5 on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-dev on amd64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5 on arm64, 26 builds from 3.5.5-1 to 3.5.5-29; prometheus-3.5-dev on arm64, 26 builds from 3.5.5-1 to 3.5.5-29. In every one of them, a byte search of the unpacked contents (/usr/bin/prometheus and /usr/bin/promtool together) finds the Go build-information entry for github.com/docker/docker v28.5.2+incompatible and 1458 occurrences of github.com/docker/docker/client., and finds createIfNotExists 0 times, openContainerFS 0 times and moby/moby/v2/daemon 0 times. As a positive control, the same byte search of the DHI docker-ce 5:29.6.2-2 amd64 package, whose dockerd links the daemon package, finds createIfNotExists 2 times, openContainerFS 16 times and moby/moby/v2/daemon 26976 times. A Go program keeps the name of every function it links in its function table, so the vulnerable daemon functions are not compiled into any published build of this owner."
     },
     {
       "vulnerability": {
@@ -38746,6 +38890,9 @@
           "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-dev@3.94.3-2?distro=dhi-13"
         },
         {
@@ -38899,6 +39046,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.94.3-2?distro=dhi-13"
@@ -39056,6 +39206,9 @@
           "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-fips@3.94.3-2?distro=dhi-13"
         },
         {
@@ -39209,6 +39362,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.94.3-2?distro=dhi-13"

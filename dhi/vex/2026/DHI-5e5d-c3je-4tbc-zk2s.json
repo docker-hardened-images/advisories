@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:56:08Z",
-  "last_updated": "2026-12-09T03:32:24Z",
-  "version": 52,
+  "last_updated": "2026-12-09T11:47:36Z",
+  "version": 57,
   "statements": [
     {
       "vulnerability": {
@@ -4481,7 +4481,7 @@
       ],
       "status": "affected",
       "action_statement": "Update docker to 29.8.2-r0 or later.",
-      "status_notes": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): on a Linux Swarm node, the firewall rules Docker Engine programs to mark VXLAN datagrams for encryption on an encrypted overlay network match forged datagrams sent by user processes as well as those the kernel sends, so an unprivileged user on one Swarm node can inject forged Ethernet frames into an encrypted overlay network on another node. Docker Engine 26.0.0 to 29.8.1 is affected, and it is fixed in Docker Engine 29.8.2: https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh, https://docs.docker.com/engine/release-notes/29/#2982 . The fix on the docker-29.x branch is commit https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb (in docker-v29.8.2, not docker-v29.8.1), which changes the overlay driver in daemon/libnetwork/drivers/overlay: in iptables mode it adds the rule only for packets with no local socket (-m owner ! --socket-exists) and a new programMangleMarkSpoofProtection function that clears the encryption mark from packets sent by local processes, and in nftables mode it adds an equivalent rule matching meta skuid 0-0xfffffffe. This owner covers the packages built from the Alpine docker recipe: docker, docker-engine, docker-cli and their support subpackages. The overlay driver is part of the daemon, /usr/bin/dockerd in docker-engine; the docker CLI does not include Docker's network drivers (docker/cli vendors only the moby api and client modules, checked at v29.5.2, v29.8.1 and v29.10.1). We read dockerd from every docker-engine package in the DHI Alpine 3.24 repository published by 2026-11-28, 33 versions from 29.5.2-r0 to 29.10.1-r0, for x86_64 and aarch64, with each package matched to the index checksum; each package holds two ELF files, dockerd and docker-proxy, and no PE, Mach-O or static archive file. In every build the overlay driver's programMangle function is present in dockerd, as a control. The new programMangleMarkSpoofProtection function and the nftables rule text meta skuid 0-0xfffffffe are absent from dockerd in every build up to 29.8.1-r0 and present in every build from 29.8.2-r0, on both architectures, and Go build information gives Docker version 29.8.1 for 29.8.1-r0 and 29.8.2 for 29.8.2-r0. FIXED at 29.8.2-r0."
+      "status_notes": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): on a Linux Swarm node, the firewall rules that mark VXLAN datagrams for encryption on encrypted overlay networks also match forged VXLAN datagrams sent by user processes in the host network namespace, so an unprivileged local user can blindly inject frames into an encrypted overlay network. The vulnerable code is the overlay network driver in the Docker Engine daemon (daemon/libnetwork/drivers/overlay). Moby fixed it in Docker Engine 29.8.2 with https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb (libn/d/overlay: don't encrypt forged VXLAN dgrams) on the docker-29.x release branch; the same change on the main branch, https://github.com/moby/moby/commit/7661845b294b7dc0dcfda5b755cd99a65ef511b8, is in Docker Engine 29.9.0, 29.10.0 and 29.10.1. See https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh and https://github.com/moby/moby/releases/tag/docker-v29.8.2. This owner covers the eleven packages that the DHI Alpine 3.24 repository index of 2026-12-09 lists with origin docker. docker, docker-engine and docker-cli are published at 34 versions, 29.5.2-r0 to 29.10.1-r1, on x86_64 and on aarch64. docker-doc, docker-bash-completion, docker-fish-completion, docker-zsh-completion, docker-openrc, docker-systemd, docker-rootless-extras and docker-rootless-extras-openrc are published at 31 versions, 29.5.2-r0 to 29.10.0-r0, on both architectures, and not at 29.10.0-r1, 29.10.1-r0 or 29.10.1-r1. We unpacked all 700 of these packages. docker is a metapackage with no files; docker-engine ships dockerd, docker-proxy and docker-init, a link to tini-static; docker-cli ships only usr/bin/docker; the other eight ship no ELF file (init and service files, the dockerd-rootless shell script, a modules-load configuration file, shell completions and compressed manual pages). Only dockerd contains the overlay driver: in docker-proxy and docker of all 34 builds on both architectures no function in the Go function table has a name containing libnetwork, and the bytes libnetwork/drivers/overlay occur 0 times, while they occur 253 to 546 times in each dockerd (occurrence counts). We read dockerd in all 34 docker-engine builds on x86_64 and on aarch64 (68 files). In each, the -ldflags line of the Go build information sets dockerversion.GitCommit to the commit of the docker-v tag named by the package version. The function the fix adds, overlay.(*driver).programMangleMarkSpoofProtection, is in the function table of all 17 builds from 29.8.2-r0 to 29.10.1-r1 on both architectures and in none of the 17 builds from 29.5.2-r0 to 29.8.1-r0, which do have overlay.(*driver).programMangle. So the builds before 29.8.2-r0 are affected and the builds from 29.8.2-r0 on carry the fix."
     },
     {
       "vulnerability": {
@@ -4544,7 +4544,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): on a Linux Swarm node, the firewall rules Docker Engine programs to mark VXLAN datagrams for encryption on an encrypted overlay network match forged datagrams sent by user processes as well as those the kernel sends, so an unprivileged user on one Swarm node can inject forged Ethernet frames into an encrypted overlay network on another node. Docker Engine 26.0.0 to 29.8.1 is affected, and it is fixed in Docker Engine 29.8.2: https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh, https://docs.docker.com/engine/release-notes/29/#2982 . The fix on the docker-29.x branch is commit https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb (in docker-v29.8.2, not docker-v29.8.1), which changes the overlay driver in daemon/libnetwork/drivers/overlay: in iptables mode it adds the rule only for packets with no local socket (-m owner ! --socket-exists) and a new programMangleMarkSpoofProtection function that clears the encryption mark from packets sent by local processes, and in nftables mode it adds an equivalent rule matching meta skuid 0-0xfffffffe. This owner covers the packages built from the Alpine docker recipe: docker, docker-engine, docker-cli and their support subpackages. The overlay driver is part of the daemon, /usr/bin/dockerd in docker-engine; the docker CLI does not include Docker's network drivers (docker/cli vendors only the moby api and client modules, checked at v29.5.2, v29.8.1 and v29.10.1). We read dockerd from every docker-engine package in the DHI Alpine 3.24 repository published by 2026-11-28, 33 versions from 29.5.2-r0 to 29.10.1-r0, for x86_64 and aarch64, with each package matched to the index checksum; each package holds two ELF files, dockerd and docker-proxy, and no PE, Mach-O or static archive file. In every build the overlay driver's programMangle function is present in dockerd, as a control. The new programMangleMarkSpoofProtection function and the nftables rule text meta skuid 0-0xfffffffe are absent from dockerd in every build up to 29.8.1-r0 and present in every build from 29.8.2-r0, on both architectures, and Go build information gives Docker version 29.8.1 for 29.8.1-r0 and 29.8.2 for 29.8.2-r0. FIXED at 29.8.2-r0."
+      "status_notes": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): on a Linux Swarm node, the firewall rules that mark VXLAN datagrams for encryption on encrypted overlay networks also match forged VXLAN datagrams sent by user processes in the host network namespace, so an unprivileged local user can blindly inject frames into an encrypted overlay network. The vulnerable code is the overlay network driver in the Docker Engine daemon (daemon/libnetwork/drivers/overlay). Moby fixed it in Docker Engine 29.8.2 with https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb (libn/d/overlay: don't encrypt forged VXLAN dgrams) on the docker-29.x release branch; the same change on the main branch, https://github.com/moby/moby/commit/7661845b294b7dc0dcfda5b755cd99a65ef511b8, is in Docker Engine 29.9.0, 29.10.0 and 29.10.1. See https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh and https://github.com/moby/moby/releases/tag/docker-v29.8.2. This owner covers the eleven packages that the DHI Alpine 3.24 repository index of 2026-12-09 lists with origin docker. docker, docker-engine and docker-cli are published at 34 versions, 29.5.2-r0 to 29.10.1-r1, on x86_64 and on aarch64. docker-doc, docker-bash-completion, docker-fish-completion, docker-zsh-completion, docker-openrc, docker-systemd, docker-rootless-extras and docker-rootless-extras-openrc are published at 31 versions, 29.5.2-r0 to 29.10.0-r0, on both architectures, and not at 29.10.0-r1, 29.10.1-r0 or 29.10.1-r1. We unpacked all 700 of these packages. docker is a metapackage with no files; docker-engine ships dockerd, docker-proxy and docker-init, a link to tini-static; docker-cli ships only usr/bin/docker; the other eight ship no ELF file (init and service files, the dockerd-rootless shell script, a modules-load configuration file, shell completions and compressed manual pages). Only dockerd contains the overlay driver: in docker-proxy and docker of all 34 builds on both architectures no function in the Go function table has a name containing libnetwork, and the bytes libnetwork/drivers/overlay occur 0 times, while they occur 253 to 546 times in each dockerd (occurrence counts). We read dockerd in all 34 docker-engine builds on x86_64 and on aarch64 (68 files). In each, the -ldflags line of the Go build information sets dockerversion.GitCommit to the commit of the docker-v tag named by the package version. The function the fix adds, overlay.(*driver).programMangleMarkSpoofProtection, is in the function table of all 17 builds from 29.8.2-r0 to 29.10.1-r1 on both architectures and in none of the 17 builds from 29.5.2-r0 to 29.8.1-r0, which do have overlay.(*driver).programMangle. So the builds before 29.8.2-r0 are affected and the builds from 29.8.2-r0 on carry the fix."
     },
     {
       "vulnerability": {
@@ -8258,7 +8258,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-dev@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.23 main repository lists gitlab-runner-helper-18-dev 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8314,7 +8316,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-dev@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.24 main repository lists gitlab-runner-helper-18-dev 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8370,7 +8374,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.23 security repository lists gitlab-runner-helper-18-fips-dev 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8426,7 +8432,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.24 security repository lists gitlab-runner-helper-18-fips-dev 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8482,7 +8490,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.23 security repository lists gitlab-runner-helper-18-fips 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8538,7 +8548,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18-fips@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.24 security repository lists gitlab-runner-helper-18-fips 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8594,7 +8606,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18@18.11.4-r9?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18 belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.23 main repository lists gitlab-runner-helper-18 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -8650,7 +8664,9 @@
           "@id": "pkg:apk/dhi/gitlab-runner-helper-18@18.11.4-r9?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18 belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Alpine 3.24 main repository lists gitlab-runner-helper-18 18.11.4-r1 to 18.11.4-r15 on x86_64 and aarch64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -13189,6 +13205,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-dev@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-dev@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13278,6 +13297,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-dev@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-dev@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13367,6 +13389,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13456,6 +13481,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips-dev@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13545,6 +13573,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13634,6 +13665,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console-fips@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console-fips@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -13723,6 +13757,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console@4.22.24-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console@4.22.25-r0?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13812,6 +13849,9 @@
         },
         {
           "@id": "pkg:apk/dhi/openshift-console@4.22.24-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/openshift-console@4.22.25-r0?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -18136,6 +18176,9 @@
         },
         {
           "@id": "pkg:apk/dhi/syft-fips@1.57.2-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/syft-fips@1.57.2-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -18288,6 +18331,9 @@
         },
         {
           "@id": "pkg:apk/dhi/syft@1.57.2-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/syft@1.57.2-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19390,6 +19436,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -19587,6 +19636,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -19722,6 +19774,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.93.4-r0?distro=dhi-3.23"
@@ -19921,6 +19976,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -20056,6 +20114,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
@@ -20255,6 +20316,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.95.4-r0?distro=dhi-3.24"
         },
         {
@@ -20390,6 +20454,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -20587,6 +20654,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.95.4-r0?distro=dhi-3.24"
@@ -20828,6 +20898,9 @@
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy-dev@1.22.0-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy-dev@1.22.0-1?distro=dhi-13"
         },
         {
@@ -20975,6 +21048,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy-fips-dev@1.22.0-1?distro=dhi-13"
@@ -21126,6 +21202,9 @@
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/alloy-fips@1.22.0-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/alloy-fips@1.22.0-1?distro=dhi-13"
         },
         {
@@ -21273,6 +21352,9 @@
         },
         {
           "@id": "pkg:deb/dhi/alloy@1.22.0-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alloy@1.22.0-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/alloy@1.22.0-1?distro=dhi-13"
@@ -27784,7 +27866,9 @@
           "@id": "pkg:deb/dhi/docker-buildx-plugin@0.39.1-4?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon's overlay network driver: the firewall rules that mark VXLAN datagrams for IPsec encryption on encrypted Swarm overlay networks also match forged datagrams sent by local user processes, so an unprivileged user on a Linux Swarm node can inject frames into an encrypted overlay network on another node (https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh). The GitHub Advisory Database entry (https://github.com/advisories/GHSA-6m9p-4h64-m6vh) lists github.com/docker/docker 26.0.0-rc1 to 28.5.2 as affected with no patched version in that range (and versions before 25.0.19-0.20260930191804-250d0dd1b699 as affected, patched at that version); the moby advisory names the affected Go package as github.com/docker/docker/libnetwork/drivers/overlay and says the issue is fixed in Docker Engine v29.8.2; in that release the change is in the overlay driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go, https://github.com/moby/moby/compare/docker-v29.8.1...docker-v29.8.2). In github.com/docker/docker v28.5.2 the same code is the libnetwork/drivers/overlay package (encryption.go). docker-buildx-plugin is the Docker Buildx command-line plugin, a client, not the daemon. We read all 47 docker-buildx-plugin builds in the DHI Debian repository index on 2026-12-09, 0.35.0-2 to 0.39.1-4, each for amd64 and arm64 (94 packages), each matched to its index SHA-256 checksum; the package has no -dev, -dbgsym or other split packages under its name. Each package installs one file, /usr/libexec/docker/cli-plugins/docker-buildx, a Go program. Its Go build information records github.com/docker/docker v28.5.2+incompatible in every build (Go 1.26.5 to 1.26.11). We read each program's full function table from its Go line table (.gopclntab): the only function from the github.com/docker/docker module in any build is pkg/namesgenerator.GetRandomName, and no build has any function from a libnetwork package, from any drivers/overlay package, or from the overlay encryption code (no setupEncryption, programMangle or programOverlayEncryptionFirewall). As a positive control, the same read of /usr/bin/dockerd from the DHI docker-ce 29.6.2 package for amd64 finds 3292 function names containing libnetwork, 171 of them containing libnetwork/drivers/overlay (substring counts over the function table, which include compiler-generated type:.eq helpers and the overlayutils and ovmanager subpackages), including (*driver).setupEncryption, (*driver).programMangle and (*driver).programOverlayEncryptionFirewall. The vulnerable firewall-rule code is therefore not compiled into any published docker-buildx-plugin build; the module appears only because buildx links its random-name generator."
     },
     {
       "vulnerability": {
@@ -28102,7 +28186,9 @@
           "@id": "pkg:deb/dhi/docker-compose-plugin@5.8.1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): on a Linux Swarm node, the firewall rules that mark VXLAN datagrams for encryption on encrypted overlay networks also match forged VXLAN datagrams sent by user processes in the host network namespace, so an unprivileged local user can blindly inject frames into an encrypted overlay network. The vulnerable code is the overlay network driver of the Docker Engine daemon's libnetwork (daemon/libnetwork/drivers/overlay in github.com/moby/moby/v2, libnetwork/drivers/overlay in github.com/docker/docker); the fix https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb changes only daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go. See https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh for the description. The GitHub Advisory Database entry https://github.com/advisories/GHSA-6m9p-4h64-m6vh lists github.com/docker/docker from 26.0.0-rc1 to 28.5.2 as affected with no patched version on that line (for releases before 26.0.0-rc1 it lists a 25.0.19 pseudo-version as patched). Docker Compose is a client CLI plugin and does not run the daemon's network drivers. We read every docker-compose-plugin package in the DHI Debian 13 repository index on 2026-12-09, 43 versions from 5.3.1-2 to 5.8.1-1 for amd64 and arm64 (86 packages); docker-compose-plugin is the only binary package of its source. Each package holds one file, the Go program /usr/libexec/docker/cli-plugins/docker-compose, built with go1.26.5 to go1.26.11. The build information of the builds 5.3.1-2 to 5.5.0-3 lists github.com/docker/docker v28.5.2+incompatible, which is why the advisory matched; the later builds do not list that module. We read the full function table of each of the 86 programs from its Go line table: none has a function whose name contains libnetwork or drivers/overlay, and the bytes libnetwork/drivers/overlay occur 0 times in each file, while each program has 1048 to 1059 functions whose names start with github.com/docker/cli/. As a positive control, the same reader on dockerd from the DHI Alpine 3.24 docker-engine builds of Docker Engine 29.8.2, both revisions on x86_64 and on aarch64 (four files), finds 3354 functions whose names contain libnetwork, 172 of them containing drivers/overlay, and the bytes libnetwork/drivers/overlay occur 261 times in each of those files (occurrence count). So no build of this owner contains the vulnerable overlay driver code."
     },
     {
       "vulnerability": {
@@ -30210,7 +30296,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-dev@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Debian 13 main repository lists gitlab-runner-helper-18-dev 18.11.4-1 to 18.11.4-15 on amd64 and arm64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -30266,7 +30354,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-fips-dev@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips-dev belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Debian 13 security repository lists gitlab-runner-helper-18-fips-dev 18.11.4-1 to 18.11.4-15 on amd64 and arm64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -30322,7 +30412,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18-fips@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18-fips belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Debian 13 security repository lists gitlab-runner-helper-18-fips 18.11.4-1 to 18.11.4-15 on amd64 and arm64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). The FIPS packages are the same program built in Go's FIPS 140 mode; that mode changes only Go's cryptography, not which docker/docker packages are linked, and this decision does not rest on inference from the non-FIPS packages: each FIPS build was read itself. No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -30378,7 +30470,9 @@
           "@id": "pkg:deb/dhi/gitlab-runner-helper-18@18.11.4-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh, https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh) is in the Docker Engine daemon: the firewall rules dockerd installs to mark VXLAN datagrams of encrypted Swarm overlay networks for IPsec also match forged datagrams sent by local processes, so an unprivileged user on a Swarm node can inject frames into an encrypted overlay network. The fix (https://github.com/moby/moby/commit/1150173bb7e8c76866125aafe107eb3135e8e6eb, released in Docker Engine 29.8.2, https://github.com/moby/moby/releases/tag/docker-v29.8.2) changes only the overlay network driver's encryption code (daemon/libnetwork/drivers/overlay/encryption.go and encryption_nft_linux.go), which lives under libnetwork/drivers/overlay in the github.com/docker/docker module, the moby/moby repository's module path up to v28. gitlab-runner-helper-18 belongs to the gitlab-runner-helper-18 package family (gitlab-runner-helper-18, -dev, -fips and -fips-dev, all built from GitLab Runner 18.11.4). Each package ships one program, usr/bin/gitlab-runner-helper, a client-side helper that runs inside CI job containers; it does not run a Docker daemon or program firewall rules. The Debian 13 main repository lists gitlab-runner-helper-18 18.11.4-1 to 18.11.4-15 on amd64 and arm64 on 2026-12-09, and every one of those builds was read. Every build records github.com/docker/docker v28.5.2+incompatible, and its Go function table (.gopclntab, read with Go's debug/gosym) links exactly 3 functions from that module, the package initialisers of its client, api/types/network and api/types/swarm/runtime packages, and no function from libnetwork or the daemon. As a positive control, the same read of DHI's own dockerd (each of the two Alpine 3.24 x86_64 docker-engine 29.10.1 builds, go1.26.11) lists 137 functions whose names start with github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay (the overlay driver and its overlayutils and ovmanager subpackages). No build carries a fixed docker/docker version (OSV's record of GHSA-6m9p-4h64-m6vh lists github.com/docker/docker 26.0.0-rc1 through 28.5.2 as affected with no fixed version on that line; the fix ships in github.com/moby/moby/v2 and Docker Engine 29.8.2, and on the 25.0 release branch as https://github.com/moby/moby/commit/250d0dd1b69942c9aa05fddd851414d1824c0534), but the vulnerable overlay encryption code is not linked into any published build, so this owner is not affected."
     },
     {
       "vulnerability": {
@@ -32399,7 +32493,9 @@
           "@id": "pkg:deb/dhi/kapacitor-1-fips@1.8.9-5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): in the Docker Engine overlay network driver (Go package github.com/docker/docker/libnetwork/drivers/overlay, github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay in the v2 module), the firewall rules that mark VXLAN datagrams for IPsec encryption also match forged VXLAN datagrams sent by user processes, so an unprivileged user on a Linux Swarm node can inject frames into an encrypted overlay network on another node. Docker fixed it in Docker Engine 29.8.2 (https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh). The flaw is in the daemon's network driver, which only a Docker Engine daemon runs. Read every published build of the kapacitor-1-fips package for Debian 13 in the authenticated DHI Debian security repository, where the FIPS packages are published, as listed in its index on 2026-12-09, 1.8.9-0 to 1.8.9-5 on amd64 and arm64, together with the kapacitor-cli-1-fips and kapacitor-tickfmt-1-fips packages built from the same source (36 packages; no debug-symbol packages are published for this source). In every build /usr/bin/kapacitord (built with Go 1.26.11) lists github.com/docker/docker v27.1.1+incompatible in its Go build information, but its symbol table (go tool nm) has only 89 entries whose names contain github.com/docker/docker/, all in that module's API type packages (api/types, api/types/container, mount, network, registry, swarm, swarm/runtime and system), and no symbol from github.com/docker/docker/libnetwork; a byte search of each program finds neither libnetwork nor drivers/overlay. As a control, Docker's own static dockerd 27.1.1 (https://download.docker.com/linux/static/stable/x86_64/docker-27.1.1.tgz) has 312 symbol-table entries whose names contain libnetwork/drivers/overlay, including programMangle, programSA and checkEncryption, and the same byte search (grep -a -o -F, counting occurrences) finds libnetwork 7,536 times and drivers/overlay 1,064 times in it. /usr/bin/kapacitor and /usr/bin/tickfmt list no docker or moby module and contain neither string. Kapacitor uses the Docker module only for its API data types and does not compile in the overlay network driver, so the vulnerable code is not present in any published build."
     },
     {
       "vulnerability": {
@@ -32428,7 +32524,9 @@
           "@id": "pkg:deb/dhi/kapacitor-1@1.8.9-5?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-92542 (GHSA-6m9p-4h64-m6vh): in the Docker Engine overlay network driver (Go package github.com/docker/docker/libnetwork/drivers/overlay, github.com/moby/moby/v2/daemon/libnetwork/drivers/overlay in the v2 module), the firewall rules that mark VXLAN datagrams for IPsec encryption also match forged VXLAN datagrams sent by user processes, so an unprivileged user on a Linux Swarm node can inject frames into an encrypted overlay network on another node. Docker fixed it in Docker Engine 29.8.2 (https://github.com/moby/moby/security/advisories/GHSA-6m9p-4h64-m6vh). The flaw is in the daemon's network driver, which only a Docker Engine daemon runs. Read every published build of the kapacitor-1 package for Debian 13 in the DHI Debian repository, as listed in its index on 2026-12-09, 1.8.9-0 to 1.8.9-5 on amd64 and arm64, together with the kapacitor-cli-1 and kapacitor-tickfmt-1 packages built from the same source (36 packages; no debug-symbol packages are published for this source). In every build /usr/bin/kapacitord (built with Go 1.26.11) lists github.com/docker/docker v27.1.1+incompatible in its Go build information, but its symbol table (go tool nm) has only 89 entries whose names contain github.com/docker/docker/, all in that module's API type packages (api/types, api/types/container, mount, network, registry, swarm, swarm/runtime and system), and no symbol from github.com/docker/docker/libnetwork; a byte search of each program finds neither libnetwork nor drivers/overlay. As a control, Docker's own static dockerd 27.1.1 (https://download.docker.com/linux/static/stable/x86_64/docker-27.1.1.tgz) has 312 symbol-table entries whose names contain libnetwork/drivers/overlay, including programMangle, programSA and checkEncryption, and the same byte search (grep -a -o -F, counting occurrences) finds libnetwork 7,536 times and drivers/overlay 1,064 times in it. /usr/bin/kapacitor and /usr/bin/tickfmt list no docker or moby module and contain neither string. Kapacitor uses the Docker module only for its API data types and does not compile in the overlay network driver, so the vulnerable code is not present in any published build."
     },
     {
       "vulnerability": {
@@ -34171,6 +34269,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-dev@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-dev@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34260,6 +34361,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-fips-dev@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-fips-dev@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34349,6 +34453,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console-fips@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console-fips@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34438,6 +34545,9 @@
         },
         {
           "@id": "pkg:deb/dhi/openshift-console@4.22.24-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/openshift-console@4.22.25-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37333,6 +37443,9 @@
           "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-dev@3.94.3-2?distro=dhi-13"
         },
         {
@@ -37486,6 +37599,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.94.3-2?distro=dhi-13"
@@ -37643,6 +37759,9 @@
           "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-fips@3.94.3-2?distro=dhi-13"
         },
         {
@@ -37796,6 +37915,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.94.3-2?distro=dhi-13"
