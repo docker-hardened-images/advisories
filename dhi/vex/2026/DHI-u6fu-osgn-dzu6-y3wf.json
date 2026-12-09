@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T18:23:07Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 14,
+  "last_updated": "2026-12-09T05:45:24Z",
+  "version": 15,
   "statements": [
     {
       "vulnerability": {
@@ -52,7 +52,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-34941 (GHSA-hx6p-xpx3-jvvv, RUSTSEC-2026-0093): Wasmtime releases before 24.0.7, 36.0.7, 42.0.2 and 43.0.1 check the code-unit count instead of the byte length when transcoding a UTF-16 string to the component model's latin1+utf16 encoding, so the host can read past the end of a guest's linear memory. The advisory states that only components using cross-component string passing with a UTF-16 source and a latin1+utf16 destination encoding are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-hx6p-xpx3-jvvv). The influxdb3-3.10 package is a single binary package (no separate source, -dev or split packages). Its /usr/bin/influxdb3 links wasmtime 41.0.4, which is in the affected range, only for InfluxDB's WebAssembly UDF host, datafusion-udf-wasm at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host does not compile WebAssembly: it loads one precompiled Python guest component with Component::deserialize (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/component.rs), and users supply Python UDF source, not components. We read /usr/bin/influxdb3 in all 24 influxdb3-3.10 packages in the DHI Debian repository index on 2026-12-09 (3.10.6-0 to 3.10.6-11, amd64 and arm64): each embeds, byte for byte and exactly once, the upstream release artifact datafusion_udf_wasm_python.release.<target>.elf from the datafusion-udf-wasm release wasm-binaries/2026-01-28T11-46-19/89ab4ae6312c3a44859ddd43d9df4d4300d3086a (x86_64 sha256 0d9ec4d5b4dfcdffbfe8092cd09dd88b625336cf59f4366213828d395ca320a2, aarch64 sha256 a3d850ffee7508ce8545343b6b0f4bfb636ef9ee400385dadff0290149179131). The component that artifact is precompiled from, datafusion_udf_wasm_python.release.wasm from the same release (sha256 c8ec8137cc26a3f343e7e36c110a9eaa96b107178d9ec2da0b44f48f13dee8ac), declares 120 canonical lift and lower functions (6 lifts, 114 lowers, across its own and its nested components); printed with wasm-tools 1.264.0, 29 of them name string-encoding=utf8 and the rest take the default, UTF-8, and no canonical option anywhere in it names utf16 or latin1+utf16. No string in this owner's only WebAssembly guest is ever passed with a UTF-16 source or a latin1+utf16 destination, so the vulnerable transcoding path is never executed, even though the wasmtime code containing it is linked. A build that loaded a different component, or a Wasmtime update, would need a new assessment."
     },
     {
       "vulnerability": {
@@ -102,7 +104,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "CVE-2026-34941 (GHSA-hx6p-xpx3-jvvv, RUSTSEC-2026-0093): Wasmtime releases before 24.0.7, 36.0.7, 42.0.2 and 43.0.1 check the code-unit count instead of the byte length when transcoding a UTF-16 string to the component model's latin1+utf16 encoding, so the host can read past the end of a guest's linear memory. The advisory states that only components using cross-component string passing with a UTF-16 source and a latin1+utf16 destination encoding are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-hx6p-xpx3-jvvv). The influxdb3-3.11 package is a single binary package (no separate source, -dev or split packages). Its /usr/bin/influxdb3 links wasmtime 41.0.4, which is in the affected range, only for InfluxDB's WebAssembly UDF host, datafusion-udf-wasm at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host does not compile WebAssembly: it loads one precompiled Python guest component with Component::deserialize (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/component.rs), and users supply Python UDF source, not components. We read /usr/bin/influxdb3 in all 26 influxdb3-3.11 packages in the DHI Debian repository index on 2026-12-09 (3.11.8-0 and 3.11.10-0 to 3.11.10-11, amd64 and arm64): each embeds, byte for byte and exactly once, the upstream release artifact datafusion_udf_wasm_python.release.<target>.elf from the datafusion-udf-wasm release wasm-binaries/2026-01-28T11-46-19/89ab4ae6312c3a44859ddd43d9df4d4300d3086a (x86_64 sha256 0d9ec4d5b4dfcdffbfe8092cd09dd88b625336cf59f4366213828d395ca320a2, aarch64 sha256 a3d850ffee7508ce8545343b6b0f4bfb636ef9ee400385dadff0290149179131). The component that artifact is precompiled from, datafusion_udf_wasm_python.release.wasm from the same release (sha256 c8ec8137cc26a3f343e7e36c110a9eaa96b107178d9ec2da0b44f48f13dee8ac), declares 120 canonical lift and lower functions (6 lifts, 114 lowers, across its own and its nested components); printed with wasm-tools 1.264.0, 29 of them name string-encoding=utf8 and the rest take the default, UTF-8, and no canonical option anywhere in it names utf16 or latin1+utf16. No string in this owner's only WebAssembly guest is ever passed with a UTF-16 source or a latin1+utf16 destination, so the vulnerable transcoding path is never executed, even though the wasmtime code containing it is linked. A build that loaded a different component, or a Wasmtime update, would need a new assessment."
     }
   ]
 }

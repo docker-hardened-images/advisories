@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T18:23:07Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 14,
+  "last_updated": "2026-12-09T05:47:42Z",
+  "version": 15,
   "statements": [
     {
       "vulnerability": {
@@ -52,7 +52,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-47261 (GHSA-2r75-cxrj-cmph, RUSTSEC-2026-0149): in wasmtime-wasi releases before 24.0.9, 36.0.10 and 44.0.2, Dir::open_at in crates/wasi/src/filesystem.rs does not count OpenFlags::TRUNCATE as a write when it checks the preopen's FilePerms, so a guest given a preopen with DirPerms::MUTATE but FilePerms::READ can truncate a file through the WASIp2 descriptor.open-at or WASIp1 path_open call; the fix is the one added line in commit 9f5d8519c2842800819d2e30522c76db07508ad8, and the advisory says only wasmtime-wasi embeddings that use its own filesystem with that permission mix are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-2r75-cxrj-cmph). This package's /usr/bin/influxdb3 compiles in wasmtime-wasi 41.0.4 only for InfluxDB's WebAssembly UDF host, datafusion-udf-wasm at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host links the wasi:filesystem/types and wasi:filesystem/preopens interfaces to its own read-only in-memory file system (VfsCtxView in host/src/vfs/mod.rs), not to wasmtime-wasi's filesystem host (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/linker.rs), and its own open_at refuses CREATE, TRUNCATE, WRITE and MUTATE_DIRECTORY with a read-only error; it does not link the WASIp1 interface. We read /usr/bin/influxdb3 in every influxdb3-3.10 build in the DHI Debian repository index on 2026-12-09, 3.10.6-0 to 3.10.6-11 on amd64 and on arm64 (24 packages; the package has no other binaries or source name): each holds only wasmtime-wasi 41.0.4 source paths, 0 occurrences of WasiFilesystemCtxView (wasmtime-wasi's filesystem host view) and 0 symbols of the wasmtime_wasi p1 module, against 17-18 of VfsCtxView and over 2,100 symbols of the wasmtime_wasi p2 module; the only symbols naming wasmtime_wasi::filesystem::Dir are 6 per build, and in the 3.11.10-11 amd64 build, read with nm, those 6 are drop code with no Dir::open_at. As a control, the upstream wasmtime 41.0.4 x86_64-linux command-line binary carries 52 occurrences of WasiFilesystemCtxView, 344 of the p1 module and Dir::open_at symbols. The vulnerable open_at code is therefore not in the shipped program."
     },
     {
       "vulnerability": {
@@ -102,7 +104,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-47261 (GHSA-2r75-cxrj-cmph, RUSTSEC-2026-0149): in wasmtime-wasi releases before 24.0.9, 36.0.10 and 44.0.2, Dir::open_at in crates/wasi/src/filesystem.rs does not count OpenFlags::TRUNCATE as a write when it checks the preopen's FilePerms, so a guest given a preopen with DirPerms::MUTATE but FilePerms::READ can truncate a file through the WASIp2 descriptor.open-at or WASIp1 path_open call; the fix is the one added line in commit 9f5d8519c2842800819d2e30522c76db07508ad8, and the advisory says only wasmtime-wasi embeddings that use its own filesystem with that permission mix are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-2r75-cxrj-cmph). This package's /usr/bin/influxdb3 compiles in wasmtime-wasi 41.0.4 only for InfluxDB's WebAssembly UDF host, datafusion-udf-wasm at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host links the wasi:filesystem/types and wasi:filesystem/preopens interfaces to its own read-only in-memory file system (VfsCtxView in host/src/vfs/mod.rs), not to wasmtime-wasi's filesystem host (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/linker.rs), and its own open_at refuses CREATE, TRUNCATE, WRITE and MUTATE_DIRECTORY with a read-only error; it does not link the WASIp1 interface. We read /usr/bin/influxdb3 in every influxdb3-3.11 build in the DHI Debian repository index on 2026-12-09, 3.11.8-0 and 3.11.10-0 to 3.11.10-11 on amd64 and on arm64 (26 packages; the package has no other binaries or source name): each holds only wasmtime-wasi 41.0.4 source paths, 0 occurrences of WasiFilesystemCtxView (wasmtime-wasi's filesystem host view) and 0 symbols of the wasmtime_wasi p1 module, against 17-18 of VfsCtxView and over 2,100 symbols of the wasmtime_wasi p2 module; the only symbols naming wasmtime_wasi::filesystem::Dir are 6 per build, and in the 3.11.10-11 amd64 build, read with nm, those 6 are drop code with no Dir::open_at. As a control, the upstream wasmtime 41.0.4 x86_64-linux command-line binary carries 52 occurrences of WasiFilesystemCtxView, 344 of the p1 module and Dir::open_at symbols. The vulnerable open_at code is therefore not in the shipped program."
     }
   ]
 }

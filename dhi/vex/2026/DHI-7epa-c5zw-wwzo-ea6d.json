@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T21:09:05Z",
-  "last_updated": "2026-12-08T21:02:58Z",
-  "version": 67,
+  "last_updated": "2026-12-09T05:44:22Z",
+  "version": 74,
   "statements": [
     {
       "vulnerability": {
@@ -6085,7 +6085,7 @@
       ],
       "status": "affected",
       "action_statement": "Update external-dns-dev to 0.21.0-r3 or later.",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-dev package listed in the Alpine 3.23 index of the DHI Alpine repository, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux and CGO_ENABLED=0, plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns origin family, external-dns and external-dns-dev: every external-dns-dev package records APKINDEX origin external-dns, as do the external-dns packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns packages record no origin field). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Alpine 3.23 repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6175,7 +6175,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-dev package listed in the Alpine 3.23 index of the DHI Alpine repository, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux and CGO_ENABLED=0, plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns origin family, external-dns and external-dns-dev: every external-dns-dev package records APKINDEX origin external-dns, as do the external-dns packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns packages record no origin field). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Alpine 3.23 repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6212,7 +6212,7 @@
       ],
       "status": "affected",
       "action_statement": "Update external-dns-fips-dev to 0.21.0-r3 or later.",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-fips-dev package listed in the Alpine 3.23 index of the authenticated DHI Alpine security repository, where the FIPS packages are published, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux, CGO_ENABLED=0 and the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c), plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns-fips origin family, external-dns-fips and external-dns-fips-dev: every external-dns-fips-dev package records APKINDEX origin external-dns-fips, as do the external-dns-fips packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns-fips packages record no origin field). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Alpine 3.23 security repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6302,7 +6302,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-fips-dev package listed in the Alpine 3.23 index of the authenticated DHI Alpine security repository, where the FIPS packages are published, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux, CGO_ENABLED=0 and the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c), plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns-fips origin family, external-dns-fips and external-dns-fips-dev: every external-dns-fips-dev package records APKINDEX origin external-dns-fips, as do the external-dns-fips packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns-fips packages record no origin field). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Alpine 3.23 security repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6339,7 +6339,7 @@
       ],
       "status": "affected",
       "action_statement": "Update external-dns-fips to 0.21.0-r3 or later.",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-fips package listed in the Alpine 3.23 index of the authenticated DHI Alpine security repository, where the FIPS packages are published, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux, CGO_ENABLED=0 and the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c), plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns-fips origin family, external-dns-fips and external-dns-fips-dev: every external-dns-fips-dev package records APKINDEX origin external-dns-fips, as do the external-dns-fips packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns-fips packages record no origin field). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Alpine 3.23 security repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6429,7 +6429,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns-fips package listed in the Alpine 3.23 index of the authenticated DHI Alpine security repository, where the FIPS packages are published, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux, CGO_ENABLED=0 and the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c), plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns-fips origin family, external-dns-fips and external-dns-fips-dev: every external-dns-fips-dev package records APKINDEX origin external-dns-fips, as do the external-dns-fips packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns-fips packages record no origin field). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Alpine 3.23 security repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6466,7 +6466,7 @@
       ],
       "status": "affected",
       "action_statement": "Update external-dns to 0.21.0-r3 or later.",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns package listed in the Alpine 3.23 index of the DHI Alpine repository, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux and CGO_ENABLED=0, plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns origin family, external-dns and external-dns-dev: every external-dns-dev package records APKINDEX origin external-dns, as do the external-dns packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns packages record no origin field). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Alpine 3.23 repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -6556,7 +6556,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39826 (GO-2026-4980): in the Go standard library's html/template package, a <script> tag whose type attribute is empty or only ASCII whitespace was not treated as JavaScript, so data inserted into that script block was escaped incorrectly, which can lead to cross-site scripting. It is fixed in Go 1.25.10 and 1.26.3: https://pkg.go.dev/vuln/GO-2026-4980, https://go.dev/issue/78981, https://go.dev/cl/771180, the release-branch.go1.26 backport https://github.com/golang/go/commit/9b01c04815150908b1e6768872fbcdb6cfdea698 (in go1.26.3, not go1.26.2), https://groups.google.com/g/golang-announce/c/qcCIEXso47M . The master commit https://github.com/golang/go/commit/a63b23ffb2eebc9ca3a14c369b615ca623bb20f7 is in go1.27.0, so every Go 1.27 release carries the fix. We downloaded every external-dns package listed in the Alpine 3.23 index of the DHI Alpine repository, for x86_64 and aarch64: 33 versions from 0.20.0-r0 to the current 0.24.0-r5, each published for both architectures, and checked each download against the index checksum. Each package holds one file, /usr/bin/external-dns, a Go program built with GOOS=linux and CGO_ENABLED=0, plus directories; no package contains a symbolic link. We read the function table (pclntab) and build information of the program in every build and searched its bytes, which also finds the names of inlined functions; runtime.main is in the function table of every build. The Go release by build: 0.20.0-r0 Go 1.25.7; 0.20.0-r1 to 0.21.0-r0 Go 1.26.1; 0.21.0-r1 to 0.21.0-r2 Go 1.26.2; 0.21.0-r3 to 0.21.0-r5 Go 1.26.3; 0.21.0-r6 to 0.21.0-r7 Go 1.26.4; 0.21.0-r8 to 0.21.0-r11 Go 1.26.5; 0.21.0-r12 Go 1.26.6; 0.21.0-r13 to 0.22.0-r0 Go 1.26.7; 0.22.0-r1 to 0.22.0-r3 Go 1.26.8; 0.23.0-r1 to 0.23.0-r2 Go 1.27.1; 0.23.0-r3 Go 1.27.2; 0.23.0-r4 to 0.24.0-r2 Go 1.27.3; 0.24.0-r3 to 0.24.0-r5 Go 1.27.4. The Go vulnerability database lists html/template Template.Execute, Template.ExecuteTemplate and isJSType, and all three are in the function table of every build. The status follows the Go release. The builds before 0.21.0-r3 (0.20.0-r0 to 0.21.0-r2) use Go 1.25.7, 1.26.1 or 1.26.2, inside the affected range; 0.21.0-r3 and every later build use Go 1.26.3 to 1.26.8 or 1.27.1 to 1.27.4, which carry the fix, so 0.21.0-r3 is the first fixed build."
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers the external-dns origin family, external-dns and external-dns-dev: every external-dns-dev package records APKINDEX origin external-dns, as do the external-dns packages from 0.20.0-r0 to 0.21.0-r1 (later external-dns packages record no origin field). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Alpine 3.23 repository index read on 2026-12-09, 34 versions of each on each of x86_64 and aarch64 (136 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 108 functions whose names start with html/template. in 0.20.0-r0 and 110 in every later build. In each program re-read for this check (external-dns 0.21.0-r11 and 0.21.0-r12 on x86_64, read from the byte-identical Debian packages, external-dns-dev 0.21.0-r2 on x86_64 and external-dns-fips 0.22.0-r0 on aarch64), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-r3, the first build made with Go 1.26.3; the 8 versions before it (0.20.0-r0 to 0.20.0-r4 and 0.21.0-r0 to 0.21.0-r2) were made with Go 1.25.7, 1.26.1 or 1.26.2, so they are affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -9452,6 +9452,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -9548,6 +9551,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -9642,6 +9648,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.23"
@@ -9753,6 +9762,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -9814,6 +9826,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-webhook-certgen-dev@1.11.2-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-webhook-certgen-dev@1.11.2-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kube-webhook-certgen-dev@1.7.8-r0?distro=dhi-3.23"
@@ -9932,6 +9947,9 @@
           "@id": "pkg:apk/dhi/kube-webhook-certgen-fips-dev@1.11.2-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-webhook-certgen-fips-dev@1.11.2-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-webhook-certgen-fips-dev@1.7.8-r0?distro=dhi-3.23"
         },
         {
@@ -10048,6 +10066,9 @@
           "@id": "pkg:apk/dhi/kube-webhook-certgen-fips@1.11.2-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-webhook-certgen-fips@1.11.2-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-webhook-certgen-fips@1.7.8-r0?distro=dhi-3.23"
         },
         {
@@ -10162,6 +10183,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-webhook-certgen@1.11.2-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-webhook-certgen@1.11.2-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kube-webhook-certgen@1.7.8-r0?distro=dhi-3.23"
@@ -13811,6 +13835,9 @@
         },
         {
           "@id": "pkg:apk/dhi/livenessprobe-dev@2.20.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/livenessprobe-dev@2.20.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13903,6 +13930,9 @@
         },
         {
           "@id": "pkg:apk/dhi/livenessprobe-fips-dev@2.20.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/livenessprobe-fips-dev@2.20.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -13995,6 +14025,9 @@
         },
         {
           "@id": "pkg:apk/dhi/livenessprobe-fips@2.20.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/livenessprobe-fips@2.20.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -14087,6 +14120,9 @@
         },
         {
           "@id": "pkg:apk/dhi/livenessprobe@2.20.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/livenessprobe@2.20.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -14198,6 +14234,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -14310,6 +14349,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -14422,6 +14464,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -14534,6 +14579,9 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server@0.9.1-r3?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -14750,6 +14798,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -14843,6 +14894,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips-dev@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -14936,6 +14990,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter-fips@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation",
@@ -15042,6 +15099,9 @@
         },
         {
           "@id": "pkg:apk/dhi/node-exporter@1.13.1-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/node-exporter@1.13.1-r1?distro=dhi-3.23"
         }
       ],
       "status": "fixed",
@@ -15105,6 +15165,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation-dev@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation-dev@1.3.2-r2?distro=dhi-3.23"
@@ -15193,6 +15256,9 @@
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation-fips-dev@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -15277,6 +15343,9 @@
         },
         {
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r24?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/notation-fips@1.3.2-r25?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/notation-fips@1.3.2-r2?distro=dhi-3.23"
@@ -15365,6 +15434,9 @@
           "@id": "pkg:apk/dhi/notation@1.3.2-r24?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/notation@1.3.2-r25?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/notation@1.3.2-r2?distro=dhi-3.23"
         },
         {
@@ -15440,6 +15512,9 @@
         },
         {
           "@id": "pkg:apk/dhi/objectstorage-sidecar-dev@0.2.2-r21?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/objectstorage-sidecar-dev@0.2.2-r22?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/objectstorage-sidecar-dev@0.2.2-r2?distro=dhi-3.23"
@@ -15519,6 +15594,9 @@
           "@id": "pkg:apk/dhi/objectstorage-sidecar-fips-dev@0.2.2-r21?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/objectstorage-sidecar-fips-dev@0.2.2-r22?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/objectstorage-sidecar-fips-dev@0.2.2-r2?distro=dhi-3.23"
         },
         {
@@ -15596,6 +15674,9 @@
           "@id": "pkg:apk/dhi/objectstorage-sidecar-fips@0.2.2-r21?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/objectstorage-sidecar-fips@0.2.2-r22?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/objectstorage-sidecar-fips@0.2.2-r2?distro=dhi-3.23"
         },
         {
@@ -15671,6 +15752,9 @@
         },
         {
           "@id": "pkg:apk/dhi/objectstorage-sidecar@0.2.2-r21?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/objectstorage-sidecar@0.2.2-r22?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/objectstorage-sidecar@0.2.2-r2?distro=dhi-3.23"
@@ -15790,6 +15874,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -15885,6 +15972,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips-dev@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -15980,6 +16070,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras-fips@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras-fips@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16075,6 +16168,9 @@
         },
         {
           "@id": "pkg:apk/dhi/oras@1.4.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/oras@1.4.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16206,6 +16302,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16337,6 +16436,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips-dev@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16468,6 +16570,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader-fips@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16599,6 +16704,9 @@
         },
         {
           "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/prometheus-config-reloader@0.95.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16688,6 +16796,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16777,6 +16888,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips-dev@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16866,6 +16980,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway-fips@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -16955,6 +17072,9 @@
         },
         {
           "@id": "pkg:apk/dhi/pushgateway@1.11.5-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/pushgateway@1.11.5-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -17038,6 +17158,9 @@
         },
         {
           "@id": "pkg:apk/dhi/regctl-dev@0.12.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/regctl-dev@0.12.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -17121,6 +17244,9 @@
         },
         {
           "@id": "pkg:apk/dhi/regctl-fips-dev@0.12.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/regctl-fips-dev@0.12.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -17204,6 +17330,9 @@
         },
         {
           "@id": "pkg:apk/dhi/regctl-fips@0.12.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/regctl-fips@0.12.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -17287,6 +17416,9 @@
         },
         {
           "@id": "pkg:apk/dhi/regctl@0.12.0-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/regctl@0.12.0-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -19584,6 +19716,9 @@
           "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-dev@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-dev@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -19779,6 +19914,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog-fips-dev@3.93.4-r0?distro=dhi-3.23"
@@ -19978,6 +20116,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -20173,6 +20314,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -20433,6 +20577,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vpa-updater-dev@1.8.1-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vpa-updater-dev@1.8.1-r5?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -20516,6 +20663,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vpa-updater-fips-dev@1.8.1-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vpa-updater-fips-dev@1.8.1-r5?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -20599,6 +20749,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vpa-updater-fips@1.8.1-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vpa-updater-fips@1.8.1-r5?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -20682,6 +20835,9 @@
         },
         {
           "@id": "pkg:apk/dhi/vpa-updater@1.8.1-r4?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/vpa-updater@1.8.1-r5?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -25447,6 +25603,22 @@
       },
       "products": [
         {
+          "@id": "pkg:deb/dhi/external-dns-dev@0.21.0-2?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update external-dns-dev to 0.21.0-3 or later.",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns source, external-dns and external-dns-dev (the external-dns-dev packages record Source: external-dns). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Debian 13 repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-7epa-c5zw-wwzo-ea6d",
+        "aliases": [
+          "CVE-2026-39826"
+        ]
+      },
+      "products": [
+        {
           "@id": "pkg:deb/dhi/external-dns-dev@0.21.0-10?distro=dhi-13"
         },
         {
@@ -25457,9 +25629,6 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-dev@0.21.0-13?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/external-dns-dev@0.21.0-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/external-dns-dev@0.21.0-3?distro=dhi-13"
@@ -25528,7 +25697,24 @@
           "@id": "pkg:deb/dhi/external-dns-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns source, external-dns and external-dns-dev (the external-dns-dev packages record Source: external-dns). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Debian 13 repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-7epa-c5zw-wwzo-ea6d",
+        "aliases": [
+          "CVE-2026-39826"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/external-dns-fips-dev@0.21.0-2?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update external-dns-fips-dev to 0.21.0-3 or later.",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns-fips source, external-dns-fips and external-dns-fips-dev (the external-dns-fips-dev packages record Source: external-dns-fips). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Debian 13 security repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -25549,9 +25735,6 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.21.0-13?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/external-dns-fips-dev@0.21.0-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.21.0-3?distro=dhi-13"
@@ -25620,7 +25803,24 @@
           "@id": "pkg:deb/dhi/external-dns-fips-dev@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns-fips source, external-dns-fips and external-dns-fips-dev (the external-dns-fips-dev packages record Source: external-dns-fips). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Debian 13 security repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-7epa-c5zw-wwzo-ea6d",
+        "aliases": [
+          "CVE-2026-39826"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/external-dns-fips@0.21.0-2?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update external-dns-fips to 0.21.0-3 or later.",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns-fips source, external-dns-fips and external-dns-fips-dev (the external-dns-fips-dev packages record Source: external-dns-fips). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Debian 13 security repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -25641,9 +25841,6 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips@0.21.0-13?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/external-dns-fips@0.21.0-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/external-dns-fips@0.21.0-3?distro=dhi-13"
@@ -25712,7 +25909,24 @@
           "@id": "pkg:deb/dhi/external-dns-fips@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns-fips source, external-dns-fips and external-dns-fips-dev (the external-dns-fips-dev packages record Source: external-dns-fips). Each package installs only /usr/bin/external-dns. Each program is built with GOFIPS140 (Go's FIPS 140-3 module setting); the flaw is in html/template, which the FIPS setting does not change. Every published build was read: we downloaded every published external-dns-fips and external-dns-fips-dev package in the DHI Debian 13 security repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-7epa-c5zw-wwzo-ea6d",
+        "aliases": [
+          "CVE-2026-39826"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/external-dns@0.21.0-2?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update external-dns to 0.21.0-3 or later.",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns source, external-dns and external-dns-dev (the external-dns-dev packages record Source: external-dns). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Debian 13 repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -25733,9 +25947,6 @@
         },
         {
           "@id": "pkg:deb/dhi/external-dns@0.21.0-13?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/external-dns@0.21.0-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/external-dns@0.21.0-3?distro=dhi-13"
@@ -25804,7 +26015,8 @@
           "@id": "pkg:deb/dhi/external-dns@0.24.0-6?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39826 (GO-2026-4980, https://go.dev/issue/78981) is an escaper bypass in the Go standard library's html/template: a <script> tag whose type attribute is empty or whitespace was not treated as JavaScript, so data inside it was escaped wrongly. It is fixed in Go 1.25.10 and 1.26.3 (https://groups.google.com/g/golang-announce/c/qcCIEXso47M); the change, https://go.dev/cl/771180, adds the empty type to html/template's isJSType. This decision covers both binary packages of the external-dns source, external-dns and external-dns-dev (the external-dns-dev packages record Source: external-dns). Each package installs only /usr/bin/external-dns. Every published build was read: we downloaded every published external-dns and external-dns-dev package in the DHI Debian 13 repository index read on 2026-12-09, 27 versions of each on each of amd64 and arm64 (108 packages), and read the Go build information (go version) and searched the program bytes of each. Every build links html/template: go tool nm lists 110 functions whose names start with html/template. in every build. In each program re-read for this check (external-dns 0.21.0-11 and 0.21.0-12 on amd64, and the programs byte-identical to external-dns-dev 0.21.0-2 on amd64 and external-dns-fips 0.22.0-0 on arm64, read from the Alpine packages), html/template.isJSType occurs 2 times (occurrences, counted with grep -a -o -F | wc -l), while the same count finds runtime.main, the control, 10 times. The boundary is 0.21.0-3, the first build made with Go 1.26.3; the one version before it, 0.21.0-2, was made with Go 1.26.2, so it is affected. Every later build was made with Go 1.26.3 to 1.26.8 or Go 1.27.1 to 1.27.4, which all carry the fix."
     },
     {
       "vulnerability": {
@@ -27791,6 +28003,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-1?distro=dhi-13"
         },
         {
@@ -27872,6 +28087,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-1?distro=dhi-13"
         },
         {
@@ -27951,6 +28169,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-1?distro=dhi-13"
@@ -28047,6 +28268,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-1?distro=dhi-13"
         },
         {
@@ -28108,6 +28332,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-webhook-certgen-dev@1.11.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-webhook-certgen-dev@1.11.2-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-webhook-certgen-dev@1.8.1-1?distro=dhi-13"
@@ -28202,6 +28429,9 @@
           "@id": "pkg:deb/dhi/kube-webhook-certgen-fips-dev@1.11.2-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-webhook-certgen-fips-dev@1.11.2-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-webhook-certgen-fips-dev@1.8.1-1?distro=dhi-13"
         },
         {
@@ -28294,6 +28524,9 @@
           "@id": "pkg:deb/dhi/kube-webhook-certgen-fips@1.11.2-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-webhook-certgen-fips@1.11.2-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-webhook-certgen-fips@1.8.1-1?distro=dhi-13"
         },
         {
@@ -28384,6 +28617,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-webhook-certgen@1.11.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-webhook-certgen@1.11.2-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-webhook-certgen@1.8.1-1?distro=dhi-13"
@@ -31642,6 +31878,9 @@
         },
         {
           "@id": "pkg:deb/dhi/livenessprobe-dev@2.20.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/livenessprobe-dev@2.20.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -31719,6 +31958,9 @@
         },
         {
           "@id": "pkg:deb/dhi/livenessprobe-fips-dev@2.20.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/livenessprobe-fips-dev@2.20.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -31796,6 +32038,9 @@
         },
         {
           "@id": "pkg:deb/dhi/livenessprobe-fips@2.20.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/livenessprobe-fips@2.20.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -31873,6 +32118,9 @@
         },
         {
           "@id": "pkg:deb/dhi/livenessprobe@2.20.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/livenessprobe@2.20.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -31966,6 +32214,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32060,6 +32311,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32154,6 +32408,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32248,6 +32505,9 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server@0.9.1-3?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32391,6 +32651,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32466,6 +32729,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips-dev@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -32541,6 +32807,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter-fips@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation",
@@ -32629,6 +32898,9 @@
         },
         {
           "@id": "pkg:deb/dhi/node-exporter@1.13.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/node-exporter@1.13.1-1?distro=dhi-13"
         }
       ],
       "status": "fixed",
@@ -32686,6 +32958,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation-dev@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation-dev@1.3.2-5?distro=dhi-13"
@@ -32759,6 +33034,9 @@
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation-fips-dev@1.3.2-5?distro=dhi-13"
         },
         {
@@ -32828,6 +33106,9 @@
         },
         {
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-24?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/notation-fips@1.3.2-25?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/notation-fips@1.3.2-5?distro=dhi-13"
@@ -32901,6 +33182,9 @@
           "@id": "pkg:deb/dhi/notation@1.3.2-24?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/notation@1.3.2-25?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/notation@1.3.2-5?distro=dhi-13"
         },
         {
@@ -32961,6 +33245,9 @@
         },
         {
           "@id": "pkg:deb/dhi/objectstorage-sidecar-dev@0.2.2-21?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/objectstorage-sidecar-dev@0.2.2-22?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/objectstorage-sidecar-dev@0.2.2-5?distro=dhi-13"
@@ -33025,6 +33312,9 @@
           "@id": "pkg:deb/dhi/objectstorage-sidecar-fips-dev@0.2.2-21?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/objectstorage-sidecar-fips-dev@0.2.2-22?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/objectstorage-sidecar-fips-dev@0.2.2-5?distro=dhi-13"
         },
         {
@@ -33087,6 +33377,9 @@
           "@id": "pkg:deb/dhi/objectstorage-sidecar-fips@0.2.2-21?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/objectstorage-sidecar-fips@0.2.2-22?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/objectstorage-sidecar-fips@0.2.2-5?distro=dhi-13"
         },
         {
@@ -33147,6 +33440,9 @@
         },
         {
           "@id": "pkg:deb/dhi/objectstorage-sidecar@0.2.2-21?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/objectstorage-sidecar@0.2.2-22?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/objectstorage-sidecar@0.2.2-5?distro=dhi-13"
@@ -33239,6 +33535,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33316,6 +33615,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips-dev@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33393,6 +33695,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras-fips@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras-fips@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33470,6 +33775,9 @@
         },
         {
           "@id": "pkg:deb/dhi/oras@1.4.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/oras@1.4.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33580,6 +33888,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33690,6 +34001,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips-dev@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33800,6 +34114,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader-fips@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33910,6 +34227,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prometheus-config-reloader@0.95.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33984,6 +34304,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34058,6 +34381,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips-dev@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34132,6 +34458,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway-fips@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34206,6 +34535,9 @@
         },
         {
           "@id": "pkg:deb/dhi/pushgateway@1.11.5-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/pushgateway@1.11.5-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34271,6 +34603,9 @@
         },
         {
           "@id": "pkg:deb/dhi/regctl-dev@0.12.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/regctl-dev@0.12.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34336,6 +34671,9 @@
         },
         {
           "@id": "pkg:deb/dhi/regctl-fips-dev@0.12.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/regctl-fips-dev@0.12.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34401,6 +34739,9 @@
         },
         {
           "@id": "pkg:deb/dhi/regctl-fips@0.12.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/regctl-fips@0.12.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34466,6 +34807,9 @@
         },
         {
           "@id": "pkg:deb/dhi/regctl@0.12.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/regctl@0.12.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -36458,6 +36802,9 @@
           "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-dev@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-dev@3.94.3-2?distro=dhi-13"
         },
         {
@@ -36611,6 +36958,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog-fips-dev@3.94.3-2?distro=dhi-13"
@@ -36768,6 +37118,9 @@
           "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/trufflehog-fips@3.100.1-2?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/trufflehog-fips@3.94.3-2?distro=dhi-13"
         },
         {
@@ -36921,6 +37274,9 @@
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/trufflehog@3.100.1-2?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/trufflehog@3.94.3-2?distro=dhi-13"
@@ -37127,6 +37483,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vpa-updater-dev@1.8.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vpa-updater-dev@1.8.1-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37198,6 +37557,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vpa-updater-fips-dev@1.8.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vpa-updater-fips-dev@1.8.1-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37269,6 +37631,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vpa-updater-fips@1.8.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vpa-updater-fips@1.8.1-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37340,6 +37705,9 @@
         },
         {
           "@id": "pkg:deb/dhi/vpa-updater@1.8.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/vpa-updater@1.8.1-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
