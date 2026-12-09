@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T16:09:57Z",
-  "last_updated": "2026-12-08T15:48:41Z",
-  "version": 58,
+  "last_updated": "2026-12-09T04:52:11Z",
+  "version": 63,
   "statements": [
     {
       "vulnerability": {
@@ -133,9 +133,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0 (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426). Inspected every published build of the alertmanager-dev package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 through 0.35.0-r2 (there is no 0.33.1-r4), on both x86_64 and aarch64, 72 packages, each verified against the repository index checksum. The payload of every package is two files, usr/bin/alertmanager and usr/bin/amtool: statically linked Go programs (no ELF interpreter) built for GOOS=linux with CGO_ENABLED=0. The function names the Go linker records in each binary (its function-name table) were searched, leaving out the standard library's own copies under vendor/golang.org/x/. The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id.go), and that reader is selected only by sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id_bsd.go); on Linux the reader that reads /etc/machine-id is used. go.opentelemetry.io/otel/sdk is v1.40.0 in 0.31.1-r0 to 0.31.1-r5 and v1.43.0 or later from 0.31.1-r6. resource.New is linked into alertmanager, but no binary in any build contains the kenv command name, the smbios.system.uuid argument or the hostIDReaderBSD name. Positive control: the same search finds hostIDReaderLinux and the /etc/machine-id path in every binary. hostIDReaderBSD.read is defined in a file that is compiled on every platform, but on Linux nothing selects that reader, so the Go linker leaves it out: the vulnerable code is not present in any binary of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-dev listed in the Alpine 3.23 index of the DHI Alpine repository: all 39 builds, 0.31.1-r0 to 0.35.1-r2, for x86_64 and aarch64 (78 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.40.0 in the six lowest builds (0.31.1-r0 to 0.31.1-r5) and v1.43.0 or later in every build from 0.31.1-r6 on. In the six builds at v1.40.0 neither program contains the hostIDReaderBSD name or the smbios.system.uuid argument it passes to kenv, while both contain hostIDReaderLinux, so the linker left the vulnerable BSD reader out. Positive control: a test program calling resource.New with resource.WithHostID against otel/sdk v1.40.0, built with go1.26.11, -trimpath and -ldflags=-s -w, contains hostIDReaderBSD (2 matching lines) and smbios.system.uuid (1) when built for GOOS=freebsd and neither when built for GOOS=linux, where hostIDReaderLinux appears (2). Because the builds that carry the affected module never link the vulnerable code and every later build carries the fixed module, the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -263,9 +262,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0 (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426). Inspected every published build of the alertmanager-fips-dev package for Alpine 3.23 in the DHI Alpine security repository: 36 builds, 0.31.1-r0 through 0.35.0-r2 (there is no 0.33.1-r4), on both x86_64 and aarch64, 72 packages, each verified against the repository index checksum. The payload of every package is two files, usr/bin/alertmanager and usr/bin/amtool: statically linked Go programs (no ELF interpreter) built for GOOS=linux with CGO_ENABLED=0. The function names the Go linker records in each binary (its function-name table) were searched, leaving out the standard library's own copies under vendor/golang.org/x/. The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id.go), and that reader is selected only by sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id_bsd.go); on Linux the reader that reads /etc/machine-id is used. go.opentelemetry.io/otel/sdk is v1.40.0 in 0.31.1-r0 to 0.31.1-r5 and v1.43.0 or later from 0.31.1-r6. resource.New is linked into alertmanager, but no binary in any build contains the kenv command name, the smbios.system.uuid argument or the hostIDReaderBSD name. Positive control: the same search finds hostIDReaderLinux and the /etc/machine-id path in every binary. hostIDReaderBSD.read is defined in a file that is compiled on every platform, but on Linux nothing selects that reader, so the Go linker leaves it out: the vulnerable code is not present in any binary of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-fips-dev listed in the Alpine 3.23 index of the DHI Alpine security repository: all 39 builds, 0.31.1-r0 to 0.35.1-r2, for x86_64 and aarch64 (78 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.40.0 in the six lowest builds (0.31.1-r0 to 0.31.1-r5) and v1.43.0 or later in every build from 0.31.1-r6 on. In the six builds at v1.40.0 neither program contains the hostIDReaderBSD name or the smbios.system.uuid argument it passes to kenv, while both contain hostIDReaderLinux, so the linker left the vulnerable BSD reader out. Positive control: a test program calling resource.New with resource.WithHostID against otel/sdk v1.40.0, built with go1.26.11, -trimpath and -ldflags=-s -w, contains hostIDReaderBSD (2 matching lines) and smbios.system.uuid (1) when built for GOOS=freebsd and neither when built for GOOS=linux, where hostIDReaderLinux appears (2). Because the builds that carry the affected module never link the vulnerable code and every later build carries the fixed module, the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -393,9 +391,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0 (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426). Inspected every published build of the alertmanager-fips package for Alpine 3.23 in the DHI Alpine security repository: 36 builds, 0.31.1-r0 through 0.35.0-r2 (there is no 0.33.1-r4), on both x86_64 and aarch64, 72 packages, each verified against the repository index checksum. The payload of every package is two files, usr/bin/alertmanager and usr/bin/amtool: statically linked Go programs (no ELF interpreter) built for GOOS=linux with CGO_ENABLED=0. The function names the Go linker records in each binary (its function-name table) were searched, leaving out the standard library's own copies under vendor/golang.org/x/. The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id.go), and that reader is selected only by sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id_bsd.go); on Linux the reader that reads /etc/machine-id is used. go.opentelemetry.io/otel/sdk is v1.40.0 in 0.31.1-r0 to 0.31.1-r5 and v1.43.0 or later from 0.31.1-r6. resource.New is linked into alertmanager, but no binary in any build contains the kenv command name, the smbios.system.uuid argument or the hostIDReaderBSD name. Positive control: the same search finds hostIDReaderLinux and the /etc/machine-id path in every binary. hostIDReaderBSD.read is defined in a file that is compiled on every platform, but on Linux nothing selects that reader, so the Go linker leaves it out: the vulnerable code is not present in any binary of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-fips listed in the Alpine 3.23 index of the DHI Alpine security repository: all 39 builds, 0.31.1-r0 to 0.35.1-r2, for x86_64 and aarch64 (78 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.40.0 in the six lowest builds (0.31.1-r0 to 0.31.1-r5) and v1.43.0 or later in every build from 0.31.1-r6 on. In the six builds at v1.40.0 neither program contains the hostIDReaderBSD name or the smbios.system.uuid argument it passes to kenv, while both contain hostIDReaderLinux, so the linker left the vulnerable BSD reader out. Positive control: a test program calling resource.New with resource.WithHostID against otel/sdk v1.40.0, built with go1.26.11, -trimpath and -ldflags=-s -w, contains hostIDReaderBSD (2 matching lines) and smbios.system.uuid (1) when built for GOOS=freebsd and neither when built for GOOS=linux, where hostIDReaderLinux appears (2). Because the builds that carry the affected module never link the vulnerable code and every later build carries the fixed module, the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -523,9 +520,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0 (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426). Inspected every published build of the alertmanager package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 through 0.35.0-r2 (there is no 0.33.1-r4), on both x86_64 and aarch64, 72 packages, each verified against the repository index checksum. The payload of every package is two files, usr/bin/alertmanager and usr/bin/amtool: statically linked Go programs (no ELF interpreter) built for GOOS=linux with CGO_ENABLED=0. The function names the Go linker records in each binary (its function-name table) were searched, leaving out the standard library's own copies under vendor/golang.org/x/. The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id.go), and that reader is selected only by sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris (https://github.com/open-telemetry/opentelemetry-go/blob/v1.40.0/sdk/resource/host_id_bsd.go); on Linux the reader that reads /etc/machine-id is used. go.opentelemetry.io/otel/sdk is v1.40.0 in 0.31.1-r0 to 0.31.1-r5 and v1.43.0 or later from 0.31.1-r6. resource.New is linked into alertmanager, but no binary in any build contains the kenv command name, the smbios.system.uuid argument or the hostIDReaderBSD name. Positive control: the same search finds hostIDReaderLinux and the /etc/machine-id path in every binary. hostIDReaderBSD.read is defined in a file that is compiled on every platform, but on Linux nothing selects that reader, so the Go linker leaves it out: the vulnerable code is not present in any binary of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager listed in the Alpine 3.23 index of the DHI Alpine repository: all 39 builds, 0.31.1-r0 to 0.35.1-r2, for x86_64 and aarch64 (78 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.40.0 in the six lowest builds (0.31.1-r0 to 0.31.1-r5) and v1.43.0 or later in every build from 0.31.1-r6 on. In the six builds at v1.40.0 neither program contains the hostIDReaderBSD name or the smbios.system.uuid argument it passes to kenv, while both contain hostIDReaderLinux, so the linker left the vulnerable BSD reader out. Positive control: a test program calling resource.New with resource.WithHostID against otel/sdk v1.40.0, built with go1.26.11, -trimpath and -ldflags=-s -w, contains hostIDReaderBSD (2 matching lines) and smbios.system.uuid (1) when built for GOOS=freebsd and neither when built for GOOS=linux, where hostIDReaderLinux appears (2). Because the builds that carry the affected module never link the vulnerable code and every later build carries the fixed module, the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -7282,6 +7278,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -7377,6 +7376,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.23"
@@ -7475,6 +7477,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -7569,6 +7574,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.23"
@@ -7696,11 +7704,13 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, GO-2026-5426): the OpenTelemetry Go SDK's host ID resource detector runs the kenv command by bare name, found through PATH, so on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris a local attacker who controls PATH can run their own program in its place. It affects go.opentelemetry.io/otel/sdk 1.15.0 to 1.42.0 and is fixed in 1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. The resource package source of go.opentelemetry.io/otel/sdk v1.40.0 is at https://github.com/open-telemetry/opentelemetry-go/tree/sdk/v1.40.0/sdk/resource and v1.43.0, v1.44.0, v1.46.0 and v1.47.0 use the same build constraints: the host ID reader that calls kenv, hostIDReaderBSD, is installed only by host_id_bsd.go, which is built only for DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris, and the command helper it uses is in host_id_exec.go, built only for Darwin, the BSDs and Solaris; a Linux build installs hostIDReaderLinux from host_id_linux.go, which reads /etc/machine-id or /var/lib/dbus/machine-id and starts no command. We read every published metrics-server-dev package in the DHI Alpine 3.23 repository: 29 builds, 0.8.1-r0 to 0.9.1-r2, each for x86_64 and aarch64, each verified against its index checksum. Each package installs a single file, /usr/bin/metrics-server, a statically linked Go program built with CGO_ENABLED=0 and GOOS=linux; its Go build information, its Go function table and a raw byte search were read in every build. 0.8.1-r0 to 0.8.1-r6 contain go.opentelemetry.io/otel/sdk v1.40.0, inside the advisory's range, and 0.8.1-r7 and every later build contain v1.43.0 to v1.47.0, which carry the fix. In every build the function table lists (*hostIDReaderLinux).read among the go.opentelemetry.io/otel/sdk/resource functions, but no hostIDReaderBSD or hostIDReaderDarwin method and no execCommand helper, and no build contains the byte string kenv or hostIDReaderBSD, while runtime.main is in every function table. No build has resource.New, the entry point the Go vulnerability database lists for this advisory, in its function table. The kenv code path is not in any published build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-dev owner for Alpine 3.23 is the metrics-server-dev package, whose APKINDEX origin is metrics-server; that origin family is the metrics-server and metrics-server-dev packages, and both were read, with the same results. Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-dev in the DHI Alpine 3.23 package index as of 03:48 UTC: 0.8.1-r0 through 0.9.1-r3 on x86_64 (30 builds) and 0.8.1-r0 through 0.9.1-r2 on aarch64 (29 builds); the newest, 0.9.1-r3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the builds 0.8.1-r0 through 0.8.1-r6 carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.25.7 (0.8.1-r0), go1.26.1 (0.8.1-r1 to r4) and go1.26.2 (0.8.1-r5 and r6)), and every later build read carries v1.43.0 or newer, starting with 0.8.1-r7. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -7796,11 +7806,13 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips-dev@0.9.1-r3?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, GO-2026-5426): the OpenTelemetry Go SDK's host ID resource detector runs the kenv command by bare name, found through PATH, so on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris a local attacker who controls PATH can run their own program in its place. It affects go.opentelemetry.io/otel/sdk 1.15.0 to 1.42.0 and is fixed in 1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. The resource package source of go.opentelemetry.io/otel/sdk v1.40.0 is at https://github.com/open-telemetry/opentelemetry-go/tree/sdk/v1.40.0/sdk/resource and v1.43.0, v1.44.0, v1.46.0 and v1.47.0 use the same build constraints: the host ID reader that calls kenv, hostIDReaderBSD, is installed only by host_id_bsd.go, which is built only for DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris, and the command helper it uses is in host_id_exec.go, built only for Darwin, the BSDs and Solaris; a Linux build installs hostIDReaderLinux from host_id_linux.go, which reads /etc/machine-id or /var/lib/dbus/machine-id and starts no command. We read every published metrics-server-fips-dev package in the DHI Alpine 3.23 security repository, where the FIPS packages are published: 29 builds, 0.8.1-r0 to 0.9.1-r2, each for x86_64 and aarch64, each verified against its index checksum. Each package installs a single file, /usr/bin/metrics-server, a statically linked Go program built with CGO_ENABLED=0 and GOOS=linux; its Go build information, its Go function table and a raw byte search were read in every build. 0.8.1-r0 to 0.8.1-r6 contain go.opentelemetry.io/otel/sdk v1.40.0, inside the advisory's range, and 0.8.1-r7 and every later build contain v1.43.0 to v1.47.0, which carry the fix. In every build the function table lists (*hostIDReaderLinux).read among the go.opentelemetry.io/otel/sdk/resource functions, but no hostIDReaderBSD or hostIDReaderDarwin method and no execCommand helper, and no build contains the byte string kenv or hostIDReaderBSD, while runtime.main is in every function table. No build has resource.New, the entry point the Go vulnerability database lists for this advisory, in its function table. The kenv code path is not in any published build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-fips-dev owner for Alpine 3.23 is the metrics-server-fips-dev package, whose APKINDEX origin is metrics-server-fips; that origin family is the metrics-server-fips and metrics-server-fips-dev packages, and both were read, with the same results. Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-fips-dev in the DHI Alpine 3.23 package index as of 03:48 UTC: 0.8.1-r0 through 0.9.1-r3 on x86_64 (30 builds) and 0.8.1-r0 through 0.9.1-r2 on aarch64 (29 builds); the newest, 0.9.1-r3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the builds 0.8.1-r0 through 0.8.1-r6 carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.25.7 (0.8.1-r0), go1.26.1 (0.8.1-r1 to r4) and go1.26.2 (0.8.1-r5 and r6)), and every later build read carries v1.43.0 or newer, starting with 0.8.1-r7. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -7896,11 +7908,13 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server-fips@0.9.1-r3?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, GO-2026-5426): the OpenTelemetry Go SDK's host ID resource detector runs the kenv command by bare name, found through PATH, so on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris a local attacker who controls PATH can run their own program in its place. It affects go.opentelemetry.io/otel/sdk 1.15.0 to 1.42.0 and is fixed in 1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. The resource package source of go.opentelemetry.io/otel/sdk v1.40.0 is at https://github.com/open-telemetry/opentelemetry-go/tree/sdk/v1.40.0/sdk/resource and v1.43.0, v1.44.0, v1.46.0 and v1.47.0 use the same build constraints: the host ID reader that calls kenv, hostIDReaderBSD, is installed only by host_id_bsd.go, which is built only for DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris, and the command helper it uses is in host_id_exec.go, built only for Darwin, the BSDs and Solaris; a Linux build installs hostIDReaderLinux from host_id_linux.go, which reads /etc/machine-id or /var/lib/dbus/machine-id and starts no command. We read every published metrics-server-fips package in the DHI Alpine 3.23 security repository, where the FIPS packages are published: 29 builds, 0.8.1-r0 to 0.9.1-r2, each for x86_64 and aarch64, each verified against its index checksum. Each package installs a single file, /usr/bin/metrics-server, a statically linked Go program built with CGO_ENABLED=0 and GOOS=linux; its Go build information, its Go function table and a raw byte search were read in every build. 0.8.1-r0 to 0.8.1-r6 contain go.opentelemetry.io/otel/sdk v1.40.0, inside the advisory's range, and 0.8.1-r7 and every later build contain v1.43.0 to v1.47.0, which carry the fix. In every build the function table lists (*hostIDReaderLinux).read among the go.opentelemetry.io/otel/sdk/resource functions, but no hostIDReaderBSD or hostIDReaderDarwin method and no execCommand helper, and no build contains the byte string kenv or hostIDReaderBSD, while runtime.main is in every function table. No build has resource.New, the entry point the Go vulnerability database lists for this advisory, in its function table. The kenv code path is not in any published build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-fips owner for Alpine 3.23 covers its APKINDEX origin family, the metrics-server-fips and metrics-server-fips-dev packages (the metrics-server-fips-dev stanzas give metrics-server-fips as their origin); both were read, with the same results. Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-fips in the DHI Alpine 3.23 package index as of 03:48 UTC: 0.8.1-r0 through 0.9.1-r3 on x86_64 (30 builds) and 0.8.1-r0 through 0.9.1-r2 on aarch64 (29 builds); the newest, 0.9.1-r3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the builds 0.8.1-r0 through 0.8.1-r6 carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.25.7 (0.8.1-r0), go1.26.1 (0.8.1-r1 to r4) and go1.26.2 (0.8.1-r5 and r6)), and every later build read carries v1.43.0 or newer, starting with 0.8.1-r7. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -7996,11 +8010,13 @@
         },
         {
           "@id": "pkg:apk/dhi/metrics-server@0.9.1-r2?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/metrics-server@0.9.1-r3?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, GO-2026-5426): the OpenTelemetry Go SDK's host ID resource detector runs the kenv command by bare name, found through PATH, so on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris a local attacker who controls PATH can run their own program in its place. It affects go.opentelemetry.io/otel/sdk 1.15.0 to 1.42.0 and is fixed in 1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. The resource package source of go.opentelemetry.io/otel/sdk v1.40.0 is at https://github.com/open-telemetry/opentelemetry-go/tree/sdk/v1.40.0/sdk/resource and v1.43.0, v1.44.0, v1.46.0 and v1.47.0 use the same build constraints: the host ID reader that calls kenv, hostIDReaderBSD, is installed only by host_id_bsd.go, which is built only for DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris, and the command helper it uses is in host_id_exec.go, built only for Darwin, the BSDs and Solaris; a Linux build installs hostIDReaderLinux from host_id_linux.go, which reads /etc/machine-id or /var/lib/dbus/machine-id and starts no command. We read every published metrics-server package in the DHI Alpine 3.23 repository: 29 builds, 0.8.1-r0 to 0.9.1-r2, each for x86_64 and aarch64, each verified against its index checksum. Each package installs a single file, /usr/bin/metrics-server, a statically linked Go program built with CGO_ENABLED=0 and GOOS=linux; its Go build information, its Go function table and a raw byte search were read in every build. 0.8.1-r0 to 0.8.1-r6 contain go.opentelemetry.io/otel/sdk v1.40.0, inside the advisory's range, and 0.8.1-r7 and every later build contain v1.43.0 to v1.47.0, which carry the fix. In every build the function table lists (*hostIDReaderLinux).read among the go.opentelemetry.io/otel/sdk/resource functions, but no hostIDReaderBSD or hostIDReaderDarwin method and no execCommand helper, and no build contains the byte string kenv or hostIDReaderBSD, while runtime.main is in every function table. No build has resource.New, the entry point the Go vulnerability database lists for this advisory, in its function table. The kenv code path is not in any published build."
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server owner for Alpine 3.23 covers its APKINDEX origin family, the metrics-server and metrics-server-dev packages (the metrics-server-dev stanzas give metrics-server as their origin); both were read, with the same results. Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server in the DHI Alpine 3.23 package index as of 03:48 UTC: 0.8.1-r0 through 0.9.1-r3 on x86_64 (30 builds) and 0.8.1-r0 through 0.9.1-r2 on aarch64 (29 builds); the newest, 0.9.1-r3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the builds 0.8.1-r0 through 0.8.1-r6 carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.25.7 (0.8.1-r0), go1.26.1 (0.8.1-r1 to r4) and go1.26.2 (0.8.1-r5 and r6)), and every later build read carries v1.43.0 or newer, starting with 0.8.1-r7. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -8182,6 +8198,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -8253,6 +8272,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -8327,6 +8349,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -8398,6 +8423,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -8472,6 +8500,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -8543,6 +8574,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -8617,6 +8651,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -8688,6 +8725,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -9578,6 +9618,9 @@
           "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/trufflehog-fips@3.100.1-r2?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/trufflehog-fips@3.93.4-r0?distro=dhi-3.23"
         },
         {
@@ -9773,6 +9816,9 @@
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.100.1-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/trufflehog@3.100.1-r2?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/trufflehog@3.93.4-r0?distro=dhi-3.23"
@@ -10062,7 +10108,8 @@
           "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-dev listed in the trixie index of the DHI Debian repository: all 33 builds, 0.31.1-6 to 0.35.1-2, for amd64 and arm64 (66 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.43.0 or later in every build, including the lowest, and no program contains the hostIDReaderBSD name. Every published build already carries the fixed module, so the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -10172,7 +10219,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-fips-dev listed in the trixie index of the DHI Debian security repository: all 33 builds, 0.31.1-6 to 0.35.1-2, for amd64 and arm64 (66 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.43.0 or later in every build, including the lowest, and no program contains the hostIDReaderBSD name. Every published build already carries the fixed module, so the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -10282,7 +10330,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager-fips listed in the trixie index of the DHI Debian security repository: all 33 builds, 0.31.1-6 to 0.35.1-2, for amd64 and arm64 (66 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.43.0 or later in every build, including the lowest, and no program contains the hostIDReaderBSD name. Every published build already carries the fixed module, so the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -10392,7 +10441,8 @@
           "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GO-2026-5426, GHSA-hfvc-g4fc-pqhx): on BSD and Solaris, the host ID reader in go.opentelemetry.io/otel/sdk/resource runs the kenv command by bare name, so a manipulated PATH can run another program. It affects go.opentelemetry.io/otel/sdk v1.15.0 through v1.42.0 and is fixed in v1.43.0, which calls kenv by absolute path (https://github.com/advisories/GHSA-hfvc-g4fc-pqhx, https://pkg.go.dev/vuln/GO-2026-5426, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0). The kenv call is in hostIDReaderBSD.read (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id.go), and only sdk/resource/host_id_bsd.go, whose build constraint is dragonfly || freebsd || netbsd || openbsd || solaris, selects that reader (https://github.com/open-telemetry/opentelemetry-go/blob/v1.42.0/sdk/resource/host_id_bsd.go); on Linux the /etc/machine-id reader is used. On 2026-12-08 we downloaded and read every published build of alertmanager listed in the trixie index of the DHI Debian repository: all 33 builds, 0.31.1-6 to 0.35.1-2, for amd64 and arm64 (66 packages). Each package holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool, built for GOOS=linux; they belong to the alertmanager source family (alertmanager, alertmanager-dev, alertmanager-fips, alertmanager-fips-dev). Their Go build information records go.opentelemetry.io/otel/sdk v1.43.0 or later in every build, including the lowest, and no program contains the hostIDReaderBSD name. Every published build already carries the fixed module, so the owner is recorded as fixed from its lowest published build."
     },
     {
       "vulnerability": {
@@ -14073,6 +14123,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-1?distro=dhi-13"
         },
         {
@@ -14153,6 +14206,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-1?distro=dhi-13"
@@ -14236,6 +14292,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-1?distro=dhi-13"
         },
         {
@@ -14315,6 +14374,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-1?distro=dhi-13"
@@ -14424,9 +14486,13 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-dev@0.9.1-3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-dev owner for Debian 13 is the metrics-server-dev binary package (Source: metrics-server, which also builds metrics-server). Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-dev in the DHI Debian 13 package index as of 03:48 UTC: 0.8.1-6 through 0.9.1-3 on amd64 (24 builds) and 0.8.1-6 through 0.9.1-2 on arm64 (23 builds); the newest, 0.9.1-3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the 0.8.1-6 builds carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.26.2), and every later build read carries v1.43.0 or newer, starting with revision 7 of 0.8.1. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -14504,9 +14570,13 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips-dev@0.9.1-3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-fips-dev owner for Debian 13 is the metrics-server-fips-dev binary package (Source: metrics-server-fips, which also builds metrics-server-fips). Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-fips-dev in the DHI Debian 13 package index as of 03:48 UTC: 0.8.1-6 through 0.9.1-3 on amd64 (24 builds) and 0.8.1-6 through 0.9.1-2 on arm64 (23 builds); the newest, 0.9.1-3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the 0.8.1-6 builds carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.26.2), and every later build read carries v1.43.0 or newer, starting with revision 7 of 0.8.1. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -14584,9 +14654,13 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server-fips@0.9.1-3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server-fips owner for Debian 13 is the metrics-server-fips binary package (Source: metrics-server-fips, which also builds metrics-server-fips-dev). Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server-fips in the DHI Debian 13 package index as of 03:48 UTC: 0.8.1-6 through 0.9.1-3 on amd64 (24 builds) and 0.8.1-6 through 0.9.1-2 on arm64 (23 builds); the newest, 0.9.1-3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the 0.8.1-6 builds carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.26.2), and every later build read carries v1.43.0 or newer, starting with revision 7 of 0.8.1. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -14664,9 +14738,13 @@
         },
         {
           "@id": "pkg:deb/dhi/metrics-server@0.9.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/metrics-server@0.9.1-3?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-39883 (GHSA-hfvc-g4fc-pqhx, https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-hfvc-g4fc-pqhx) is a PATH-hijacking flaw in the WithHostID resource detector of go.opentelemetry.io/otel/sdk 1.15.0 through 1.42.0: on DragonFly BSD, FreeBSD, NetBSD, OpenBSD and Solaris the BSD host-ID reader, resource.(*hostIDReaderBSD).read in sdk/resource/host_id.go, runs the kenv command by bare name when /etc/hostid is missing, so a binary named kenv placed earlier in PATH runs with the application's privileges. Only the BSD reader is affected. The reader is installed only by sdk/resource/host_id_bsd.go, whose build constraint is 'dragonfly || freebsd || netbsd || openbsd || solaris'. Linux programs use the Linux reader, which reads /etc/machine-id and runs no command. Upstream fixed it in go.opentelemetry.io/otel/sdk 1.43.0 by calling /bin/kenv by absolute path (pull request https://github.com/open-telemetry/opentelemetry-go/pull/8113, listed in the v1.43.0 release notes, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0; host_id.go at sdk/v1.43.0 runs /bin/kenv). The DHI metrics-server owner for Debian 13 is the metrics-server binary package (Source: metrics-server, which also builds metrics-server-dev). Each package holds one file, usr/bin/metrics-server, a Linux Go program (the Kubernetes metrics-server). On 2026-12-09 we read every published build of metrics-server in the DHI Debian 13 package index as of 03:48 UTC: 0.8.1-6 through 0.9.1-3 on amd64 (24 builds) and 0.8.1-6 through 0.9.1-2 on arm64 (23 builds); the newest, 0.9.1-3, carries go.opentelemetry.io/otel/sdk v1.48.0. In the Go build information, the 0.8.1-6 builds carry go.opentelemetry.io/otel/sdk v1.40.0 (built with go1.26.2), and every later build read carries v1.43.0 or newer, starting with revision 7 of 0.8.1. In every build read, searching usr/bin/metrics-server finds resource.(*hostIDReaderBSD).read 0 times and the kenv argument string smbios.system.uuid 0 times. resource.(*hostIDReaderLinux).read is present, so the host-ID detector is linked with only its Linux reader. The Go linker drops the BSD reader because no Linux build installs it. As a positive control, a stripped Go 1.26.11 program built against go.opentelemetry.io/otel/sdk v1.40.0 that calls resource.New with resource.WithHostID() contains the function name resource.(*hostIDReaderBSD).read once and the kenv argument string smbios.system.uuid once when built for FreeBSD, and neither (0 and 0) when built for Linux, where it contains resource.(*hostIDReaderLinux).read instead. The builds with an affected sdk version never contained the vulnerable code, and every later build carries the fixed version, so the decision is FIXED from the lowest published build of this owner."
     },
     {
       "vulnerability": {
@@ -14793,6 +14871,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -14867,6 +14948,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -14941,6 +15025,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -15015,6 +15102,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"

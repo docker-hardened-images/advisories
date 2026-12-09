@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-14T02:01:31Z",
-  "last_updated": "2026-12-08T22:24:59Z",
-  "version": 81,
+  "last_updated": "2026-12-09T04:43:25Z",
+  "version": 82,
   "statements": [
     {
       "vulnerability": {
@@ -3195,7 +3195,9 @@
           "@id": "pkg:deb/dhi/miniconda3-26@26.7.1-1-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "GHSA-6pp4-4cxf-xf88 (CVE-2026-145181, RUSTSEC-2026-0538) affects the Rust crate quinn-udp before 0.5.16 and from 0.6.0 before 0.6.3. On targets that read one datagram per recvmsg call, the receive loop prepared its message header only once and checked the MSG_TRUNC flag before the result of recvmsg, so after a truncated datagram a following EAGAIN kept the loop spinning instead of returning WouldBlock. The advisory names those targets as Apple platforms without the fast-apple-datapath feature, OpenBSD, NetBSD, Solaris and illumos (from 0.6 also DragonFly BSD, Redox and GNU/Hurd), and states that Linux, Android, FreeBSD and Windows use other receive paths and are not affected: https://github.com/quinn-rs/quinn/security/advisories/GHSA-6pp4-4cxf-xf88, https://rustsec.org/advisories/RUSTSEC-2026-0538.html. The fix on the 0.5 line, https://github.com/quinn-rs/quinn/commit/6862d3dcc9a9333fc4160481b3e5e5d154d4dd36 (released in quinn-udp 0.5.16), changes only quinn-udp/src/unix.rs: it moves the single-datagram receive loop into a new recv_single function that rebuilds the message header before every recvmsg call and checks the recvmsg result before the MSG_TRUNC flag, and adds two tests for it. The DHI Debian 13 index, read on 2026-12-09, lists two miniconda3-26 builds, 26.7.1-1-0 and 26.7.1-1-1, for amd64 and arm64, and these four packages are the whole miniconda3-26 family in that index. We unpacked all four packages. In each, opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so (conda-forge py-rattler 0.28.1, the linux-64 build on amd64 and the linux-aarch64 build on arm64, byte-identical in both builds per architecture) lists quinn-udp 0.5.15, an affected version, in its cargo-auditable crate list, used by quinn 0.11.11 through reqwest 0.13.5. That file is a Linux ELF shared object for x86-64 or AArch64; the GNU C Library entries in its NEEDED list are libc.so.6, libm.so.6, libpthread.so.0, libdl.so.2 and, on amd64 only, librt.so.1, with ld-linux-x86-64.so.2 or ld-linux-aarch64.so.1. In the quinn-udp 0.5.15 source published on crates.io, src/unix.rs compiles the vulnerable recvmsg loop only under #[cfg(any(target_os = \"openbsd\", target_os = \"netbsd\", solarish, apple_slow))]. For Linux it compiles a different recv function, under #[cfg(not(any(apple, target_os = \"openbsd\", target_os = \"netbsd\", solarish)))], which reads datagrams in batches with recvmmsg and returns any error other than an interrupted call. Because these packages were built for Linux, the compiler left the vulnerable function out of quinn-udp, and no configuration or input of the shipped software can reach it."
     },
     {
       "vulnerability": {
