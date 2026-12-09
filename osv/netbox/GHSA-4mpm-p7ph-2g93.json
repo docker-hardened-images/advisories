@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-08T22:38:23Z",
+  "published": "2026-12-08T22:38:23Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4mpm-p7ph-2g93",
+  "details": "### Summary\r\n\r\nObject permissions are not fully enforced on related objects that a REST API write, CSV import, or GraphQL filter references by attribute. An authenticated user with limited permissions can read data they are not permitted to view, including credentials. Fixed in NetBox v4.7.7.\r\n\r\n### Details\r\n\r\nNetBox restricts the objects a request reads or writes to those the user may view. It did not apply the same restriction to every related object that an attribute reference or filter reaches.\r\n\r\nAffected areas:\r\n\r\n- REST API writes that reference a related object by its attributes. The `add_tags` and `remove_tags` fields (NetBox v4.6.0 and later) apply no view restriction, so a user who can add or change any taggable object needs no view permission at all.\r\n- CSV bulk import column headers that reference a related object by attribute.\r\n- GraphQL filters on related objects (NetBox v4.3.0 and later).\r\n\r\nNetBox v4.7.7 restricts every related object that an attribute reference or filter reaches to objects the user may view, and only fields returned by the REST API may be compared. After upgrading, users may notice these changes:\r\n\r\n- REST API references, CSV import headers and GraphQL filters that pass through a related object now require view permission on it.\r\n- `{\"pk\": n}` now behaves exactly like `{\"id\": n}`.\r\n- Errors in `add_tags` and `remove_tags` references return 400 instead of 500.\r\n- Plugin CSV import forms that use a plain `ModelChoiceField` no longer accept lookups across relations in column headers.\r\n- GraphQL tree filters such as `region_id` ignore nodes the user cannot view.\r\n- CSV import of rack types and module types reports invalid `manufacturer` and `profile` values with different error messages, and some values that previously caused a server error now return a validation error.\r\n\r\nOnly the upgrade fixes the issue. Until then, the following reduce potential exposure:\r\n\r\n- Replace legacy (v1) API tokens with v2 tokens and revoke the v1 tokens.\r\n- Limit add and change permissions to trusted users.\r\n- Set `GRAPHQL_ENABLED = False` if you don't use GraphQL.\r\n- Enforce strong passwords for local accounts.\r\n\r\n\r\n### Proof of concept\r\n\r\nReproduction steps are withheld to protect installations that have not yet upgraded. The maintainers hold a working reproduction, and the regression tests in NetBox v4.7.7 cover each affected area.\r\n\r\n### Impact\r\n\r\nPotential authorization bypass that could lead to disclosure of certain data, and to privilege escalation where a privileged account holds a legacy (v1) API token or an OAuth token. Reachable data may include password hashes, API tokens, OAuth tokens, data source credentials, user details, and objects hidden by object permissions.\r\n\r\nNetBox installations from v2.6.0 through v4.7.6 that grant users limited permissions are potentially affected. Through the REST API or CSV import, an installation is exposed when a user can add or change an object that references a related object and can view one object of the related type. From NetBox v4.6.0, permission to add or change any taggable object is enough. Through GraphQL (NetBox v4.3.0 and later), view permission on one object of the queried type is enough. Releases before v4.7.7 will not receive a fix.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "netbox",
+        "purl": "pkg:dhi/netbox"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.6.0"
+            },
+            {
+              "fixed": "4.7.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "pip",
+        "source_package": "netbox"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/netbox-community/netbox/security/advisories/GHSA-4mpm-p7ph-2g93"
+    }
+  ]
+}
