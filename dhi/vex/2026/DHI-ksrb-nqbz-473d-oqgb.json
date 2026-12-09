@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T20:54:32Z",
-  "last_updated": "2026-12-08T19:39:25Z",
-  "version": 388,
+  "last_updated": "2026-12-09T03:03:06Z",
+  "version": 393,
   "statements": [
     {
       "vulnerability": {
@@ -1301,6 +1301,9 @@
         },
         {
           "@id": "pkg:deb/dhi/apigee-microgateway@3.3.13-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/apigee-microgateway@3.3.13-3?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -8501,7 +8504,9 @@
           "@id": "pkg:deb/dhi/cephcsi-dev@3.18.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 is a report against the GNU C Library (glibc): the first time a thread started with pthread_create calls malloc, glibc's malloc maps a separate heap for that thread's arena and aligns its address to the maximum heap size (64 MiB by default on 64-bit systems), so the heaps of such threads have fewer random address bits than other mapped memory and are easier to guess, which weakens address space layout randomisation (ASLR) for the memory those threads allocate. glibc's maintainers flagged the report security- as a request for hardening, stating that an ASLR bypass is not itself a vulnerability; the report is still open and unconfirmed, and no fix has been released: the alignment is still in malloc/arena.c (alloc_new_heap) in glibc 2.41 and on glibc's development branch (https://sourceware.org/bugzilla/show_bug.cgi?id=22853). Debian lists glibc as vulnerable in bookworm, trixie, forky and sid, with no fix and urgency unimportant, and notes that upstream does not treat it as a security issue (https://security-tracker.debian.org/tracker/CVE-2019-1010025). This owner does not contain glibc's malloc or thread-creation code. Scope: every cephcsi-dev package (built from the cephcsi source) in the DHI Debian repository on 2026-12-07: 38 revisions, 3.17.0-1 to 3.18.2-21, on each of amd64 and arm64 (76 .deb files, each checked against its index checksum and unpacked); no debug-symbol packages are published for this source. Each package holds one file, /usr/bin/cephcsi, a Go program built with cgo (its Go build information records CGO_ENABLED=1) and dynamically linked: its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64) and its NEEDED entries are librbd.so.1, librados.so.2, libcephfs.so.2 and libc.so.6. No package contains libc.so.6, the dynamic loader or a static archive. The program carries the small crt1.o, crti.o and crtn.o startup objects of the glibc it was linked against, whose _start hands control to __libc_start_main; they hold none of the malloc arena code this CVE is about. In every program neither the symbol table nor the dynamic symbol table defines pthread_create, malloc, calloc, realloc, free, __libc_malloc or __libc_free; the dynamic symbol table imports pthread_create, malloc, calloc and free, and the program's version references bind each of them to libc.so.6; and a byte search finds neither of the strings 'GNU C Library' and 'malloc(): corrupted top size' (one of malloc's own error messages). The same byte search finds both strings in libc.so.6 from the current DHI rebuild of Debian's libc6 2.41-12+deb13u5 on both architectures, whose dynamic symbol table defines all seven of those functions, and finds runtime.main in every cephcsi program. The heaps that malloc maps for the threads the program starts are created at run time by that libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -8626,7 +8631,9 @@
           "@id": "pkg:deb/dhi/cephcsi-fips-dev@3.18.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the cephcsi-fips-dev packages are built from package/main/ceph-csi/debian-13/.ceph-csi.inc.yaml and package/main/ceph-csi/debian-13/3.yaml with the same VERSION, REL counter and source ref as the cephcsi and cephcsi-dev packages, from one build entry whose two-item matrix expands into one build per variant, each running the same go/bump step with the same dependency floors and the same pinned golang toolchain; module versions do not matter to this glibc CVE. CVE-2019-1010025 is a report against the GNU C Library (glibc): the first time a thread started with pthread_create calls malloc, glibc's malloc maps a separate heap for that thread's arena and aligns its address to the maximum heap size (64 MiB by default on 64-bit systems), so the heaps of such threads have fewer random address bits than other mapped memory and are easier to guess, which weakens address space layout randomisation (ASLR) for the memory those threads allocate. glibc's maintainers flagged the report security- as a request for hardening, stating that an ASLR bypass is not itself a vulnerability; the report is still open and unconfirmed, and no fix has been released: the alignment is still in malloc/arena.c (alloc_new_heap) in glibc 2.41 and on glibc's development branch (https://sourceware.org/bugzilla/show_bug.cgi?id=22853). Debian lists glibc as vulnerable in bookworm, trixie, forky and sid, with no fix and urgency unimportant, and notes that upstream does not treat it as a security issue (https://security-tracker.debian.org/tracker/CVE-2019-1010025). Checked from that build definition: (1) one build entry produces both the cephcsi and the cephcsi-fips packages from the same ceph-csi release tag, each build running the same Go dependency step with the same floors; (2) both variants take that definition's VERSION and REL, so they publish the same version strings; (3) the FIPS variant differs only in the fips option passed to its two Go build steps (Go's FIPS 140-3 cryptographic module), an enterprise entitlement and the -fips package-name suffix (the matrix also declares a godebug value for the FIPS entry, which no build step uses), and both variants are built with cgo against the same glibc development headers; the code this CVE is about is glibc's malloc, which the FIPS recipe neither replaces nor reconfigures. This owner does not contain glibc's malloc or thread-creation code. Every cephcsi and cephcsi-dev package in the DHI Debian repository on 2026-12-08 (38 revisions each, 3.17.0-1 to 3.18.2-21, on each of amd64 and arm64, each checked against its index checksum and unpacked) holds one file, /usr/bin/cephcsi, a Go program built with cgo and dynamically linked: its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64) and its NEEDED entries are librbd.so.1, librados.so.2, libcephfs.so.2 and libc.so.6. None of those packages contains libc.so.6, the dynamic loader or a static archive. The program carries the small crt1.o, crti.o and crtn.o startup objects of the glibc it was linked against, whose _start hands control to __libc_start_main; they hold none of the malloc arena code this CVE is about. In every program neither the symbol table nor the dynamic symbol table defines pthread_create, malloc, calloc, realloc, free, __libc_malloc or __libc_free; the dynamic symbol table imports pthread_create, malloc, calloc and free, and the program's version references bind each of them to libc.so.6; and a byte search finds neither of the strings 'GNU C Library' and 'malloc(): corrupted top size' (one of malloc's own error messages). The same byte search finds both strings in libc.so.6 from the current DHI rebuild of Debian's libc6 2.41-12+deb13u5 on both architectures, whose dynamic symbol table defines all seven of those functions, and finds runtime.main in every cephcsi program. The heaps that malloc maps for the threads the program starts are created at run time by that libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -8751,7 +8758,9 @@
           "@id": "pkg:deb/dhi/cephcsi-fips@3.18.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Decided by inference, not by a per-build read: the cephcsi-fips packages are built from package/main/ceph-csi/debian-13/.ceph-csi.inc.yaml and package/main/ceph-csi/debian-13/3.yaml with the same VERSION, REL counter and source ref as the cephcsi and cephcsi-dev packages, from one build entry whose two-item matrix expands into one build per variant, each running the same go/bump step with the same dependency floors and the same pinned golang toolchain; module versions do not matter to this glibc CVE. CVE-2019-1010025 is a report against the GNU C Library (glibc): the first time a thread started with pthread_create calls malloc, glibc's malloc maps a separate heap for that thread's arena and aligns its address to the maximum heap size (64 MiB by default on 64-bit systems), so the heaps of such threads have fewer random address bits than other mapped memory and are easier to guess, which weakens address space layout randomisation (ASLR) for the memory those threads allocate. glibc's maintainers flagged the report security- as a request for hardening, stating that an ASLR bypass is not itself a vulnerability; the report is still open and unconfirmed, and no fix has been released: the alignment is still in malloc/arena.c (alloc_new_heap) in glibc 2.41 and on glibc's development branch (https://sourceware.org/bugzilla/show_bug.cgi?id=22853). Debian lists glibc as vulnerable in bookworm, trixie, forky and sid, with no fix and urgency unimportant, and notes that upstream does not treat it as a security issue (https://security-tracker.debian.org/tracker/CVE-2019-1010025). Checked from that build definition: (1) one build entry produces both the cephcsi and the cephcsi-fips packages from the same ceph-csi release tag, each build running the same Go dependency step with the same floors; (2) both variants take that definition's VERSION and REL, so they publish the same version strings; (3) the FIPS variant differs only in the fips option passed to its two Go build steps (Go's FIPS 140-3 cryptographic module), an enterprise entitlement and the -fips package-name suffix (the matrix also declares a godebug value for the FIPS entry, which no build step uses), and both variants are built with cgo against the same glibc development headers; the code this CVE is about is glibc's malloc, which the FIPS recipe neither replaces nor reconfigures. This owner does not contain glibc's malloc or thread-creation code. Every cephcsi and cephcsi-dev package in the DHI Debian repository on 2026-12-08 (38 revisions each, 3.17.0-1 to 3.18.2-21, on each of amd64 and arm64, each checked against its index checksum and unpacked) holds one file, /usr/bin/cephcsi, a Go program built with cgo and dynamically linked: its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64) and its NEEDED entries are librbd.so.1, librados.so.2, libcephfs.so.2 and libc.so.6. None of those packages contains libc.so.6, the dynamic loader or a static archive. The program carries the small crt1.o, crti.o and crtn.o startup objects of the glibc it was linked against, whose _start hands control to __libc_start_main; they hold none of the malloc arena code this CVE is about. In every program neither the symbol table nor the dynamic symbol table defines pthread_create, malloc, calloc, realloc, free, __libc_malloc or __libc_free; the dynamic symbol table imports pthread_create, malloc, calloc and free, and the program's version references bind each of them to libc.so.6; and a byte search finds neither of the strings 'GNU C Library' and 'malloc(): corrupted top size' (one of malloc's own error messages). The same byte search finds both strings in libc.so.6 from the current DHI rebuild of Debian's libc6 2.41-12+deb13u5 on both architectures, whose dynamic symbol table defines all seven of those functions, and finds runtime.main in every cephcsi program. The heaps that malloc maps for the threads the program starts are created at run time by that libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -8876,7 +8885,9 @@
           "@id": "pkg:deb/dhi/cephcsi@3.18.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2019-1010025 is a report against the GNU C Library (glibc): the first time a thread started with pthread_create calls malloc, glibc's malloc maps a separate heap for that thread's arena and aligns its address to the maximum heap size (64 MiB by default on 64-bit systems), so the heaps of such threads have fewer random address bits than other mapped memory and are easier to guess, which weakens address space layout randomisation (ASLR) for the memory those threads allocate. glibc's maintainers flagged the report security- as a request for hardening, stating that an ASLR bypass is not itself a vulnerability; the report is still open and unconfirmed, and no fix has been released: the alignment is still in malloc/arena.c (alloc_new_heap) in glibc 2.41 and on glibc's development branch (https://sourceware.org/bugzilla/show_bug.cgi?id=22853). Debian lists glibc as vulnerable in bookworm, trixie, forky and sid, with no fix and urgency unimportant, and notes that upstream does not treat it as a security issue (https://security-tracker.debian.org/tracker/CVE-2019-1010025). This owner does not contain glibc's malloc or thread-creation code. Scope: every package built from the cephcsi source in the DHI Debian repository on 2026-12-07, the cephcsi and cephcsi-dev packages in 38 revisions each, 3.17.0-1 to 3.18.2-21, on each of amd64 and arm64 (152 .deb files, each checked against its index checksum and unpacked); no debug-symbol packages are published for this source. Each package holds one file, /usr/bin/cephcsi, a Go program built with cgo (its Go build information records CGO_ENABLED=1) and dynamically linked: its interpreter is glibc's dynamic loader (/lib64/ld-linux-x86-64.so.2 on amd64, /lib/ld-linux-aarch64.so.1 on arm64) and its NEEDED entries are librbd.so.1, librados.so.2, libcephfs.so.2 and libc.so.6. No package contains libc.so.6, the dynamic loader or a static archive. The program carries the small crt1.o, crti.o and crtn.o startup objects of the glibc it was linked against, whose _start hands control to __libc_start_main; they hold none of the malloc arena code this CVE is about. In every program neither the symbol table nor the dynamic symbol table defines pthread_create, malloc, calloc, realloc, free, __libc_malloc or __libc_free; the dynamic symbol table imports pthread_create, malloc, calloc and free, and the program's version references bind each of them to libc.so.6; and a byte search finds neither of the strings 'GNU C Library' and 'malloc(): corrupted top size' (one of malloc's own error messages). The same byte search finds both strings in libc.so.6 from the current DHI rebuild of Debian's libc6 2.41-12+deb13u5 on both architectures, whose dynamic symbol table defines all seven of those functions, and finds runtime.main in every cephcsi program. The heaps that malloc maps for the threads the program starts are created at run time by that libc.so.6. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, which every cephcsi package declares as a dependency (the cephcsi-dev packages declare no dependencies), and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
     },
     {
       "vulnerability": {
@@ -10558,6 +10569,9 @@
           "@id": "pkg:deb/dhi/clickhouse-keeper-26.8@26.8.58.3-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/clickhouse-keeper-26.8@26.8.59.11-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/clickhouse-keeper-26.8@26.8.6.5-0?distro=dhi-13"
         },
         {
@@ -10693,6 +10707,9 @@
         },
         {
           "@id": "pkg:deb/dhi/clickhouse-keeper-26.9@26.9.5.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/clickhouse-keeper-26.9@26.9.50.8-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/clickhouse-keeper-26.9@26.9.6.6-0?distro=dhi-13"
@@ -11073,6 +11090,9 @@
         },
         {
           "@id": "pkg:deb/dhi/cloud-sdk-emulators@594.0.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/cloud-sdk-emulators@595.0.0-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -11792,6 +11812,9 @@
           "@id": "pkg:deb/dhi/couchdb-3.4-fips@3.4.3-27?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/couchdb-3.4-fips@3.4.3-28?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/couchdb-3.4-fips@3.4.3-2?distro=dhi-13"
         },
         {
@@ -11995,6 +12018,9 @@
         },
         {
           "@id": "pkg:deb/dhi/couchdb-3.5-fips@3.5.3-27?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/couchdb-3.5-fips@3.5.3-28?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/couchdb-3.5-fips@3.5.3-2?distro=dhi-13"
@@ -13293,6 +13319,9 @@
         },
         {
           "@id": "pkg:deb/dhi/datahub-ingestion-locked@1.9.0.3-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/datahub-ingestion-locked@1.9.0.4-10?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -13427,6 +13456,9 @@
         },
         {
           "@id": "pkg:deb/dhi/datahub-ingestion@1.9.0.3-16?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/datahub-ingestion@1.9.0.4-16?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -16041,6 +16073,9 @@
         },
         {
           "@id": "pkg:deb/dhi/directus-12@12.7.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/directus-12@12.7.0-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -23324,6 +23359,9 @@
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-2?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/git-mcp@2026.8.31-30?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/git-mcp@2026.8.31-3?distro=dhi-13"
         },
         {
@@ -23500,6 +23538,9 @@
         },
         {
           "@id": "pkg:deb/dhi/gitlab-rails-18@18.11.15-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/gitlab-rails-18@18.11.15-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -23664,6 +23705,9 @@
         },
         {
           "@id": "pkg:deb/dhi/gitlab-rails-19@19.6.2-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/gitlab-rails-19@19.6.2-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -23867,6 +23911,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-12.4-dev@12.4.16-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-12.4-dev@12.4.17-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24016,6 +24063,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-12.4-fips-dev@12.4.16-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-12.4-fips-dev@12.4.17-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24165,6 +24215,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-12.4-fips@12.4.16-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-12.4-fips@12.4.17-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24314,6 +24367,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-12.4@12.4.16-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-12.4@12.4.17-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -24540,6 +24596,9 @@
           "@id": "pkg:deb/dhi/grafana-13.0-dev@13.0.14-7?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/grafana-13.0-dev@13.0.15-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/grafana-13.0-dev@13.0.8-0?distro=dhi-13"
         },
         {
@@ -24717,6 +24776,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.0-fips-dev@13.0.14-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.0-fips-dev@13.0.15-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.0-fips-dev@13.0.8-0?distro=dhi-13"
@@ -24898,6 +24960,9 @@
           "@id": "pkg:deb/dhi/grafana-13.0-fips@13.0.14-7?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/grafana-13.0-fips@13.0.15-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/grafana-13.0-fips@13.0.8-0?distro=dhi-13"
         },
         {
@@ -25077,6 +25142,9 @@
           "@id": "pkg:deb/dhi/grafana-13.0@13.0.14-7?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/grafana-13.0@13.0.15-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/grafana-13.0@13.0.8-0?distro=dhi-13"
         },
         {
@@ -25197,6 +25265,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.1-dev@13.1.11-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.1-dev@13.1.12-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.1-dev@13.1.5-0?distro=dhi-13"
@@ -25378,6 +25449,9 @@
           "@id": "pkg:deb/dhi/grafana-13.1-fips-dev@13.1.11-7?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/grafana-13.1-fips-dev@13.1.12-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/grafana-13.1-fips-dev@13.1.5-0?distro=dhi-13"
         },
         {
@@ -25557,6 +25631,9 @@
           "@id": "pkg:deb/dhi/grafana-13.1-fips@13.1.11-7?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/grafana-13.1-fips@13.1.12-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/grafana-13.1-fips@13.1.5-0?distro=dhi-13"
         },
         {
@@ -25734,6 +25811,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.1@13.1.11-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.1@13.1.12-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.1@13.1.5-0?distro=dhi-13"
@@ -25991,6 +26071,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.2-dev@13.2.7-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.2-dev@13.2.8-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26167,6 +26250,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.2-fips-dev@13.2.7-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.2-fips-dev@13.2.8-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26343,6 +26429,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.2-fips@13.2.7-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.2-fips@13.2.8-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26519,6 +26608,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.2@13.2.7-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.2@13.2.8-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26641,6 +26733,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.3-dev@13.3.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.3-dev@13.3.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26763,6 +26858,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.3-fips-dev@13.3.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.3-fips-dev@13.3.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -26885,6 +26983,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.3-fips@13.3.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.3-fips@13.3.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -27007,6 +27108,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grafana-13.3@13.3.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grafana-13.3@13.3.3-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -27182,6 +27286,9 @@
         },
         {
           "@id": "pkg:deb/dhi/grist@1.7.23-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/grist@1.7.23-4?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -32559,6 +32666,9 @@
           "@id": "pkg:deb/dhi/homepage@1.13.2-20?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/homepage@1.13.2-21?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/homepage@1.13.2-2?distro=dhi-13"
         },
         {
@@ -32659,6 +32769,9 @@
         },
         {
           "@id": "pkg:deb/dhi/homepage@2.9.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/homepage@2.9.1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -32777,6 +32890,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-10?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-11?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-1?distro=dhi-13"
         },
         {
@@ -32819,6 +32935,9 @@
         },
         {
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.10-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.10-11?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.10-1?distro=dhi-13"
@@ -32875,6 +32994,9 @@
         },
         {
           "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.3-11?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.3-12?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.3-1?distro=dhi-13"
@@ -33375,6 +33497,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-6@6.2.0-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-6@6.2.0-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33455,6 +33580,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-hub@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-hub@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33505,6 +33633,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-secret-sync-4-fips@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-secret-sync-4-fips@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33555,6 +33686,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-secret-sync-4@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-secret-sync-4@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33587,6 +33721,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33619,6 +33756,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-7?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33711,6 +33851,9 @@
         },
         {
           "@id": "pkg:deb/dhi/jupyterhub@5.5.5-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/jupyterhub@5.5.5-9?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -33734,6 +33877,9 @@
         },
         {
           "@id": "pkg:deb/dhi/k8s-cc-manager-0@0.4.3-12?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/k8s-cc-manager-0@0.4.3-13?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/k8s-cc-manager-0@0.4.3-1?distro=dhi-13"
@@ -34262,6 +34408,9 @@
           "@id": "pkg:deb/dhi/k8s-sidecar@2.14.3-10?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/k8s-sidecar@2.14.3-11?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/k8s-sidecar@2.14.3-1?distro=dhi-13"
         },
         {
@@ -34390,6 +34539,9 @@
         },
         {
           "@id": "pkg:deb/dhi/k8ssandra-medusa-fips@0.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/k8ssandra-medusa-fips@0.32.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -34536,6 +34688,9 @@
         },
         {
           "@id": "pkg:deb/dhi/k8ssandra-medusa@0.32.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/k8ssandra-medusa@0.32.0-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -35948,6 +36103,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kserve-storage-initializer-0@0.21.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kserve-storage-initializer-0@0.21.0-8?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37208,6 +37366,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kubeflow-pipelines-inverse-proxy-agent-2.18-fips@2.18.3-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kubeflow-pipelines-inverse-proxy-agent-2.18-fips@2.18.3-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37267,6 +37428,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kubeflow-pipelines-inverse-proxy-agent-2.18@2.18.3-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kubeflow-pipelines-inverse-proxy-agent-2.18@2.18.3-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -37371,6 +37535,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kubeflow-pipelines-metadata-writer@2.18.3-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kubeflow-pipelines-metadata-writer@2.18.3-2?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -38200,6 +38367,9 @@
         },
         {
           "@id": "pkg:deb/dhi/liquibase-5@5.0.4-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/liquibase-5@5.0.5-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -38366,6 +38536,9 @@
           "@id": "pkg:deb/dhi/litellm@1.112.3-0?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/litellm@1.112.3-1?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/litellm@1.95.0-0?distro=dhi-13"
         },
         {
@@ -38452,6 +38625,9 @@
           "@id": "pkg:deb/dhi/localstack@4.14.0-21?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/localstack@4.14.0-22?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/localstack@4.14.0-2?distro=dhi-13"
         },
         {
@@ -38530,6 +38706,9 @@
         },
         {
           "@id": "pkg:deb/dhi/locust-2@2.48.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/locust-2@2.48.0-2?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -38714,6 +38893,9 @@
           "@id": "pkg:deb/dhi/mcp-obsidian@0.2.2-34?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mcp-obsidian@0.2.2-35?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mcp-obsidian@0.2.2-3?distro=dhi-13"
         },
         {
@@ -38842,6 +39024,9 @@
         },
         {
           "@id": "pkg:deb/dhi/ml-metadata-store-server-1@1.21.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/ml-metadata-store-server-1@1.21.0-6?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -38946,6 +39131,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mlflow@3.18.0-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mlflow@3.18.0-9?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -39052,6 +39240,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.0-mongosh@8.0.38-20?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mongodb-8.0-mongosh@8.0.38-21?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.0-mongosh@8.0.38-2?distro=dhi-13"
@@ -39184,6 +39375,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.0-tools@8.0.38-20?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mongodb-8.0-tools@8.0.38-21?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mongodb-8.0-tools@8.0.38-2?distro=dhi-13"
         },
         {
@@ -39314,6 +39508,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.0@8.0.38-20?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mongodb-8.0@8.0.38-21?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mongodb-8.0@8.0.38-2?distro=dhi-13"
         },
         {
@@ -39425,6 +39622,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.3-mongosh@8.3.17-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mongodb-8.3-mongosh@8.3.17-20?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.3-mongosh@8.3.17-2?distro=dhi-13"
@@ -39551,6 +39751,9 @@
           "@id": "pkg:deb/dhi/mongodb-8.3-tools@8.3.17-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mongodb-8.3-tools@8.3.17-20?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mongodb-8.3-tools@8.3.17-2?distro=dhi-13"
         },
         {
@@ -39673,6 +39876,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.3@8.3.17-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mongodb-8.3@8.3.17-20?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mongodb-8.3@8.3.17-2?distro=dhi-13"
@@ -39927,6 +40133,9 @@
           "@id": "pkg:deb/dhi/mysql-operator-8.4@8.4.9-2.1.11-1?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/mysql-operator-8.4@8.4.9-2.1.11-20?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/mysql-operator-8.4@8.4.9-2.1.11-2?distro=dhi-13"
         },
         {
@@ -39996,6 +40205,9 @@
         },
         {
           "@id": "pkg:deb/dhi/mysql-operator-9.7@9.7.0-2.2.8-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/mysql-operator-9.7@9.7.0-2.2.8-20?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/mysql-operator-9.7@9.7.0-2.2.8-2?distro=dhi-13"
@@ -40350,6 +40562,9 @@
         },
         {
           "@id": "pkg:deb/dhi/netbox@4.7.6-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/netbox@4.7.7-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -42458,6 +42673,9 @@
           "@id": "pkg:deb/dhi/nginx-ldap-auth@0.0.5.20230304-17?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/nginx-ldap-auth@0.0.5.20230304-18?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/nginx-ldap-auth@0.0.5.20230304-1?distro=dhi-13"
         },
         {
@@ -42993,6 +43211,9 @@
           "@id": "pkg:deb/dhi/nominatim-5.3@5.3.3-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/nominatim-5.3@5.3.3-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/nominatim-5.3@5.3.3-1?distro=dhi-13"
         },
         {
@@ -43190,6 +43411,9 @@
           "@id": "pkg:deb/dhi/nvidia-container-toolkit-dev@1.20.2-20?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/nvidia-container-toolkit-dev@1.20.2-21?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/nvidia-container-toolkit-dev@1.20.2-2?distro=dhi-13"
         },
         {
@@ -43277,6 +43501,9 @@
         },
         {
           "@id": "pkg:deb/dhi/nvidia-container-toolkit@1.20.2-20?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nvidia-container-toolkit@1.20.2-21?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/nvidia-container-toolkit@1.20.2-2?distro=dhi-13"
@@ -44189,6 +44416,9 @@
         },
         {
           "@id": "pkg:deb/dhi/opentelemetry-autoinstrumentation-python-0@0.67b1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/opentelemetry-autoinstrumentation-python-0@0.67b1-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -44331,6 +44561,9 @@
         },
         {
           "@id": "pkg:deb/dhi/osv-cve-riddled@1.0.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/osv-cve-riddled@1.0.1-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -44369,6 +44602,9 @@
         },
         {
           "@id": "pkg:deb/dhi/patroni@4.1.5-17?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/patroni@4.1.5-18?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/patroni@4.1.5-1?distro=dhi-13"
@@ -44493,6 +44729,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongobridge@7.0.48-25-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongobridge@7.0.48-25-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongobridge@7.0.48-25-1?distro=dhi-13"
         },
         {
@@ -44613,6 +44852,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongos@7.0.48-25-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongos@7.0.48-25-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongos@7.0.48-25-1?distro=dhi-13"
@@ -44737,6 +44979,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongosh@7.0.48-25-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongosh@7.0.48-25-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-mongosh@7.0.48-25-1?distro=dhi-13"
         },
         {
@@ -44857,6 +45102,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-tools@7.0.48-25-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-tools@7.0.48-25-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0-tools@7.0.48-25-1?distro=dhi-13"
@@ -44981,6 +45229,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0@7.0.48-25-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-7.0@7.0.48-25-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-7.0@7.0.48-25-1?distro=dhi-13"
         },
         {
@@ -45101,6 +45352,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongobridge@8.0.38-16-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongobridge@8.0.38-16-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongobridge@8.0.38-16-1?distro=dhi-13"
@@ -45225,6 +45479,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongos@8.0.38-16-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongos@8.0.38-16-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongos@8.0.38-16-1?distro=dhi-13"
         },
         {
@@ -45345,6 +45602,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongosh@8.0.38-16-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongosh@8.0.38-16-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-mongosh@8.0.38-16-1?distro=dhi-13"
@@ -45469,6 +45729,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-tools@8.0.38-16-18?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-tools@8.0.38-16-19?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0-tools@8.0.38-16-1?distro=dhi-13"
         },
         {
@@ -45589,6 +45852,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0@8.0.38-16-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.0@8.0.38-16-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.0@8.0.38-16-1?distro=dhi-13"
@@ -45725,6 +45991,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongobridge@8.3.17-5-4?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongobridge@8.3.17-5-5?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongobridge@8.3.8-2-0?distro=dhi-13"
         }
       ],
@@ -45833,6 +46102,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongos@8.3.17-5-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongos@8.3.17-5-5?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongos@8.3.8-2-0?distro=dhi-13"
@@ -45945,6 +46217,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongosh@8.3.17-5-4?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongosh@8.3.17-5-5?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-mongosh@8.3.8-2-0?distro=dhi-13"
         }
       ],
@@ -46055,6 +46330,9 @@
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-tools@8.3.17-5-4?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-tools@8.3.17-5-5?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3-tools@8.3.8-2-0?distro=dhi-13"
         }
       ],
@@ -46163,6 +46441,9 @@
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3@8.3.17-5-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/percona-server-mongodb-8.3@8.3.17-5-5?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/percona-server-mongodb-8.3@8.3.8-2-0?distro=dhi-13"
@@ -46491,6 +46772,9 @@
           "@id": "pkg:deb/dhi/prefect-2@2.20.27-23?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/prefect-2@2.20.27-24?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/prefect-2@2.20.27-2?distro=dhi-13"
         },
         {
@@ -46584,6 +46868,9 @@
         },
         {
           "@id": "pkg:deb/dhi/prefect-3@3.9.6-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/prefect-3@3.9.6-5?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -47397,6 +47684,9 @@
         },
         {
           "@id": "pkg:deb/dhi/redis-mcp@0.5.1-18?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/redis-mcp@0.5.1-19?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/redis-mcp@0.5.1-1?distro=dhi-13"
@@ -50800,6 +51090,9 @@
         },
         {
           "@id": "pkg:deb/dhi/supabase-storage@1.104.5-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/supabase-storage@1.105.0-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/supabase-storage@1.74.1-0?distro=dhi-13"

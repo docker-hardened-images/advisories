@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-09T20:59:56Z",
-  "last_updated": "2026-12-02T20:59:48Z",
-  "version": 4,
+  "last_updated": "2026-12-08T16:32:21Z",
+  "version": 5,
   "statements": [
     {
       "vulnerability": {
@@ -17,7 +17,20 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/elfutils@0.192-4%2Bdeb13u0%2Bdhi1?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update elfutils to 0.192-4+deb13u0+dhi2 or later.",
+      "status_notes": "CVE-2025-1365 is an out-of-bounds read in eu-readelf: when it is told to use the dynamic segment (-D, --use-dynamic), process_symtab in src/readelf.c printed each dynamic symbol's name from the dynamic string data without checking that the name offset lay inside that data, so a crafted file could make it print memory past the end of the data (https://sourceware.org/bugzilla/show_bug.cgi?id=32654). Upstream commit 5e5c0394d82c53e97750fe7b18023e6f84157b81 (https://sourceware.org/git/?p=elfutils.git;a=commit;h=5e5c0394d82c53e97750fe7b18023e6f84157b81), which is in elfutils 0.193 and not in 0.192, moves libelf's validate_str string check into a shared header and makes process_symtab validate each name with it, printing ??? for a name that fails. Debian rates the CVE unimportant and lists trixie elfutils 0.192-4 as vulnerable (https://security-tracker.debian.org/tracker/CVE-2025-1365); that rating does not remove the code, and this owner ships eu-readelf in its elfutils package. The DHI Debian repository publishes two DHI rebuilds of Debian elfutils 0.192-4 on each of amd64 and arm64, and only the second applies the upstream commit. Checked in the disassembly of process_symtab in /usr/bin/eu-readelf on both architectures, located with the symbols from the elfutils-dbgsym packages: the second rebuild's process_symtab calls memrchr, which the inlined validate_str check uses, and the first rebuild's process_symtab has no call to memrchr, although both programs import it. So the first rebuild is affected, and the second, the fixed version in this range, carries the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-3c4m-32of-cj4u-3p3x",
+        "aliases": [
+          "CVE-2025-1365"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/elfutils@0.192-4%2Bdeb13u0%2Bdhi2?distro=dhi-13"
         },
@@ -28,8 +41,8 @@
           "@id": "pkg:deb/dhi/elfutils@0.192-4%2Bdhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation",
-      "status_notes": "The crash is a buffer over-read in process_symtab when eu-readelf -a -D reads dynamic symbol names from a crafted file (https://sourceware.org/bugzilla/show_bug.cgi?id=32654). It is fixed upstream in elfutils 0.193 by commit 5e5c0394d82c53e97750fe7b18023e6f84157b81. The published packages are elfutils 0.192 without that change, and the bug's reproducer still crashes eu-readelf from the current amd64 and arm64 packages. Upstream does not consider it a security vulnerability and said so on the bug, citing its security policy (https://sourceware.org/cgit/elfutils/tree/SECURITY), which treats crashes of the elfutils tools on crafted input as ordinary bugs and advises users of the tools and libraries not to run elfutils analysis on untrustworthy input. Debian rates it unimportant (https://security-tracker.debian.org/tracker/CVE-2025-1365). Because the crash still reproduces in the published packages, this stays under investigation. Pending: an elfutils build that carries the upstream fix, or a maintainer decision that the input reaching this code is trusted for every program that uses these packages, including other programs that link libelf and libdw."
+      "status": "fixed",
+      "status_notes": "CVE-2025-1365 is an out-of-bounds read in eu-readelf: when it is told to use the dynamic segment (-D, --use-dynamic), process_symtab in src/readelf.c printed each dynamic symbol's name from the dynamic string data without checking that the name offset lay inside that data, so a crafted file could make it print memory past the end of the data (https://sourceware.org/bugzilla/show_bug.cgi?id=32654). Upstream commit 5e5c0394d82c53e97750fe7b18023e6f84157b81 (https://sourceware.org/git/?p=elfutils.git;a=commit;h=5e5c0394d82c53e97750fe7b18023e6f84157b81), which is in elfutils 0.193 and not in 0.192, moves libelf's validate_str string check into a shared header and makes process_symtab validate each name with it, printing ??? for a name that fails. Debian rates the CVE unimportant and lists trixie elfutils 0.192-4 as vulnerable (https://security-tracker.debian.org/tracker/CVE-2025-1365); that rating does not remove the code, and this owner ships eu-readelf in its elfutils package. The DHI Debian repository publishes two DHI rebuilds of Debian elfutils 0.192-4 on each of amd64 and arm64, and only the second applies the upstream commit. Checked in the disassembly of process_symtab in /usr/bin/eu-readelf on both architectures, located with the symbols from the elfutils-dbgsym packages: the second rebuild's process_symtab calls memrchr, which the inlined validate_str check uses, and the first rebuild's process_symtab has no call to memrchr, although both programs import it. So the first rebuild is affected, and the second, the fixed version in this range, carries the fix."
     }
   ]
 }
