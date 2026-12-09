@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T09:04:27Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 22,
+  "last_updated": "2026-12-09T08:43:24Z",
+  "version": 23,
   "statements": [
     {
       "vulnerability": {
@@ -102,7 +102,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "GHSA-f8mm-ggr3-89wh (CVE-2026-140415, RUSTSEC-2026-0571, https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-f8mm-ggr3-89wh) is unbounded host memory growth in wasmtime-wasi-http: a guest can make a large number of zero-length writes to an outgoing HTTP body, and when that body is sent over HTTP/2 through hyper each empty write is queued as an HTTP/2 DATA frame that uses neither HTTP/2 flow-control window nor hyper's send-buffer budget, so with a slow or stalled peer host memory grows without bound. The advisory says this comes from an interaction between hyper and h2 for empty writes, and that only embedders using wasi-http backed by hyper are known to be vulnerable. It lists wasmtime-wasi-http before 36.0.21, 37.0.0 to before 48.0.9, 49.0.0 to before 49.0.6 and 50.0.0 to before 50.0.2 as affected. The influxdb3-3.10 package is one binary package of the same name, with no Source field, holding /usr/bin/influxdb3 (InfluxDB 3 Core v3.10.6) and two SBOM files; the DHI Debian repository index on 2026-12-09 lists 12 revisions on each of amd64 and arm64 (3.10.6-0 to 3.10.6-11). The bundled Cargo SBOM of every one of those builds lists wasmtime-wasi-http 41.0.4, inside the affected range, with hyper 1.9.0 and h2 0.4.16, and a byte search (occurrence counts, grep -a -o -F piped to wc -l) of /usr/bin/influxdb3 in every build finds wasmtime-wasi-http-41.0.4/src/types_impl.rs once. A guest's outgoing body is never sent over HTTP/2 in this program. The WebAssembly user-defined function host from influxdata/datafusion-udf-wasm at revision 89ab4ae6312c3a44859ddd43d9df4d4300d3086a (the only crate that depends on wasmtime-wasi-http, per upstream InfluxDB's Cargo.lock at the v3.10.6 tag) hands every outgoing request a function is allowed to make to wasmtime-wasi-http's default_send_request_handler (host/src/http.rs, send_request). In wasmtime-wasi-http 41.0.4 (src/types.rs) that handler connects only through hyper::client::conn::http1::handshake, over TLS and over plain TCP alike, and the rustls client configuration it builds sets no ALPN protocols, so HTTP/2 is never negotiated. No InfluxDB setting selects another client: iox.udfs_enabled and iox.udfs_http_allow_list only decide whether a request is made (core/iox_query/src/exec/context.rs). On HTTP/1, hyper 1.9.0 discards empty data chunks instead of writing them (src/proto/h1/dispatch.rs, 'discarding empty chunk'), and the channel that carries the body from the guest to hyper is bounded (mpsc::channel(buffer_chunks + 1) in wasmtime-wasi-http src/body.rs), so zero-length writes cannot accumulate in host memory. The h2 0.4.16 crate in the program serves InfluxDB's other HTTP clients and servers, not the user-defined function client."
     },
     {
       "vulnerability": {
@@ -152,7 +154,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "GHSA-f8mm-ggr3-89wh (CVE-2026-140415, RUSTSEC-2026-0571, https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-f8mm-ggr3-89wh) is unbounded host memory growth in wasmtime-wasi-http: a guest can make a large number of zero-length writes to an outgoing HTTP body, and when that body is sent over HTTP/2 through hyper each empty write is queued as an HTTP/2 DATA frame that uses neither HTTP/2 flow-control window nor hyper's send-buffer budget, so with a slow or stalled peer host memory grows without bound. The advisory says this comes from an interaction between hyper and h2 for empty writes, and that only embedders using wasi-http backed by hyper are known to be vulnerable. It lists wasmtime-wasi-http before 36.0.21, 37.0.0 to before 48.0.9, 49.0.0 to before 49.0.6 and 50.0.0 to before 50.0.2 as affected. The influxdb3-3.11 package is one binary package of the same name, with no Source field, holding /usr/bin/influxdb3 (InfluxDB 3 Core v3.11.8 and v3.11.10) and two SBOM files; the DHI Debian repository index on 2026-12-09 lists 13 revisions on each of amd64 and arm64 (3.11.8-0 and 3.11.10-0 to 3.11.10-11). The bundled Cargo SBOM of every one of those builds lists wasmtime-wasi-http 41.0.4, inside the affected range, with hyper 1.11.1 and h2 0.4.16, and a byte search (occurrence counts, grep -a -o -F piped to wc -l) of /usr/bin/influxdb3 in every build finds wasmtime-wasi-http-41.0.4/src/types_impl.rs once. A guest's outgoing body is never sent over HTTP/2 in this program. The WebAssembly user-defined function host from influxdata/datafusion-udf-wasm at revision 89ab4ae6312c3a44859ddd43d9df4d4300d3086a (the only crate that depends on wasmtime-wasi-http, per upstream InfluxDB's Cargo.lock at the v3.11.8 and v3.11.10 tags) hands every outgoing request a function is allowed to make to wasmtime-wasi-http's default_send_request_handler (host/src/http.rs, send_request). In wasmtime-wasi-http 41.0.4 (src/types.rs) that handler connects only through hyper::client::conn::http1::handshake, over TLS and over plain TCP alike, and the rustls client configuration it builds sets no ALPN protocols, so HTTP/2 is never negotiated. No InfluxDB setting selects another client: iox.udfs_enabled and iox.udfs_http_allow_list only decide whether a request is made (core/iox_query/src/exec/context.rs). On HTTP/1, hyper 1.11.1 discards empty data chunks instead of writing them (src/proto/h1/dispatch.rs, 'discarding empty chunk'), and the channel that carries the body from the guest to hyper is bounded (mpsc::channel(buffer_chunks + 1) in wasmtime-wasi-http src/body.rs), so zero-length writes cannot accumulate in host memory. The h2 0.4.16 crate in the program serves InfluxDB's other HTTP clients and servers, not the user-defined function client."
     },
     {
       "vulnerability": {
@@ -164,7 +168,20 @@
       "products": [
         {
           "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.2-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update influxdb3-3.12 to 3.12.2-1 or later.",
+      "status_notes": "The influxdb3-3.12 package (InfluxDB 3 Core 3.12.2 and 3.12.3, a single binary package with no split or debug packages in the index) compiles in wasmtime-wasi-http, the crate GHSA-f8mm-ggr3-89wh (RUSTSEC-2026-0571, CVE-2026-140415) affects; upstream fixed it in wasmtime 48.0.9 (release notes: https://github.com/bytecodealliance/wasmtime/releases/tag/v48.0.9). Every build of this package in the DHI Debian repository index on 2026-12-09 was downloaded and read, amd64 and arm64 (15 builds per architecture). The Cargo SBOM shipped in each package and the wasmtime-wasi-http source paths in its /usr/bin/influxdb3 binary agree: the first 3.12.2 build ships wasmtime-wasi-http 48.0.8 and is affected; the second 3.12.2 build and the first three 3.12.3 builds ship 48.0.9, the next seven ship 48.0.10, and the newest three ship 48.0.11, all fixed. Upstream InfluxDB 3.12.2 and 3.12.3 lock 48.0.7 and 48.0.8; the DHI build raises wasmtime, wasmtime-wasi and wasmtime-wasi-http to a fixed release before compiling. The fixed boundary is the second 3.12.2 build, the first build that carries the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-qoja-mjfm-ikoi-cq2d",
+        "aliases": [
+          "GHSA-f8mm-ggr3-89wh"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.2-1?distro=dhi-13"
         },
@@ -208,7 +225,8 @@
           "@id": "pkg:deb/dhi/influxdb3-3.12@3.12.3-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "The influxdb3-3.12 package (InfluxDB 3 Core 3.12.2 and 3.12.3, a single binary package with no split or debug packages in the index) compiles in wasmtime-wasi-http, the crate GHSA-f8mm-ggr3-89wh (RUSTSEC-2026-0571, CVE-2026-140415) affects; upstream fixed it in wasmtime 48.0.9 (release notes: https://github.com/bytecodealliance/wasmtime/releases/tag/v48.0.9). Every build of this package in the DHI Debian repository index on 2026-12-09 was downloaded and read, amd64 and arm64 (15 builds per architecture). The Cargo SBOM shipped in each package and the wasmtime-wasi-http source paths in its /usr/bin/influxdb3 binary agree: the first 3.12.2 build ships wasmtime-wasi-http 48.0.8 and is affected; the second 3.12.2 build and the first three 3.12.3 builds ship 48.0.9, the next seven ship 48.0.10, and the newest three ship 48.0.11, all fixed. Upstream InfluxDB 3.12.2 and 3.12.3 lock 48.0.7 and 48.0.8; the DHI build raises wasmtime, wasmtime-wasi and wasmtime-wasi-http to a fixed release before compiling. The fixed boundary is the second 3.12.2 build, the first build that carries the fix."
     }
   ]
 }
