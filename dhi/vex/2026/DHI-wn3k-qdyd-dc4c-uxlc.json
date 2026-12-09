@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T22:21:39Z",
-  "last_updated": "2026-12-08T18:28:39Z",
-  "version": 161,
+  "last_updated": "2026-12-08T23:50:51Z",
+  "version": 166,
   "statements": [
     {
       "vulnerability": {
@@ -3205,9 +3205,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56855 (GO-2026-6355): in golang.org/x/crypto/ssh, after a channel was established a malicious peer could send crafted messages that deadlock the whole connection. It is fixed in golang.org/x/crypto v0.56.0: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524. The advisory's vulnerable code is in the golang.org/x/crypto/ssh package: Dial, NewClientConn, NewControlClientConn, NewServerConn, (*channel).handlePacket. Read every published alertmanager-dev package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64 (72 packages), every download checked against the checksum in the package index. Each package holds two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs (no ELF interpreter and no dynamic section) with no ELF symbol table (linked with -ldflags \"-s -w\"; the Go function table is present), built with CGO_ENABLED=0. The Go build information lists golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1 and v0.58.0 in 0.34.1-r2 to 0.35.0-r2. The function names the Go linker records in each program (its pclntab, read with a debug/gosym reader) were searched in all 72 packages, leaving out the standard library's own copies under vendor/golang.org/x/: the only golang.org/x/crypto packages with functions in them are bcrypt and blowfish in alertmanager and bcrypt in amtool, and no build contains any function from golang.org/x/crypto/ssh or its subpackages (including ssh/agent and ssh/knownhosts), so none of the advisory's vulnerable functions is present, including in the builds whose golang.org/x/crypto version is before v0.56.0. A string search of every binary, which also covers the names of inlined functions, finds golang.org/x/crypto names in each binary but no golang.org/x/crypto/ssh name. Positive control: the same reader finds runtime.main and golang.org/x/crypto/bcrypt functions in every binary of every build, and, in a test program built for linux/amd64 with -ldflags \"-s -w\" against golang.org/x/crypto v0.55.0 that calls the advisory's functions, finds all five of the advisory's functions. The vulnerable code is not compiled into any published build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is the alertmanager-dev package (APKINDEX origin alertmanager). Read every published build of alertmanager-dev for Alpine 3.23 in the DHI Alpine repository on 2026-12-08: 39 versions, 0.31.1-r0 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-r0 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-r0, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3305,7 +3304,8 @@
           "@id": "pkg:apk/dhi/alertmanager-dev@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is the alertmanager-dev package (APKINDEX origin alertmanager). Read every published build of alertmanager-dev for Alpine 3.24 in the DHI Alpine repository on 2026-12-08: 29 versions, 0.32.1-r3 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. Each Alpine 3.24 package has the same index checksum and size as the Alpine 3.23 package of the same name, version and architecture, so the programs are the same. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.52.0 in 0.32.1-r3 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.32.1-r3 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.32.1-r3, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3433,9 +3433,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56855 (GO-2026-6355): in golang.org/x/crypto/ssh, after a channel was established a malicious peer could send crafted messages that deadlock the whole connection. It is fixed in golang.org/x/crypto v0.56.0: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524. The advisory's vulnerable code is in the golang.org/x/crypto/ssh package: Dial, NewClientConn, NewControlClientConn, NewServerConn, (*channel).handlePacket. Read every published alertmanager-fips-dev package for Alpine 3.23 in the DHI Alpine security repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64 (72 packages), every download checked against the checksum in the package index. Each package holds two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs (no ELF interpreter and no dynamic section) with no ELF symbol table (linked with -ldflags \"-s -w\"; the Go function table is present), built with CGO_ENABLED=0 and the fips140v1.0 build tag. The Go build information lists golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1 and v0.58.0 in 0.34.1-r2 to 0.35.0-r2. The function names the Go linker records in each program (its pclntab, read with a debug/gosym reader) were searched in all 72 packages, leaving out the standard library's own copies under vendor/golang.org/x/: the only golang.org/x/crypto packages with functions in them are bcrypt and blowfish in alertmanager and bcrypt in amtool, and no build contains any function from golang.org/x/crypto/ssh or its subpackages (including ssh/agent and ssh/knownhosts), so none of the advisory's vulnerable functions is present, including in the builds whose golang.org/x/crypto version is before v0.56.0. A string search of every binary, which also covers the names of inlined functions, finds golang.org/x/crypto names in each binary but no golang.org/x/crypto/ssh name. Positive control: the same reader finds runtime.main and golang.org/x/crypto/bcrypt functions in every binary of every build, and, in a test program built for linux/amd64 with -ldflags \"-s -w\" against golang.org/x/crypto v0.55.0 that calls the advisory's functions, finds all five of the advisory's functions. The vulnerable code is not compiled into any published build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is the alertmanager-fips-dev package (APKINDEX origin alertmanager-fips). Read every published build of alertmanager-fips-dev for Alpine 3.23 in the DHI Alpine security repository on 2026-12-08: 39 versions, 0.31.1-r0 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-r0 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-r0, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3533,7 +3532,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips-dev@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is the alertmanager-fips-dev package (APKINDEX origin alertmanager-fips). Read every published build of alertmanager-fips-dev for Alpine 3.24 in the DHI Alpine security repository on 2026-12-08: 29 versions, 0.32.1-r3 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. Each Alpine 3.24 package has the same index checksum and size as the Alpine 3.23 package of the same name, version and architecture, so the programs are the same. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.52.0 in 0.32.1-r3 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.32.1-r3 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.32.1-r3, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3661,9 +3661,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56855 (GO-2026-6355): in golang.org/x/crypto/ssh, after a channel was established a malicious peer could send crafted messages that deadlock the whole connection. It is fixed in golang.org/x/crypto v0.56.0: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524. The advisory's vulnerable code is in the golang.org/x/crypto/ssh package: Dial, NewClientConn, NewControlClientConn, NewServerConn, (*channel).handlePacket. Read every published alertmanager-fips package for Alpine 3.23 in the DHI Alpine security repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64 (72 packages), every download checked against the checksum in the package index. Each package holds two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs (no ELF interpreter and no dynamic section) with no ELF symbol table (linked with -ldflags \"-s -w\"; the Go function table is present), built with CGO_ENABLED=0 and the fips140v1.0 build tag. The Go build information lists golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1 and v0.58.0 in 0.34.1-r2 to 0.35.0-r2. The function names the Go linker records in each program (its pclntab, read with a debug/gosym reader) were searched in all 72 packages, leaving out the standard library's own copies under vendor/golang.org/x/: the only golang.org/x/crypto packages with functions in them are bcrypt and blowfish in alertmanager and bcrypt in amtool, and no build contains any function from golang.org/x/crypto/ssh or its subpackages (including ssh/agent and ssh/knownhosts), so none of the advisory's vulnerable functions is present, including in the builds whose golang.org/x/crypto version is before v0.56.0. A string search of every binary, which also covers the names of inlined functions, finds golang.org/x/crypto names in each binary but no golang.org/x/crypto/ssh name. Positive control: the same reader finds runtime.main and golang.org/x/crypto/bcrypt functions in every binary of every build, and, in a test program built for linux/amd64 with -ldflags \"-s -w\" against golang.org/x/crypto v0.55.0 that calls the advisory's functions, finds all five of the advisory's functions. The vulnerable code is not compiled into any published build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers the APKINDEX origin family alertmanager-fips, which is alertmanager-fips and alertmanager-fips-dev; both were read. Read every published build of alertmanager-fips for Alpine 3.23 in the DHI Alpine security repository on 2026-12-08: 39 versions, 0.31.1-r0 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-r0 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-r0, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3761,7 +3760,8 @@
           "@id": "pkg:apk/dhi/alertmanager-fips@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers the APKINDEX origin family alertmanager-fips, which is alertmanager-fips and alertmanager-fips-dev; both were read. Read every published build of alertmanager-fips for Alpine 3.24 in the DHI Alpine security repository on 2026-12-08: 29 versions, 0.32.1-r3 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. Each Alpine 3.24 package has the same index checksum and size as the Alpine 3.23 package of the same name, version and architecture, so the programs are the same. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.52.0 in 0.32.1-r3 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.32.1-r3 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.32.1-r3, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3889,9 +3889,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.23"
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_present",
-      "impact_statement": "CVE-2026-56855 (GO-2026-6355): in golang.org/x/crypto/ssh, after a channel was established a malicious peer could send crafted messages that deadlock the whole connection. It is fixed in golang.org/x/crypto v0.56.0: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524. The advisory's vulnerable code is in the golang.org/x/crypto/ssh package: Dial, NewClientConn, NewControlClientConn, NewServerConn, (*channel).handlePacket. Read every published alertmanager package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64 (72 packages), every download checked against the checksum in the package index. Each package holds two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs (no ELF interpreter and no dynamic section) with no ELF symbol table (linked with -ldflags \"-s -w\"; the Go function table is present), built with CGO_ENABLED=0. The Go build information lists golang.org/x/crypto v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1 and v0.58.0 in 0.34.1-r2 to 0.35.0-r2. The function names the Go linker records in each program (its pclntab, read with a debug/gosym reader) were searched in all 72 packages, leaving out the standard library's own copies under vendor/golang.org/x/: the only golang.org/x/crypto packages with functions in them are bcrypt and blowfish in alertmanager and bcrypt in amtool, and no build contains any function from golang.org/x/crypto/ssh or its subpackages (including ssh/agent and ssh/knownhosts), so none of the advisory's vulnerable functions is present, including in the builds whose golang.org/x/crypto version is before v0.56.0. A string search of every binary, which also covers the names of inlined functions, finds golang.org/x/crypto names in each binary but no golang.org/x/crypto/ssh name. Positive control: the same reader finds runtime.main and golang.org/x/crypto/bcrypt functions in every binary of every build, and, in a test program built for linux/amd64 with -ldflags \"-s -w\" against golang.org/x/crypto v0.55.0 that calls the advisory's functions, finds all five of the advisory's functions. The vulnerable code is not compiled into any published build of this package."
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers the APKINDEX origin family alertmanager, which is alertmanager and alertmanager-dev; both were read. Read every published build of alertmanager for Alpine 3.23 in the DHI Alpine repository on 2026-12-08: 39 versions, 0.31.1-r0 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.47.0 in 0.31.1-r0 to 0.31.1-r3, v0.49.0 in 0.31.1-r4, v0.50.0 in 0.31.1-r5 to 0.32.1-r1, v0.52.0 in 0.32.1-r2 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-r0 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-r0, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -3989,7 +3988,8 @@
           "@id": "pkg:apk/dhi/alertmanager@0.35.1-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers the APKINDEX origin family alertmanager, which is alertmanager and alertmanager-dev; both were read. Read every published build of alertmanager for Alpine 3.24 in the DHI Alpine repository on 2026-12-08: 29 versions, 0.32.1-r3 to 0.35.1-r2 (there is no 0.33.1-r4), each for x86_64 and aarch64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. Each Alpine 3.24 package has the same index checksum and size as the Alpine 3.23 package of the same name, version and architecture, so the programs are the same. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.52.0 in 0.32.1-r3 to 0.32.2-r0, v0.53.0 in 0.33.0-r0 to 0.33.1-r1, v0.54.0 in 0.33.1-r2 to 0.33.1-r3, v0.55.0 in 0.33.1-r5 to 0.34.0-r3, v0.56.0 in 0.34.0-r4, v0.57.0 in 0.34.0-r5 to 0.34.1-r1, v0.58.0 in 0.34.1-r2 to 0.35.0-r2 and v0.59.0 in 0.35.1-r0 to 0.35.1-r2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.32.1-r3 to 0.34.0-r3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-r4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.32.1-r3, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -7227,6 +7227,9 @@
           "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r12?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r13?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r1?distro=dhi-3.23"
         },
         {
@@ -7338,6 +7341,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r12?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r13?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.3-dev@3.3.19-r1?distro=dhi-3.24"
@@ -7453,6 +7459,9 @@
           "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r12?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r13?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r1?distro=dhi-3.23"
         },
         {
@@ -7564,6 +7573,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r12?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r13?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.3@3.3.19-r1?distro=dhi-3.24"
@@ -7686,6 +7698,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.16-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.16-r4?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.7-r1?distro=dhi-3.23"
@@ -7816,6 +7831,9 @@
           "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.16-r3?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.16-r4?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.4-dev@3.4.7-r1?distro=dhi-3.24"
         },
         {
@@ -7942,6 +7960,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.4@3.4.16-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.4@3.4.16-r4?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.4@3.4.7-r1?distro=dhi-3.23"
@@ -8072,6 +8093,9 @@
           "@id": "pkg:apk/dhi/argocd-3.4@3.4.16-r3?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.4@3.4.16-r4?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.4@3.4.7-r1?distro=dhi-3.24"
         },
         {
@@ -8132,6 +8156,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.10-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.10-r4?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.2-r0?distro=dhi-3.23"
@@ -8262,6 +8289,9 @@
           "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.10-r3?distro=dhi-3.24"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.10-r4?distro=dhi-3.24"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.5-dev@3.5.2-r0?distro=dhi-3.24"
         },
         {
@@ -8390,6 +8420,9 @@
           "@id": "pkg:apk/dhi/argocd-3.5@3.5.10-r3?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/argocd-3.5@3.5.10-r4?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/argocd-3.5@3.5.2-r0?distro=dhi-3.23"
         },
         {
@@ -8516,6 +8549,9 @@
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.5@3.5.10-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/argocd-3.5@3.5.10-r4?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/argocd-3.5@3.5.2-r0?distro=dhi-3.24"
@@ -105662,6 +105698,9 @@
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.11-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.12-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.2-r3?distro=dhi-3.23"
         },
         {
@@ -105712,6 +105751,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.11-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.12-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26-dev@1.26.3-r0?distro=dhi-3.24"
@@ -105781,6 +105823,9 @@
           "@id": "pkg:apk/dhi/golang-1.26@1.26.11-r1?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/golang-1.26@1.26.12-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.2-r3?distro=dhi-3.23"
         },
         {
@@ -105831,6 +105876,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.11-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.26@1.26.12-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/golang-1.26@1.26.3-r0?distro=dhi-3.24"
@@ -105892,6 +105940,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.27-dev@1.27.4-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.27-dev@1.27.5-r0?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -105926,6 +105977,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.27-dev@1.27.4-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.27-dev@1.27.5-r0?distro=dhi-3.24"
         }
       ],
       "status": "not_affected",
@@ -105960,6 +106014,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.27@1.27.4-r1?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.27@1.27.5-r0?distro=dhi-3.23"
         }
       ],
       "status": "not_affected",
@@ -105994,6 +106051,9 @@
         },
         {
           "@id": "pkg:apk/dhi/golang-1.27@1.27.4-r1?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/golang-1.27@1.27.5-r0?distro=dhi-3.24"
         }
       ],
       "status": "not_affected",
@@ -120784,6 +120844,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-dev@0.17.8-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-dev@0.17.8-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -120882,6 +120945,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-dev@0.17.8-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-dev@0.17.8-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -120980,6 +121046,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-fips-dev@0.17.8-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-fips-dev@0.17.8-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -121078,6 +121147,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-fips-dev@0.17.8-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-fips-dev@0.17.8-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -121176,6 +121248,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-fips@0.17.8-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-fips@0.17.8-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -121274,6 +121349,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine-fips@0.17.8-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine-fips@0.17.8-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -121372,6 +121450,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine@0.17.8-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine@0.17.8-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -121470,6 +121551,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kine@0.17.8-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kine@0.17.8-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -144956,6 +145040,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -145027,6 +145114,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-dev@2.20.0-r1?distro=dhi-3.24"
@@ -145126,6 +145216,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -145196,6 +145289,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips-dev@2.20.0-r1?distro=dhi-3.24"
@@ -145294,6 +145390,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -145364,6 +145463,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics-fips@2.20.0-r1?distro=dhi-3.24"
@@ -145462,6 +145564,9 @@
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.23"
         },
         {
@@ -145533,6 +145638,9 @@
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r13?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r14?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/kube-state-metrics@2.20.0-r1?distro=dhi-3.24"
@@ -222460,6 +222568,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -222531,6 +222642,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -222605,6 +222719,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -222676,6 +222793,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips-dev@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -222750,6 +222870,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -222821,6 +222944,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver-fips@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -222895,6 +223021,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -222966,6 +223095,9 @@
         },
         {
           "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/secrets-store-csi-driver@1.6.2-r4?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249303,6 +249435,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-dev@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-dev@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249362,6 +249497,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-dev@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-dev@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249421,6 +249559,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-fips-dev@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-fips-dev@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249480,6 +249621,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-fips-dev@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-fips-dev@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249539,6 +249683,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-fips@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-fips@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249598,6 +249745,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-fips@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-fips@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249639,6 +249789,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-dev@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-dev@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249680,6 +249833,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-dev@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-dev@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249721,6 +249877,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-fips-dev@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-fips-dev@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249762,6 +249921,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-fips-dev@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-fips-dev@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249803,6 +249965,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-fips@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-fips@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249844,6 +250009,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui-fips@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui-fips@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249885,6 +250053,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -249926,6 +250097,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot-ui@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot-ui@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -249985,6 +250159,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot@2.1.24-r0?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot@2.1.24-r1?distro=dhi-3.23"
         }
       ],
       "status": "under_investigation"
@@ -250044,6 +250221,9 @@
         },
         {
           "@id": "pkg:apk/dhi/zot@2.1.24-r0?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/zot@2.1.24-r1?distro=dhi-3.24"
         }
       ],
       "status": "under_investigation"
@@ -251692,7 +251872,8 @@
           "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is every alertmanager-dev package (built from the alertmanager source). Read every published build of alertmanager-dev for Debian 13 in the DHI Debian repository on 2026-12-08: 33 versions, 0.31.1-6 to 0.35.1-2 (there is no 0.33.1-4), each for amd64 and arm64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The md5sums list in each Debian package's control archive names the same two programs with the same MD5 as the programs of the Alpine 3.23 package of the same name, version, revision and architecture (Debian revision -N is Alpine -rN), so the facts below were read from those programs. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.50.0 in 0.31.1-6 to 0.32.1-1, v0.52.0 in 0.32.1-2 to 0.32.2-0, v0.53.0 in 0.33.0-0 to 0.33.1-1, v0.54.0 in 0.33.1-2 to 0.33.1-3, v0.55.0 in 0.33.1-5 to 0.34.0-3, v0.56.0 in 0.34.0-4, v0.57.0 in 0.34.0-5 to 0.34.1-1, v0.58.0 in 0.34.1-2 to 0.35.0-2 and v0.59.0 in 0.35.1-0 to 0.35.1-2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-6 to 0.34.0-3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-6, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -251802,7 +251983,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner is every alertmanager-fips-dev package (built from the alertmanager-fips source). Read every published build of alertmanager-fips-dev for Debian 13 in the DHI Debian security repository on 2026-12-08: 33 versions, 0.31.1-6 to 0.35.1-2 (there is no 0.33.1-4), each for amd64 and arm64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The md5sums list in each Debian package's control archive names the same two programs with the same MD5 as the programs of the Alpine 3.23 package of the same name, version, revision and architecture (Debian revision -N is Alpine -rN), so the facts below were read from those programs. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.50.0 in 0.31.1-6 to 0.32.1-1, v0.52.0 in 0.32.1-2 to 0.32.2-0, v0.53.0 in 0.33.0-0 to 0.33.1-1, v0.54.0 in 0.33.1-2 to 0.33.1-3, v0.55.0 in 0.33.1-5 to 0.34.0-3, v0.56.0 in 0.34.0-4, v0.57.0 in 0.34.0-5 to 0.34.1-1, v0.58.0 in 0.34.1-2 to 0.35.0-2 and v0.59.0 in 0.35.1-0 to 0.35.1-2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-6 to 0.34.0-3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-6, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -251912,7 +252094,8 @@
           "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers alertmanager-fips and alertmanager-fips-dev, which is built from the alertmanager-fips source; both were read. Read every published build of alertmanager-fips for Debian 13 in the DHI Debian security repository on 2026-12-08: 33 versions, 0.31.1-6 to 0.35.1-2 (there is no 0.33.1-4), each for amd64 and arm64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The md5sums list in each Debian package's control archive names the same two programs with the same MD5 as the programs of the Alpine 3.23 package of the same name, version, revision and architecture (Debian revision -N is Alpine -rN), so the facts below were read from those programs. The programs of the FIPS packages are built with the build setting GOFIPS140=v1.0.0-c2097c7c, which selects the copy of the Go Cryptographic Module that is linked; for every version, the Go release and the module versions named below are the same in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages on both architectures. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.50.0 in 0.31.1-6 to 0.32.1-1, v0.52.0 in 0.32.1-2 to 0.32.2-0, v0.53.0 in 0.33.0-0 to 0.33.1-1, v0.54.0 in 0.33.1-2 to 0.33.1-3, v0.55.0 in 0.33.1-5 to 0.34.0-3, v0.56.0 in 0.34.0-4, v0.57.0 in 0.34.0-5 to 0.34.1-1, v0.58.0 in 0.34.1-2 to 0.35.0-2 and v0.59.0 in 0.35.1-0 to 0.35.1-2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-6 to 0.34.0-3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-6, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -252022,7 +252205,8 @@
           "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "CVE-2026-56855 (GO-2026-6355): after an SSH channel is established, a malicious peer can send crafted messages that deadlock the whole connection in a client or server built on golang.org/x/crypto/ssh. golang.org/x/crypto v0.56.0 fixes it with commit 86efde54 (CL 826524), which makes the ssh package reject unexpected message types on established channels; the Go vulnerability database names Dial, NewClientConn, NewControlClientConn, NewServerConn and channel.handlePacket in golang.org/x/crypto/ssh as entry points: https://pkg.go.dev/vuln/GO-2026-6355, https://go.dev/issue/81317, https://go.dev/cl/826524, https://github.com/golang/crypto/commit/86efde54dc7069251a8b007026c500d28e4239ce . This owner covers alertmanager and alertmanager-dev, which is built from the alertmanager source; both were read. Read every published build of alertmanager for Debian 13 in the DHI Debian repository on 2026-12-08: 33 versions, 0.31.1-6 to 0.35.1-2 (there is no 0.33.1-4), each for amd64 and arm64. Each package installs /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs built with CGO_ENABLED=0. The md5sums list in each Debian package's control archive names the same two programs with the same MD5 as the programs of the Alpine 3.23 package of the same name, version, revision and architecture (Debian revision -N is Alpine -rN), so the facts below were read from those programs. For every version, the Go release and the module versions named below are the same in both programs, on both architectures, and in the alertmanager, alertmanager-dev, alertmanager-fips and alertmanager-fips-dev packages. golang.org/x/crypto, as listed in the programs' Go build information with no replace directive for it, is v0.50.0 in 0.31.1-6 to 0.32.1-1, v0.52.0 in 0.32.1-2 to 0.32.2-0, v0.53.0 in 0.33.0-0 to 0.33.1-1, v0.54.0 in 0.33.1-2 to 0.33.1-3, v0.55.0 in 0.33.1-5 to 0.34.0-3, v0.56.0 in 0.34.0-4, v0.57.0 in 0.34.0-5 to 0.34.1-1, v0.58.0 in 0.34.1-2 to 0.35.0-2 and v0.59.0 in 0.35.1-0 to 0.35.1-2. In every program of every build, the strings golang.org/x/crypto/ssh, ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket occur 0 times, counted as byte occurrences (grep -a -o -F | wc -l), so no function of golang.org/x/crypto/ssh or its subpackages is in the function table or inlined, while the same search finds runtime.main in every program (4 or 10 byte occurrences). Apart from the standard library's own vendored copies under vendor/golang.org/x/crypto, which hold no ssh code, the golang.org/x/crypto packages in the function tables are bcrypt and blowfish in /usr/bin/alertmanager and bcrypt in /usr/bin/amtool, used for password hashing. Positive control: a test program built with Go 1.26.11 and with Go 1.25.7 for linux/amd64 and linux/arm64 with CGO_ENABLED=0, -trimpath and -ldflags '-s -w' against golang.org/x/crypto v0.50.0, which calls ssh.Dial and, on a listening connection, ssh.NewServerConn, has 350 byte occurrences of golang.org/x/crypto/ssh and 1 each of ssh.Dial, ssh.NewClientConn, ssh.NewServerConn and channel).handlePacket with the same count method, on both architectures and with both Go releases. So the builds that carry an affected version (0.31.1-6 to 0.34.0-3) never link golang.org/x/crypto/ssh, and every build from 0.34.0-4 on carries v0.56.0 or later, which includes the fix (upstream Alertmanager v0.35.1's go.mod requires golang.org/x/crypto v0.58.0: https://github.com/prometheus/alertmanager/blob/v0.35.1/go.mod). The decision is FIXED with the range ending at 0.31.1-6, the lowest published build, so every published build reads as fixed."
     },
     {
       "vulnerability": {
@@ -254470,6 +254654,9 @@
           "@id": "pkg:deb/dhi/argocd-3.3-dev@3.3.19-12?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/argocd-3.3-dev@3.3.19-13?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/argocd-3.3-dev@3.3.19-1?distro=dhi-13"
         },
         {
@@ -254581,6 +254768,9 @@
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.3@3.3.19-12?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/argocd-3.3@3.3.19-13?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.3@3.3.19-1?distro=dhi-13"
@@ -254703,6 +254893,9 @@
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.4-dev@3.4.16-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/argocd-3.4-dev@3.4.16-4?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.4-dev@3.4.7-1?distro=dhi-13"
@@ -254833,6 +255026,9 @@
           "@id": "pkg:deb/dhi/argocd-3.4@3.4.16-3?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/argocd-3.4@3.4.16-4?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/argocd-3.4@3.4.7-1?distro=dhi-13"
         },
         {
@@ -254893,6 +255089,9 @@
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.5-dev@3.5.10-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/argocd-3.5-dev@3.5.10-4?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.5-dev@3.5.2-0?distro=dhi-13"
@@ -255021,6 +255220,9 @@
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.5@3.5.10-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/argocd-3.5@3.5.10-4?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/argocd-3.5@3.5.2-0?distro=dhi-13"
@@ -314125,6 +314327,9 @@
           "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.11-9?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.12-0?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/golang-1.26-dev@1.26.4-0?distro=dhi-13"
         },
         {
@@ -314220,6 +314425,9 @@
         },
         {
           "@id": "pkg:deb/dhi/golang-1.26@1.26.11-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.26@1.26.12-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/golang-1.26@1.26.4-0?distro=dhi-13"
@@ -314332,6 +314540,9 @@
         },
         {
           "@id": "pkg:deb/dhi/golang-1.27-dev@1.27.4-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.27-dev@1.27.5-0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -314420,6 +314631,9 @@
         },
         {
           "@id": "pkg:deb/dhi/golang-1.27@1.27.4-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/golang-1.27@1.27.5-0?distro=dhi-13"
         }
       ],
       "status": "not_affected",
@@ -325051,6 +325265,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kine-dev@0.17.8-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kine-dev@0.17.8-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -325149,6 +325366,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kine-fips-dev@0.17.8-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kine-fips-dev@0.17.8-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -325247,6 +325467,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kine-fips@0.17.8-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kine-fips@0.17.8-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -325345,6 +325568,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kine@0.17.8-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kine@0.17.8-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -337444,6 +337670,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-dev@2.20.0-1?distro=dhi-13"
         },
         {
@@ -337524,6 +337753,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips-dev@2.20.0-1?distro=dhi-13"
@@ -337607,6 +337839,9 @@
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-13?distro=dhi-13"
         },
         {
+          "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-14?distro=dhi-13"
+        },
+        {
           "@id": "pkg:deb/dhi/kube-state-metrics-fips@2.20.0-1?distro=dhi-13"
         },
         {
@@ -337686,6 +337921,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-14?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/kube-state-metrics@2.20.0-1?distro=dhi-13"
@@ -337783,6 +338021,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-vip-dev@1.3.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-vip-dev@1.3.2-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -337851,6 +338092,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-vip-fips-dev@1.3.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-vip-fips-dev@1.3.2-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -337919,6 +338163,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-vip-fips@1.3.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-vip-fips@1.3.2-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -337987,6 +338234,9 @@
         },
         {
           "@id": "pkg:deb/dhi/kube-vip@1.3.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/kube-vip@1.3.2-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -380063,6 +380313,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -380137,6 +380390,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips-dev@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -380211,6 +380467,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver-fips@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -380285,6 +380544,9 @@
         },
         {
           "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/secrets-store-csi-driver@1.6.2-4?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394565,6 +394827,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-dev@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-dev@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394624,6 +394889,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-fips-dev@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-fips-dev@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394683,6 +394951,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-fips@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-fips@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394724,6 +394995,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-ui-dev@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-ui-dev@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394765,6 +395039,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-ui-fips-dev@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-ui-fips-dev@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394806,6 +395083,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-ui-fips@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-ui-fips@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394847,6 +395127,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot-ui@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot-ui@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -394906,6 +395189,9 @@
         },
         {
           "@id": "pkg:deb/dhi/zot@2.1.24-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/zot@2.1.24-1?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
