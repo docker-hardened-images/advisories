@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T18:22:35Z",
-  "last_updated": "2026-12-08T23:29:59Z",
-  "version": 14,
+  "last_updated": "2026-12-09T10:48:01Z",
+  "version": 15,
   "statements": [
     {
       "vulnerability": {
@@ -52,7 +52,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.10@3.10.6-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-58494 (GHSA-4ch3-9j33-3pmj, RUSTSEC-2026-0188): in wasmtime-wasi releases before 24.0.11, 36.0.12, 45.0.3 and 46.0.1, Dir::link_at and Dir::rename_at in wasmtime-wasi's own filesystem host check only the directory permissions, not that the source and destination preopens have the same FilePerms, so a guest given a read-only file in one preopen and a writable second preopen can hard-link or rename the file into the writable one and overwrite it; the fix for the 45 line is commit d3ceb56ec35f39e02496eeb4e2d9c7f4fb964d9e (bytecodealliance/wasmtime pull request 13727, in the v45.0.3 tag), which adds that check to both functions in crates/wasi/src/filesystem.rs, and the advisory says only embeddings that use wasmtime-wasi's filesystem with WasiCtxBuilder preopens mixing DirPerms::MUTATE and FilePerms::READ next to a writable preopen are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-4ch3-9j33-3pmj). This package builds upstream InfluxDB 3 Core v3.10.6 from its Cargo.lock, which locks wasmtime-wasi 41.0.4 (inside the vulnerable 37.0.0 to 45.0.3 range) with only two dependents, wasmtime-wasi-http 41.0.4 and InfluxDB's WebAssembly UDF host, datafusion-udf-wasm-host at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host never calls preopened_dir: it links the wasi:filesystem/types and wasi:filesystem/preopens interfaces to its own read-only in-memory file system (VfsCtxView in host/src/vfs/mod.rs), not to wasmtime-wasi's filesystem host (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/linker.rs), its only preopen is that in-memory root, and its own link_at and rename_at always fail with a read-only error. We downloaded and read /usr/bin/influxdb3 in every build of this package in the DHI Debian repository index on 2026-12-09, 3.10.6-0 to 3.10.6-11 on amd64 and on arm64 (24 packages; the package has no other binaries or source name): each holds only wasmtime-wasi 41.0.4 source paths, and counted as byte-string occurrences (grep -a -o -F | wc -l) it holds 0 occurrences of 3Dir7link_at and of 3Dir9rename_at (the mangled-name form of wasmtime_wasi::filesystem::Dir::link_at and Dir::rename_at) and 0 of WasiFilesystemCtxView (wasmtime-wasi's filesystem host view), against 17-18 occurrences of VfsCtxView and 2132-2205 of 13wasmtime_wasi2p2 (the mangled-name form of the wasmtime_wasi p2 module) in the same binaries. As a control, the same count on the wasmtime program in the upstream wasmtime-v41.0.4-x86_64-linux release archive finds 1 occurrence of 3Dir7link_at, 1 of 3Dir9rename_at and 52 of WasiFilesystemCtxView. The vulnerable link_at and rename_at code is therefore not in the shipped program."
     },
     {
       "vulnerability": {
@@ -102,7 +104,9 @@
           "@id": "pkg:deb/dhi/influxdb3-3.11@3.11.8-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-58494 (GHSA-4ch3-9j33-3pmj, RUSTSEC-2026-0188): in wasmtime-wasi releases before 24.0.11, 36.0.12, 45.0.3 and 46.0.1, Dir::link_at and Dir::rename_at in wasmtime-wasi's own filesystem host check only the directory permissions, not that the source and destination preopens have the same FilePerms, so a guest given a read-only file in one preopen and a writable second preopen can hard-link or rename the file into the writable one and overwrite it; the fix for the 45 line is commit d3ceb56ec35f39e02496eeb4e2d9c7f4fb964d9e (bytecodealliance/wasmtime pull request 13727, in the v45.0.3 tag), which adds that check to both functions in crates/wasi/src/filesystem.rs, and the advisory says only embeddings that use wasmtime-wasi's filesystem with WasiCtxBuilder preopens mixing DirPerms::MUTATE and FilePerms::READ next to a writable preopen are affected (https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-4ch3-9j33-3pmj). This package builds upstream InfluxDB 3 Core v3.11.8 and v3.11.10 from its Cargo.lock, which locks wasmtime-wasi 41.0.4 (inside the vulnerable 37.0.0 to 45.0.3 range) with only two dependents, wasmtime-wasi-http 41.0.4 and InfluxDB's WebAssembly UDF host, datafusion-udf-wasm-host at commit 89ab4ae6312c3a44859ddd43d9df4d4300d3086a. That host never calls preopened_dir: it links the wasi:filesystem/types and wasi:filesystem/preopens interfaces to its own read-only in-memory file system (VfsCtxView in host/src/vfs/mod.rs), not to wasmtime-wasi's filesystem host (https://github.com/influxdata/datafusion-udf-wasm/blob/89ab4ae6312c3a44859ddd43d9df4d4300d3086a/host/src/linker.rs), its only preopen is that in-memory root, and its own link_at and rename_at always fail with a read-only error. We downloaded and read /usr/bin/influxdb3 in every build of this package in the DHI Debian repository index on 2026-12-09, 3.11.8-0 and 3.11.10-0 to 3.11.10-11 on amd64 and on arm64 (26 packages; the package has no other binaries or source name): each holds only wasmtime-wasi 41.0.4 source paths, and counted as byte-string occurrences (grep -a -o -F | wc -l) it holds 0 occurrences of 3Dir7link_at and of 3Dir9rename_at (the mangled-name form of wasmtime_wasi::filesystem::Dir::link_at and Dir::rename_at) and 0 of WasiFilesystemCtxView (wasmtime-wasi's filesystem host view), against 17-18 occurrences of VfsCtxView and 2127-2204 of 13wasmtime_wasi2p2 (the mangled-name form of the wasmtime_wasi p2 module) in the same binaries. As a control, the same count on the wasmtime program in the upstream wasmtime-v41.0.4-x86_64-linux release archive finds 1 occurrence of 3Dir7link_at, 1 of 3Dir9rename_at and 52 of WasiFilesystemCtxView. The vulnerable link_at and rename_at code is therefore not in the shipped program."
     }
   ]
 }

@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-01T21:53:49Z",
-  "last_updated": "2026-12-07T20:36:01Z",
-  "version": 3,
+  "last_updated": "2026-12-09T10:56:13Z",
+  "version": 4,
   "statements": [
     {
       "vulnerability": {
@@ -19,7 +19,9 @@
           "@id": "pkg:apk/dhi/matomo-6@6.0.0-r1?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The matomo-6 package (origin matomo-6, no split packages) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge, the only bundled package that requires it. Every published Alpine 3.23 build was read on both x86_64 and aarch64 (there is one, the Matomo 6.0.0 build): vendor/composer/installed.json records symfony/http-kernel v6.4.49, and vendor/symfony/http-kernel/EventListener/RouterListener.php has the unpatched onKernelFinishRequest() that rebuilds the router context from the parent request. GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) fixes the 6.x line in 6.4.50 with https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612, which restores the parent request's saved router context instead. The vulnerable listener cannot run in this package. Its constructor takes a Symfony\\Component\\Routing UrlMatcherInterface or RequestMatcherInterface and a Symfony\\Component\\Routing\\RequestContext, and symfony/routing is not shipped: it is not among the 52 packages in installed.json and no file in the package declares the Symfony\\Component\\Routing namespace (the control: 165 files declare Symfony\\Component\\HttpKernel). The only RequestMatcherInterface shipped is HttpFoundation's, a different interface. Outside vendor/symfony/http-kernel, RouterListener is named only in the two Composer autoload class maps and config/manifest.inc.php, and outside that directory HttpKernel\\HttpKernel is named only in the same two class maps, and SubRequestHandler, InlineFragmentRenderer and FragmentHandler only in those class maps and config/manifest.inc.php, which list classes and files and call none of them, so no shipped code creates the kernel that dispatches the finish-request event or renders an inline fragment."
     },
     {
       "vulnerability": {
@@ -33,7 +35,9 @@
           "@id": "pkg:apk/dhi/matomo-6@6.0.0-r1?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The matomo-6 package (origin matomo-6, no split packages) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge, the only bundled package that requires it. Every published Alpine 3.24 build was read on both x86_64 and aarch64 (there is one, the Matomo 6.0.0 build): vendor/composer/installed.json records symfony/http-kernel v6.4.49, and vendor/symfony/http-kernel/EventListener/RouterListener.php has the unpatched onKernelFinishRequest() that rebuilds the router context from the parent request. GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) fixes the 6.x line in 6.4.50 with https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612, which restores the parent request's saved router context instead. The vulnerable listener cannot run in this package. Its constructor takes a Symfony\\Component\\Routing UrlMatcherInterface or RequestMatcherInterface and a Symfony\\Component\\Routing\\RequestContext, and symfony/routing is not shipped: it is not among the 52 packages in installed.json and no file in the package declares the Symfony\\Component\\Routing namespace (the control: 165 files declare Symfony\\Component\\HttpKernel). The only RequestMatcherInterface shipped is HttpFoundation's, a different interface. Outside vendor/symfony/http-kernel, RouterListener is named only in the two Composer autoload class maps and config/manifest.inc.php, and outside that directory HttpKernel\\HttpKernel is named only in the same two class maps, and SubRequestHandler, InlineFragmentRenderer and FragmentHandler only in those class maps and config/manifest.inc.php, which list classes and files and call none of them, so no shipped code creates the kernel that dispatches the finish-request event or renders an inline fragment."
     },
     {
       "vulnerability": {
@@ -57,7 +61,20 @@
         },
         {
           "@id": "pkg:apk/dhi/matomo@5.14.2-r1?distro=dhi-3.23"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update matomo to 5.14.3-r0 or later.",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Alpine 3.23 builds were read on both x86_64 and aarch64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-5mug-tdiw-ge4n-fnfy",
+        "aliases": [
+          "CVE-2026-123339"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/matomo@5.14.3-r0?distro=dhi-3.23"
         },
@@ -65,7 +82,8 @@
           "@id": "pkg:apk/dhi/matomo@5.14.3-r2?distro=dhi-3.23"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Alpine 3.23 builds were read on both x86_64 and aarch64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
     },
     {
       "vulnerability": {
@@ -89,7 +107,20 @@
         },
         {
           "@id": "pkg:apk/dhi/matomo@5.14.2-r1?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update matomo to 5.14.3-r0 or later.",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Alpine 3.24 builds were read on both x86_64 and aarch64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-5mug-tdiw-ge4n-fnfy",
+        "aliases": [
+          "CVE-2026-123339"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/matomo@5.14.3-r0?distro=dhi-3.24"
         },
@@ -97,7 +128,8 @@
           "@id": "pkg:apk/dhi/matomo@5.14.3-r2?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Alpine 3.24 builds were read on both x86_64 and aarch64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
     },
     {
       "vulnerability": {
@@ -211,7 +243,9 @@
           "@id": "pkg:deb/dhi/matomo-6@6.0.0-1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The matomo-6 package (origin matomo-6, no split packages) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge, the only bundled package that requires it. Every published Debian 13 build was read on both amd64 and arm64 (there is one, the Matomo 6.0.0 build): vendor/composer/installed.json records symfony/http-kernel v6.4.49, and vendor/symfony/http-kernel/EventListener/RouterListener.php has the unpatched onKernelFinishRequest() that rebuilds the router context from the parent request. GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) fixes the 6.x line in 6.4.50 with https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612, which restores the parent request's saved router context instead. The vulnerable listener cannot run in this package. Its constructor takes a Symfony\\Component\\Routing UrlMatcherInterface or RequestMatcherInterface and a Symfony\\Component\\Routing\\RequestContext, and symfony/routing is not shipped: it is not among the 52 packages in installed.json and no file in the package declares the Symfony\\Component\\Routing namespace (the control: 165 files declare Symfony\\Component\\HttpKernel). The only RequestMatcherInterface shipped is HttpFoundation's, a different interface. Outside vendor/symfony/http-kernel, RouterListener is named only in the two Composer autoload class maps and config/manifest.inc.php, and outside that directory HttpKernel\\HttpKernel is named only in the same two class maps, and SubRequestHandler, InlineFragmentRenderer and FragmentHandler only in those class maps and config/manifest.inc.php, which list classes and files and call none of them, so no shipped code creates the kernel that dispatches the finish-request event or renders an inline fragment."
     },
     {
       "vulnerability": {
@@ -235,7 +269,20 @@
         },
         {
           "@id": "pkg:deb/dhi/matomo@5.14.2-1?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update matomo to 5.14.3-0 or later.",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Debian 13 builds were read on both amd64 and arm64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-5mug-tdiw-ge4n-fnfy",
+        "aliases": [
+          "CVE-2026-123339"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/matomo@5.14.3-0?distro=dhi-13"
         },
@@ -243,7 +290,8 @@
           "@id": "pkg:deb/dhi/matomo@5.14.3-2?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "fixed",
+      "status_notes": "The matomo package (origin matomo, no split packages; matomo-php-ext is a separate origin) bundles Symfony HttpKernel through Composer as a dependency of symfony/monolog-bridge. All 7 published Debian 13 builds were read on both amd64 and arm64. The builds of Matomo 5.14.0, 5.14.1 and 5.14.2 record symfony/http-kernel v5.4.53 in vendor/composer/installed.json and carry the unpatched RouterListener::onKernelFinishRequest(). Both Matomo 5.14.3 builds record v5.4.56, the release GHSA-wg5q-m2ww-f3c9 (https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) names as fixed for the 5.x line, and their vendor/symfony/http-kernel/EventListener/RouterListener.php contains the change from https://github.com/symfony/symfony/commit/4b4e683b2c280083c6758bb776af952076add612: the router context is saved per sub-request and restored for the parent request instead of being rebuilt while the sub-request's trusted proxies apply. The range is fixed at the lowest of the Matomo 5.14.3 builds."
     },
     {
       "vulnerability": {
