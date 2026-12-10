@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T15:41:44Z",
-  "last_updated": "2026-12-10T00:51:55Z",
-  "version": 8,
+  "last_updated": "2026-12-10T18:05:28Z",
+  "version": 9,
   "statements": [
     {
       "vulnerability": {
@@ -139,7 +139,9 @@
           "@id": "pkg:deb/dhi/falco@0.45.2-9?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The falco package holds one Go program, the container plugin library (libcontainer.so); the falco executable is C++ with no Go build information. The plugin embeds Podman Go modules as a client of the Podman API: github.com/containers/podman/v5 5.8.2 in its first three builds, go.podman.io/podman/v6 6.1.1 and 6.0.2 in later ones, and go.podman.io/podman/v6 6.1.3 in the newest builds. The fix on the Podman 6.1 branch (commits ea9243e04d1db3886dc3a51ee3300ffb547cfc02 and 450c64426dbcff1097d3c7911d791101e3d16f4c, contained in tag v6.1.3 and not in v6.1.1) changes only ContainerRun in pkg/domain/infra/abi and pkg/domain/infra/tunnel and MakeContainer in pkg/specgen/generate, the code behind podman run. All 41 falco builds per architecture (amd64 and arm64) in the DHI Debian repository index on 2026-12-10 were downloaded, and the Go function and file tables of each build's plugin were read with Go's debug/gosym (from the .gopclntab section, or from the table located by its header in the five earliest builds, which lack that section header): no build lists a function or source file from Podman's pkg/specgen/generate or pkg/domain/infra packages. The same read lists 25 functions of Podman's REST client package pkg/bindings/containers in every build. As a positive control, programs built with Go 1.26.11 against go.podman.io/podman/v6 6.1.1 that call abi and tunnel ContainerEngine.ContainerRun and generate.MakeContainer were read the same way, and the read finds all three functions and their source files. The plugin talks to a Podman service through that REST client and does not contain the podman run container-creation code, so the vulnerable code is not present in this package; Podman hosts are fixed by updating Podman itself. See https://github.com/podman-container-tools/podman/security/advisories/GHSA-2cvf-wqm6-wr9g and https://osv.dev/vulnerability/GO-2026-6770."
     }
   ]
 }
