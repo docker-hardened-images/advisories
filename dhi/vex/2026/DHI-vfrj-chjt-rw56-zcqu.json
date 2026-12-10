@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:38:14Z",
-  "last_updated": "2026-12-09T17:39:38Z",
-  "version": 2,
+  "last_updated": "2026-12-10T15:57:51Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -40,7 +40,9 @@
           "@id": "pkg:apk/dhi/dotnet10-runtime@10.0.9-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-133286 (GHSA-gxr8-rrgx-433v) is a .NET denial of service: crafted COSE_Sign1 header labels cause hash flooding and excessive CPU use. Microsoft lists the standalone NuGet package System.Security.Cryptography.Cose 10.0.0 through 10.0.15 as affected and 10.0.16 as fixed, and says these are independently versioned NuGet packages, not runtime patch versions, so updating the installed runtime does not update an application's package reference (https://github.com/dotnet/announcements/issues/530, https://github.com/dotnet/runtime/issues/138903). Unpacked the eight published builds of DHI dotnet10-runtime for Alpine 3.24 (10.0.8-r0, 10.0.9-r0, 10.0.10-r0, 10.0.12-r0, 10.0.13-r0, 10.0.14-r0, 10.0.15-r0 and 10.0.16-r0) for x86_64 and for aarch64, 16 packages, as listed in the DHI Alpine 3.24 main repository index read on 2026-12-10; the DHI Alpine 3.24 security repository lists no dotnet10-runtime build on either arch. Whole-payload scan of each of the 16 packages, classifying every regular file by its magic bytes: 189 regular files under usr/lib/dotnet/shared/Microsoft.NETCore.App/<version>/ and no symlinks or other entries; 172 PE files, each with a CLR header (managed assemblies) and none native; 14 ELF files; two JSON files and one .version text file; no ar (.a) archive, zip or gzip archive, Mach-O file or script. pyelftools reads the 14 ELF files of each package as dynamically linked (each has a PT_DYNAMIC segment; none is static); only createdump has a PT_INTERP, /lib/ld-musl-x86_64.so.1 on x86_64 and /lib/ld-musl-aarch64.so.1 on aarch64. The union of their DT_NEEDED entries is the same in the 16 packages apart from the musl name: libbrotlidec.so.1, libbrotlienc.so.1, libc.musl-x86_64.so.1 or libc.musl-aarch64.so.1, libcrypto.so.3, libgcc_s.so.1, liblttng-ust.so.1, libmscordaccore.so, libssl.so.3, libstdc++.so.6 and libz.so.1; none names a COSE library. ECMA-335 metadata scan with dnfile of the 172 managed assemblies in each of the 16 packages: no Assembly or AssemblyRef table row has a name containing Cose, and no TypeDef or TypeRef row is in the System.Security.Cryptography.Cose namespace or is named CoseSign1Message, CoseHeaderLabel, CoseHeaderMap or CoseMessage. No file name contains Cose, and a byte search of each file for the UTF-8 and UTF-16 strings Cryptography.Cose, CoseSign1Message and CoseHeaderLabel found no match. As a positive control, the same dnfile scan of the two assemblies of the System.Security.Cryptography.Cose 10.0.15 NuGet package (lib/net10.0 and lib/netstandard2.0) finds the Assembly row System.Security.Cryptography.Cose and TypeDef rows for CoseSign1Message, CoseHeaderLabel, CoseHeaderMap and CoseMessage in both, and the byte search finds the three strings in both. As a control on the shipped packages, the same scan reads the TypeDef rows X509Certificate2 and RSA from System.Security.Cryptography.dll (checked in 10.0.8-r0 aarch64 and 10.0.16-r0 x86_64). The COSE library is not part of the Microsoft.NETCore.App shared framework that this package ships; applications that use it restore the NuGet package themselves and should update it to 10.0.16."
     }
   ]
 }
