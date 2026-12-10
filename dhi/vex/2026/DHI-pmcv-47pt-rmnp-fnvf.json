@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:38:14Z",
-  "last_updated": "2026-12-10T12:24:39Z",
-  "version": 5,
+  "last_updated": "2026-12-10T18:33:23Z",
+  "version": 6,
   "statements": [
     {
       "vulnerability": {
@@ -38,7 +38,20 @@
         },
         {
           "@id": "pkg:apk/dhi/dotnet10-runtime@10.0.9-r0?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-133299 (GHSA-4xrf-4q5m-xg76) is an ASP.NET Core denial of service issue: Microsoft's advisory says the SignalR WebSocket transport may not complete connection input after a non-graceful close, leaving resources held. Microsoft lists the ASP.NET Core shared framework (Microsoft.AspNetCore.App.Runtime packages) 10.0.0 through 10.0.15 as affected and 10.0.16 as fixed (https://github.com/dotnet/announcements/issues/542, https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md). This assessment does not depend on the location of the fix inside SignalR: the DHI dotnet10-runtime package for Alpine 3.24 ships only the Microsoft.NETCore.App shared framework, and no ASP.NET Core or SignalR assembly at all; ASP.NET Core is published as the separate aspnetcore10-runtime package. Read on 2026-12-10 from the live package index: all eight published builds (10.0.8-r0, 10.0.9-r0, 10.0.10-r0, 10.0.12-r0, 10.0.13-r0, 10.0.14-r0, 10.0.15-r0 and 10.0.16-r0) on x86_64 and on aarch64, 16 packages, were unpacked and every payload file was classified by its leading bytes (ELF magic, MZ/PE header with the CLR data directory checked, Mach-O magic, ar, zip, gzip, bzip2, xz and zstd magic, and a #! line). Per package, on both architectures: 172 PE files, all with a CLR header (no native PE); 14 ELF files, two JSON files and one plain-text .version file; no Mach-O files, scripts, .a or other ar archives, or nested archives. The 14 ELF files, read from their program headers and dynamic sections, are all dynamically linked and are the same set in every build of an architecture: createdump, the only one with an interpreter (/lib/ld-musl-x86_64.so.1 on x86_64, /lib/ld-musl-aarch64.so.1 on aarch64), needs libstdc++, libgcc_s and musl libc; libcoreclr, libclrjit, libclrgc, libclrgcexp, libhostpolicy, libmscordaccore and libmscordbi need libstdc++, libgcc_s and musl libc; libSystem.Native, libSystem.Globalization.Native and libSystem.Net.Security.Native need only musl libc; libSystem.Security.Cryptography.Native.OpenSsl needs libcrypto.so.3 and libssl.so.3; libSystem.IO.Compression.Native needs libz.so.1, libbrotlidec.so.1 and libbrotlienc.so.1; libcoreclrtraceptprovider needs liblttng-ust.so.1. None of these native libraries is part of ASP.NET Core. Reading the Assembly and AssemblyRef metadata tables of all 172 managed assemblies per package (dnfile) and every file name found no assembly named or referencing Microsoft.AspNetCore, SignalR or Http.Connections in any of the 16 packages. As a positive control, the same metadata read of the aspnetcore10-runtime 10.0.16-r0 package on x86_64 and on aarch64 finds the Microsoft.AspNetCore.Http.Connections, Microsoft.AspNetCore.Http.Connections.Common and Microsoft.AspNetCore.SignalR.Core assemblies. The SignalR code this advisory concerns is therefore not part of dotnet10-runtime; applications using SignalR get it from aspnetcore10-runtime or from their own NuGet packages."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/dotnet11-runtime@11.0.0-r0?distro=dhi-3.23"
         },
@@ -50,18 +63,6 @@
         },
         {
           "@id": "pkg:apk/dhi/dotnet11-runtime@11.0.1-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:deb/dhi/aspnetcore-runtime-10@10.0.15-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/aspnetcore-runtime-10@10.0.16-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/aspnetcore-runtime-11@11.0.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/aspnetcore-runtime-11@11.0.1-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/azure-functions-base-4@4.1055.100-0?distro=dhi-13"
@@ -185,6 +186,68 @@
         }
       ],
       "status": "under_investigation"
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/aspnetcore-runtime-10@10.0.15-0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update aspnetcore-runtime-10 to 10.0.16-0 or later.",
+      "status_notes": "CVE-2026-133299 (GHSA-47mj-p88x-hjwc) is an ASP.NET Core denial of service issue (CWE-833): after a non-graceful close, the SignalR WebSocket server transport did not complete the connection's input pipe, so resources stay held. Microsoft's advisory (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc, https://github.com/dotnet/announcements/issues/542) lists ASP.NET Core runtime 10.0.0 to 10.0.15 as affected and 10.0.16 as fixed. The fix, dotnet/dotnet commit 7365d97dbfd89061dbf46cdea6a7d7d62160a608 ('Complete WebSocket transport input after send loop exits', on the release/10.0.1xx branch), removes the _gracefulClose condition around _application.Input.Complete() in WebSocketsServerTransport.StartSending (src/aspnetcore/src/SignalR/common/Http.Connections/src/Internal/Transports/WebSocketsServerTransport.cs), so the input is completed on every exit of the send loop. DHI aspnetcore-runtime-10 repackages Microsoft's aspnetcore-runtime Linux release of the same version. As of 2026-12-10, the DHI Debian repository for Debian 13 lists two builds of this package on amd64 and arm64, one of upstream runtime 10.0.15 and one of upstream runtime 10.0.16, and none in its security or extended support repositories. We unpacked all four packages: each holds 145 files, 141 managed PE assemblies with a CLR header (no native PE, ELF or Mach-O) plus four JSON or version files, and the shared framework's Microsoft.AspNetCore.Http.Connections.dll is the only assembly that defines WebSocketsServerTransport. Reading its metadata and the IL body of the StartSending state machine's MoveNext method with the dnfile library, and counting ldfld instructions whose token is the _gracefulClose field: the 10.0.15 build has one such load before the Input.Complete call (933 IL bytes) on both architectures, which is the unfixed guard (our positive control), and the 10.0.16 build has none (925 IL bytes, 8 fewer, the size of the removed load and branch) on both architectures, matching the fix. The transport ships in every build and is reached by any application that serves SignalR over WebSockets, so the 10.0.15 build is affected and the 10.0.16 build is the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/aspnetcore-runtime-10@10.0.16-0?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-133299 (GHSA-47mj-p88x-hjwc) is an ASP.NET Core denial of service issue (CWE-833): after a non-graceful close, the SignalR WebSocket server transport did not complete the connection's input pipe, so resources stay held. Microsoft's advisory (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc, https://github.com/dotnet/announcements/issues/542) lists ASP.NET Core runtime 10.0.0 to 10.0.15 as affected and 10.0.16 as fixed. The fix, dotnet/dotnet commit 7365d97dbfd89061dbf46cdea6a7d7d62160a608 ('Complete WebSocket transport input after send loop exits', on the release/10.0.1xx branch), removes the _gracefulClose condition around _application.Input.Complete() in WebSocketsServerTransport.StartSending (src/aspnetcore/src/SignalR/common/Http.Connections/src/Internal/Transports/WebSocketsServerTransport.cs), so the input is completed on every exit of the send loop. DHI aspnetcore-runtime-10 repackages Microsoft's aspnetcore-runtime Linux release of the same version. As of 2026-12-10, the DHI Debian repository for Debian 13 lists two builds of this package on amd64 and arm64, one of upstream runtime 10.0.15 and one of upstream runtime 10.0.16, and none in its security or extended support repositories. We unpacked all four packages: each holds 145 files, 141 managed PE assemblies with a CLR header (no native PE, ELF or Mach-O) plus four JSON or version files, and the shared framework's Microsoft.AspNetCore.Http.Connections.dll is the only assembly that defines WebSocketsServerTransport. Reading its metadata and the IL body of the StartSending state machine's MoveNext method with the dnfile library, and counting ldfld instructions whose token is the _gracefulClose field: the 10.0.15 build has one such load before the Input.Complete call (933 IL bytes) on both architectures, which is the unfixed guard (our positive control), and the 10.0.16 build has none (925 IL bytes, 8 fewer, the size of the removed load and branch) on both architectures, matching the fix. The transport ships in every build and is reached by any application that serves SignalR over WebSockets, so the 10.0.15 build is affected and the 10.0.16 build is the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/aspnetcore-runtime-11@11.0.0-0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update aspnetcore-runtime-11 to 11.0.1-0 or later.",
+      "status_notes": "CVE-2026-133299 (GHSA-47mj-p88x-hjwc) is an ASP.NET Core denial of service issue (CWE-833): after a non-graceful close, the SignalR WebSocket server transport did not complete the connection's input pipe, so resources stay held. Microsoft's advisory (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc, https://github.com/dotnet/announcements/issues/542) lists ASP.NET Core runtime 11.0.0 as affected and 11.0.1 as fixed. The fix, dotnet/dotnet commit c968b263d04cf1e7960f3fd8a2ad463a322fa5c2 ('Complete WebSocket transport input after send loop exits', on the release/11.0.1xx branch), removes the _gracefulClose condition around _application.Input.Complete() in WebSocketsServerTransport.StartSending (src/aspnetcore/src/SignalR/common/Http.Connections/src/Internal/Transports/WebSocketsServerTransport.cs), so the input is completed on every exit of the send loop. DHI aspnetcore-runtime-11 repackages Microsoft's aspnetcore-runtime Linux release of the same version. As of 2026-12-10, the DHI Debian repository for Debian 13 lists two builds of this package on amd64 and arm64, one of upstream runtime 11.0.0 and one of upstream runtime 11.0.1, and none in its security or extended support repositories. We unpacked all four packages: each holds 136 files, 132 managed PE assemblies with a CLR header (no native PE, ELF or Mach-O) plus four JSON or version files, and the shared framework's Microsoft.AspNetCore.Http.Connections.dll is the only assembly that defines WebSocketsServerTransport. Reading its metadata and the IL body of the StartSending method with the dnfile library, and counting ldfld instructions whose token is the _gracefulClose field: the 11.0.0 build has one such load before the Input.Complete call (431 IL bytes) on both architectures, which is the unfixed guard (our positive control), and the 11.0.1 build has none (423 IL bytes, 8 fewer, the size of the removed load and branch) on both architectures, matching the fix. The transport ships in every build and is reached by any application that serves SignalR over WebSockets, so the 11.0.0 build is affected and the 11.0.1 build is the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/aspnetcore-runtime-11@11.0.1-0?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-133299 (GHSA-47mj-p88x-hjwc) is an ASP.NET Core denial of service issue (CWE-833): after a non-graceful close, the SignalR WebSocket server transport did not complete the connection's input pipe, so resources stay held. Microsoft's advisory (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc, https://github.com/dotnet/announcements/issues/542) lists ASP.NET Core runtime 11.0.0 as affected and 11.0.1 as fixed. The fix, dotnet/dotnet commit c968b263d04cf1e7960f3fd8a2ad463a322fa5c2 ('Complete WebSocket transport input after send loop exits', on the release/11.0.1xx branch), removes the _gracefulClose condition around _application.Input.Complete() in WebSocketsServerTransport.StartSending (src/aspnetcore/src/SignalR/common/Http.Connections/src/Internal/Transports/WebSocketsServerTransport.cs), so the input is completed on every exit of the send loop. DHI aspnetcore-runtime-11 repackages Microsoft's aspnetcore-runtime Linux release of the same version. As of 2026-12-10, the DHI Debian repository for Debian 13 lists two builds of this package on amd64 and arm64, one of upstream runtime 11.0.0 and one of upstream runtime 11.0.1, and none in its security or extended support repositories. We unpacked all four packages: each holds 136 files, 132 managed PE assemblies with a CLR header (no native PE, ELF or Mach-O) plus four JSON or version files, and the shared framework's Microsoft.AspNetCore.Http.Connections.dll is the only assembly that defines WebSocketsServerTransport. Reading its metadata and the IL body of the StartSending method with the dnfile library, and counting ldfld instructions whose token is the _gracefulClose field: the 11.0.0 build has one such load before the Input.Complete call (431 IL bytes) on both architectures, which is the unfixed guard (our positive control), and the 11.0.1 build has none (423 IL bytes, 8 fewer, the size of the removed load and branch) on both architectures, matching the fix. The transport ships in every build and is reached by any application that serves SignalR over WebSockets, so the 11.0.0 build is affected and the 11.0.1 build is the first published build with the fix."
     }
   ]
 }

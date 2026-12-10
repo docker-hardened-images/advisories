@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-10T11:26:20Z",
-  "last_updated": "2026-12-10T16:19:33Z",
-  "version": 2,
+  "last_updated": "2026-12-10T18:50:03Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -20,12 +20,25 @@
         },
         {
           "@id": "pkg:apk/dhi/perl-timedate@2.35-r1?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-zqkc-djhv-7bxk-h5wk",
+        "aliases": [
+          "CVE-2026-123098"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/libtimedate-perl@2.3300-2%2Bdeb13u0%2Bdhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-123098 (GHSA-978p-9q5g-2633) affects Time::Zone in TimeDate from 2.34_02 before 2.36: tz_offset and tz2zone treat any zone name containing a slash as an IANA name, set TZ to it and call tzset, so a zone naming a FIFO or device blocks the process (https://github.com/cpan-authors/TimeDate/security/advisories/GHSA-978p-9q5g-2633). The vulnerable code is the IANA zone support added in the 2.34_02 trial release (helpers _with_iana_tz, _iana_offset and _iana_tzname, reached from a m{/} branch in tz_offset and tz2zone); the fix commits add a zone-name check in front of those branches (https://github.com/cpan-authors/TimeDate/commit/82a93a7f36e63afb34417b9a2ca24bd18f734795, https://github.com/cpan-authors/TimeDate/commit/9da4290167f334d391ac6b01ed7d0a58505e793f, released in 2.36). This owner is built from TimeDate 2.33 (Debian 2.3300-2). As of the 2026-12-10 index, the DHI Debian repository publishes one build of libtimedate-perl for Debian 13, Architecture all, the same file for amd64 and arm64; the security and ELS repositories list none. We unpacked that package, verified against the index checksum: it holds 48 files: 39 .pm files (counted with find over the extracted package), 8 gzip-compressed changelog and man files, and the copyright file. A magic-byte check of all 48 files finds no ELF, PE, Mach-O, ar or zip file. Its Time/Zone.pm is byte-identical (SHA-256) to lib/Time/Zone.pm at the upstream v2.33 tag. A fixed-string search of that file finds none of tzset, POSIX, _with_iana_tz, _iana_offset, _iana_tzname or m{/}; given a nonempty zone argument, its tz_offset only matches numeric offsets and the built-in abbreviation tables and returns undef otherwise; given an omitted or false zone argument, it returns the local offset from tz_local_offset. A search of every module in the package finds no assignment to the TZ environment variable. As a positive control, the same search of lib/Time/Zone.pm at the upstream v2.35 tag finds every one of those markers (literal occurrence counts from the same fixed-string search: tzset 3, _with_iana_tz 3, _iana_offset 2, _iana_tzname 2, m{/} 2, POSIX 1). No other module in the package contains tzset, POSIX or a TZ environment reference; Date::Parse reaches the zone only through tz_offset. The Debian security tracker lists trixie's 2.3300-2 as open for this CVE; that entry is not a code-level finding, and the code it concerns is absent from 2.33."
     }
   ]
 }
