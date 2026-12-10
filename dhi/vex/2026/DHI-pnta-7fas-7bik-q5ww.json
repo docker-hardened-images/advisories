@@ -4,9 +4,28 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T18:21:55Z",
-  "last_updated": "2026-12-10T08:52:34Z",
-  "version": 8,
+  "last_updated": "2026-12-10T22:30:15Z",
+  "version": 9,
   "statements": [
+    {
+      "vulnerability": {
+        "name": "DHI-pnta-7fas-7bik-q5ww",
+        "aliases": [
+          "CVE-2026-93479"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r6?distro=dhi-3.23"
+        },
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r7?distro=dhi-3.23"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update nginx-mainline to 1.29.8-r9 or later.",
+      "status_notes": "Every nginx-mainline build in the Alpine 3.23 index (read 2026-12-10, x86_64 and aarch64) was unpacked: 1.28.2-r0 and 1.29.4-r0 (aarch64 only) or 1.29.5-r0 (x86_64) to 1.29.8-r9 hold no files of their own and each depends on nginx at exactly its own version, so the assessed program in those builds is that nginx package's /usr/sbin/nginx, which was unpacked and read for each of them; 1.31.10-r0 and 1.31.11-r0 ship /usr/sbin/nginx themselves. The upstream fix is nginx commit 6aa4b3fdd4fdc156153f2981eb4070690624447c (\"Script: reserved memory overrun protection in ngx_http_script_run()\"), first tagged in release-1.31.7 on the mainline branch; the nginx 1.31.7 changes list names CVE-2026-93479, and the nginx security advisories page lists mainline 1.31.2 to 1.31.6 as affected. The commit message says the overflow needs the later string-length recalculation (upstream a8289aa69): without it, a spill into the reserved area changes only the return value. The fix makes the length loop start at 0 and allocates the computed length plus the reserved length. Method, per build and per arch: the start and size of ngx_http_script_run were taken from .dynsym of /usr/sbin/nginx with readelf --dyn-syms, the function was disassembled with objdump (x86_64) or aarch64-linux-gnu-objdump (aarch64), and the instructions were compared after masking addresses. Three implementations were found. Early: no length recalculation after the copy loop. Unfixed: the recalculation is present, the length accumulator starts at the reserved length and that sum is passed to ngx_pnalloc. Fixed: the accumulator starts at zero and the reserved length is added before ngx_pnalloc. In the 1.31.6-r4 (unfixed) and 1.31.7-r4 (fixed) controls on Alpine 3.24, this shows as x86_64 \"mov %rbx,%r12\" versus \"xor %r12d,%r12d\" and \"lea (%r12,%rbx,1),%rsi\", and aarch64 \"mov x22, x20\" versus \"mov x22, #0x0\" and \"add x1, x22, x20\", on both arches. 1.31.10-r0 and 1.31.11-r0 have the same fixed data flow with other registers: x86_64 \"xor %r14d,%r14d\" and \"lea (%rbx,%r14,1),%rsi\", aarch64 \"mov x19, #0x0\" and \"add x1, x23, x19\". As corroboration only, not a decision for a separate package: the optional dynamic stream module ships in nginx-mod-stream (older builds) or nginx-mainline-mod-stream, not in /usr/sbin/nginx; readelf --dyn-syms shows ngx_stream_script_run defined in its ngx_stream_module.so on both arches, and its disassembly gives the same unfixed/fixed split between the 1.29.8-r7 and 1.29.8-r9 nginx-mod-stream builds and between the 1.31.6-r4 and 1.31.7-r4 nginx-mainline-mod-stream builds. Result, the same on both arches: the nginx builds pinned by 1.28.2-r0 to 1.29.8-r5 have the early implementation; those pinned by 1.29.8-r6 and 1.29.8-r7 have the unfixed implementation (instruction-identical to 1.31.6-r4 after masking addresses); the one pinned by 1.29.8-r9 has the fixed implementation (instruction-identical to 1.31.7-r4); 1.31.10-r0 and 1.31.11-r0 have the fixed data flow. The range marks 1.29.8-r6 and 1.29.8-r7 affected and is fixed at 1.29.8-r9, the first build whose pinned nginx carries the fix; 1.31.10-r0 is the first build of this package that ships the program itself. The matched nginx 1.28.2-r0 does not carry the fix: it has the early implementation, which predates the recalculation the fix corrects, and it sorts outside the affected window; the scanner's fixedBy is not used as evidence."
+    },
     {
       "vulnerability": {
         "name": "DHI-pnta-7fas-7bik-q5ww",
@@ -55,12 +74,6 @@
           "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r5?distro=dhi-3.23"
         },
         {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r6?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r7?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r9?distro=dhi-3.23"
         },
         {
@@ -68,7 +81,47 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx-mainline@1.31.11-r0?distro=dhi-3.23"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Every nginx-mainline build in the Alpine 3.23 index (read 2026-12-10, x86_64 and aarch64) was unpacked: 1.28.2-r0 and 1.29.4-r0 (aarch64 only) or 1.29.5-r0 (x86_64) to 1.29.8-r9 hold no files of their own and each depends on nginx at exactly its own version, so the assessed program in those builds is that nginx package's /usr/sbin/nginx, which was unpacked and read for each of them; 1.31.10-r0 and 1.31.11-r0 ship /usr/sbin/nginx themselves. The upstream fix is nginx commit 6aa4b3fdd4fdc156153f2981eb4070690624447c (\"Script: reserved memory overrun protection in ngx_http_script_run()\"), first tagged in release-1.31.7 on the mainline branch; the nginx 1.31.7 changes list names CVE-2026-93479, and the nginx security advisories page lists mainline 1.31.2 to 1.31.6 as affected. The commit message says the overflow needs the later string-length recalculation (upstream a8289aa69): without it, a spill into the reserved area changes only the return value. The fix makes the length loop start at 0 and allocates the computed length plus the reserved length. Method, per build and per arch: the start and size of ngx_http_script_run were taken from .dynsym of /usr/sbin/nginx with readelf --dyn-syms, the function was disassembled with objdump (x86_64) or aarch64-linux-gnu-objdump (aarch64), and the instructions were compared after masking addresses. Three implementations were found. Early: no length recalculation after the copy loop. Unfixed: the recalculation is present, the length accumulator starts at the reserved length and that sum is passed to ngx_pnalloc. Fixed: the accumulator starts at zero and the reserved length is added before ngx_pnalloc. In the 1.31.6-r4 (unfixed) and 1.31.7-r4 (fixed) controls on Alpine 3.24, this shows as x86_64 \"mov %rbx,%r12\" versus \"xor %r12d,%r12d\" and \"lea (%r12,%rbx,1),%rsi\", and aarch64 \"mov x22, x20\" versus \"mov x22, #0x0\" and \"add x1, x22, x20\", on both arches. 1.31.10-r0 and 1.31.11-r0 have the same fixed data flow with other registers: x86_64 \"xor %r14d,%r14d\" and \"lea (%rbx,%r14,1),%rsi\", aarch64 \"mov x19, #0x0\" and \"add x1, x23, x19\". As corroboration only, not a decision for a separate package: the optional dynamic stream module ships in nginx-mod-stream (older builds) or nginx-mainline-mod-stream, not in /usr/sbin/nginx; readelf --dyn-syms shows ngx_stream_script_run defined in its ngx_stream_module.so on both arches, and its disassembly gives the same unfixed/fixed split between the 1.29.8-r7 and 1.29.8-r9 nginx-mod-stream builds and between the 1.31.6-r4 and 1.31.7-r4 nginx-mainline-mod-stream builds. Result, the same on both arches: the nginx builds pinned by 1.28.2-r0 to 1.29.8-r5 have the early implementation; those pinned by 1.29.8-r6 and 1.29.8-r7 have the unfixed implementation (instruction-identical to 1.31.6-r4 after masking addresses); the one pinned by 1.29.8-r9 has the fixed implementation (instruction-identical to 1.31.7-r4); 1.31.10-r0 and 1.31.11-r0 have the fixed data flow. The range marks 1.29.8-r6 and 1.29.8-r7 affected and is fixed at 1.29.8-r9, the first build whose pinned nginx carries the fix; 1.31.10-r0 is the first build of this package that ships the program itself. The matched nginx 1.28.2-r0 does not carry the fix: it has the early implementation, which predates the recalculation the fix corrects, and it sorts outside the affected window; the scanner's fixedBy is not used as evidence."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pnta-7fas-7bik-q5ww",
+        "aliases": [
+          "CVE-2026-93479"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.31.3-r2?distro=dhi-3.24"
         },
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.31.3-r3?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.31.4-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.31.5-r4?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/nginx-mainline@1.31.6-r4?distro=dhi-3.24"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update nginx-mainline to 1.31.7-r4 or later.",
+      "status_notes": "Every nginx-mainline build in the Alpine 3.24 index (read 2026-12-10, x86_64 and aarch64) was unpacked: 1.29.8-r0, 1.29.8-r1, 1.31.2-r0 and 1.31.2-r1 hold no files of their own and each depends on nginx at exactly its own version, so the assessed program in those builds is that nginx package's /usr/sbin/nginx, which was unpacked and read for each of them; 1.31.2-r2 to 1.31.11-r0 ship /usr/sbin/nginx themselves. The upstream fix is nginx commit 6aa4b3fdd4fdc156153f2981eb4070690624447c (\"Script: reserved memory overrun protection in ngx_http_script_run()\"), first tagged in release-1.31.7 on the mainline branch; the nginx 1.31.7 changes list names CVE-2026-93479, and the nginx security advisories page lists mainline 1.31.2 to 1.31.6 as affected. The commit message says the overflow needs the later string-length recalculation (upstream a8289aa69): without it, a spill into the reserved area changes only the return value. The fix makes the length loop start at 0 and allocates the computed length plus the reserved length. Method, per build and per arch: the start and size of ngx_http_script_run were taken from .dynsym of /usr/sbin/nginx with readelf --dyn-syms, the function was disassembled with objdump (x86_64) or aarch64-linux-gnu-objdump (aarch64), and the instructions were compared after masking addresses. Three implementations were found. Early: no length recalculation after the copy loop. Unfixed: the recalculation is present, the length accumulator starts at the reserved length and that sum is passed to ngx_pnalloc. Fixed: the accumulator starts at zero and the reserved length is added before ngx_pnalloc. In the 1.31.6-r4 (unfixed) and 1.31.7-r4 (fixed) controls on Alpine 3.24, this shows as x86_64 \"mov %rbx,%r12\" versus \"xor %r12d,%r12d\" and \"lea (%r12,%rbx,1),%rsi\", and aarch64 \"mov x22, x20\" versus \"mov x22, #0x0\" and \"add x1, x22, x20\", on both arches. 1.31.10-r0 and 1.31.11-r0 have the same fixed data flow with other registers: x86_64 \"xor %r14d,%r14d\" and \"lea (%rbx,%r14,1),%rsi\", aarch64 \"mov x19, #0x0\" and \"add x1, x23, x19\". As corroboration only, not a decision for a separate package: the optional dynamic stream module ships in nginx-mod-stream (older builds) or nginx-mainline-mod-stream, not in /usr/sbin/nginx; readelf --dyn-syms shows ngx_stream_script_run defined in its ngx_stream_module.so on both arches, and its disassembly gives the same unfixed/fixed split between the 1.29.8-r7 and 1.29.8-r9 nginx-mod-stream builds and between the 1.31.6-r4 and 1.31.7-r4 nginx-mainline-mod-stream builds. Prerequisite check for the 1.31.2 builds, per arch: upstream a8289aa69 is contained in release-1.31.3 and not in release-1.31.2 (GitHub compare), and besides the recalculation it adds the exported function ngx_http_script_complex_value_end_code. readelf --dyn-syms finds that function in /usr/sbin/nginx of 1.31.3-r2 and of the 1.31.6-r4 control, and not in the nginx pinned by 1.31.2-r0 or 1.31.2-r1 or in 1.31.2-r2, on x86_64 and aarch64. The disassembly of ngx_http_script_run agrees: 1.31.3-r2 ends by storing the copy position plus the reserved length minus the buffer start into value->len (x86_64 \"sub 0x8(%rbp),%rbx\" and \"mov %rbx,0x0(%rbp)\", aarch64 \"sub x20, x20, x1\" and \"str x20, [x19]\"), and the three 1.31.2 builds return without that store. Result, the same on both arches: the nginx builds pinned by 1.29.8-r0 and 1.29.8-r1 have the early implementation; the nginx builds pinned by 1.31.2-r0 and 1.31.2-r1, and 1.31.2-r2, also have the early implementation: they predate the recalculation that the fix commit names as needed for the overrun, so they carry no backport of the fix but also not the affected code; 1.31.3-r2, 1.31.3-r3, 1.31.4-r4, 1.31.5-r4 and 1.31.6-r4 have the unfixed implementation; 1.31.7-r4, 1.31.8-r4, 1.31.8-r5, 1.31.9-r5 and 1.31.9-r6 have the fixed implementation, and 1.31.10-r0 and 1.31.11-r0 the fixed data flow. The nginx advisory's range for mainline starts at 1.31.2, but the verified window for this package starts at 1.31.3-r2, the first build with the recalculation, and is fixed at 1.31.7-r4. The matched nginx 1.29.8-r0 and 1.29.8-r1 do not carry the fix: they have the early implementation and sort below the window; the scanner's fixedBy is not used as evidence."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pnta-7fas-7bik-q5ww",
+        "aliases": [
+          "CVE-2026-93479"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/nginx-mainline@1.29.8-r0?distro=dhi-3.24"
         },
@@ -91,21 +144,6 @@
           "@id": "pkg:apk/dhi/nginx-mainline@1.31.2-r2?distro=dhi-3.24"
         },
         {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.31.3-r2?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.31.3-r3?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.31.4-r4?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.31.5-r4?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-mainline@1.31.6-r4?distro=dhi-3.24"
-        },
-        {
           "@id": "pkg:apk/dhi/nginx-mainline@1.31.7-r4?distro=dhi-3.24"
         },
         {
@@ -119,7 +157,19 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx-mainline@1.31.9-r6?distro=dhi-3.24"
-        },
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Every nginx-mainline build in the Alpine 3.24 index (read 2026-12-10, x86_64 and aarch64) was unpacked: 1.29.8-r0, 1.29.8-r1, 1.31.2-r0 and 1.31.2-r1 hold no files of their own and each depends on nginx at exactly its own version, so the assessed program in those builds is that nginx package's /usr/sbin/nginx, which was unpacked and read for each of them; 1.31.2-r2 to 1.31.11-r0 ship /usr/sbin/nginx themselves. The upstream fix is nginx commit 6aa4b3fdd4fdc156153f2981eb4070690624447c (\"Script: reserved memory overrun protection in ngx_http_script_run()\"), first tagged in release-1.31.7 on the mainline branch; the nginx 1.31.7 changes list names CVE-2026-93479, and the nginx security advisories page lists mainline 1.31.2 to 1.31.6 as affected. The commit message says the overflow needs the later string-length recalculation (upstream a8289aa69): without it, a spill into the reserved area changes only the return value. The fix makes the length loop start at 0 and allocates the computed length plus the reserved length. Method, per build and per arch: the start and size of ngx_http_script_run were taken from .dynsym of /usr/sbin/nginx with readelf --dyn-syms, the function was disassembled with objdump (x86_64) or aarch64-linux-gnu-objdump (aarch64), and the instructions were compared after masking addresses. Three implementations were found. Early: no length recalculation after the copy loop. Unfixed: the recalculation is present, the length accumulator starts at the reserved length and that sum is passed to ngx_pnalloc. Fixed: the accumulator starts at zero and the reserved length is added before ngx_pnalloc. In the 1.31.6-r4 (unfixed) and 1.31.7-r4 (fixed) controls on Alpine 3.24, this shows as x86_64 \"mov %rbx,%r12\" versus \"xor %r12d,%r12d\" and \"lea (%r12,%rbx,1),%rsi\", and aarch64 \"mov x22, x20\" versus \"mov x22, #0x0\" and \"add x1, x22, x20\", on both arches. 1.31.10-r0 and 1.31.11-r0 have the same fixed data flow with other registers: x86_64 \"xor %r14d,%r14d\" and \"lea (%rbx,%r14,1),%rsi\", aarch64 \"mov x19, #0x0\" and \"add x1, x23, x19\". As corroboration only, not a decision for a separate package: the optional dynamic stream module ships in nginx-mod-stream (older builds) or nginx-mainline-mod-stream, not in /usr/sbin/nginx; readelf --dyn-syms shows ngx_stream_script_run defined in its ngx_stream_module.so on both arches, and its disassembly gives the same unfixed/fixed split between the 1.29.8-r7 and 1.29.8-r9 nginx-mod-stream builds and between the 1.31.6-r4 and 1.31.7-r4 nginx-mainline-mod-stream builds. Prerequisite check for the 1.31.2 builds, per arch: upstream a8289aa69 is contained in release-1.31.3 and not in release-1.31.2 (GitHub compare), and besides the recalculation it adds the exported function ngx_http_script_complex_value_end_code. readelf --dyn-syms finds that function in /usr/sbin/nginx of 1.31.3-r2 and of the 1.31.6-r4 control, and not in the nginx pinned by 1.31.2-r0 or 1.31.2-r1 or in 1.31.2-r2, on x86_64 and aarch64. The disassembly of ngx_http_script_run agrees: 1.31.3-r2 ends by storing the copy position plus the reserved length minus the buffer start into value->len (x86_64 \"sub 0x8(%rbp),%rbx\" and \"mov %rbx,0x0(%rbp)\", aarch64 \"sub x20, x20, x1\" and \"str x20, [x19]\"), and the three 1.31.2 builds return without that store. Result, the same on both arches: the nginx builds pinned by 1.29.8-r0 and 1.29.8-r1 have the early implementation; the nginx builds pinned by 1.31.2-r0 and 1.31.2-r1, and 1.31.2-r2, also have the early implementation: they predate the recalculation that the fix commit names as needed for the overrun, so they carry no backport of the fix but also not the affected code; 1.31.3-r2, 1.31.3-r3, 1.31.4-r4, 1.31.5-r4 and 1.31.6-r4 have the unfixed implementation; 1.31.7-r4, 1.31.8-r4, 1.31.8-r5, 1.31.9-r5 and 1.31.9-r6 have the fixed implementation, and 1.31.10-r0 and 1.31.11-r0 the fixed data flow. The nginx advisory's range for mainline starts at 1.31.2, but the verified window for this package starts at 1.31.3-r2, the first build with the recalculation, and is fixed at 1.31.7-r4. The matched nginx 1.29.8-r0 and 1.29.8-r1 do not carry the fix: they have the early implementation and sort below the window; the scanner's fixedBy is not used as evidence."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pnta-7fas-7bik-q5ww",
+        "aliases": [
+          "CVE-2026-93479"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:apk/dhi/nginx-stable@1.28.1-r0?distro=dhi-3.23"
         },
@@ -131,9 +181,6 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r11?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r1?distro=dhi-3.23"
@@ -157,15 +204,6 @@
           "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r7?distro=dhi-3.23"
         },
         {
-          "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r9?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.8-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.9-r0?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/nginx-stable@1.28.3-r0?distro=dhi-3.24"
         },
         {
@@ -176,39 +214,6 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx-stable@1.30.3-r2?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.3-r3?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.4-r2?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.4-r5?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.4-r6?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.5-r4?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.6-r4?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.6-r5?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.7-r5?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.7-r6?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.8-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx-stable@1.30.9-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/nginx@1.28.0-r8?distro=dhi-3.23"
@@ -224,9 +229,6 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx@1.28.3-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.28.3-r11?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/nginx@1.28.3-r1?distro=dhi-3.23"
@@ -250,52 +252,7 @@
           "@id": "pkg:apk/dhi/nginx@1.28.3-r7?distro=dhi-3.23"
         },
         {
-          "@id": "pkg:apk/dhi/nginx@1.28.3-r9?distro=dhi-3.23"
-        },
-        {
           "@id": "pkg:apk/dhi/nginx@1.29.4-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.5-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.5-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.6-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.7-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.7-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r0?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r1?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r2?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r3?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r4?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r5?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r6?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r7?distro=dhi-3.23"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.29.8-r9?distro=dhi-3.23"
         },
         {
           "@id": "pkg:apk/dhi/nginx@1.28.3-r0?distro=dhi-3.24"
@@ -328,12 +285,6 @@
           "@id": "pkg:apk/dhi/nginx@1.30.5-r4?distro=dhi-3.24"
         },
         {
-          "@id": "pkg:apk/dhi/nginx@1.31.2-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:apk/dhi/nginx@1.31.2-r1?distro=dhi-3.24"
-        },
-        {
           "@id": "pkg:apk/dhi/nginx@1.31.3-r2?distro=dhi-3.24"
         },
         {
@@ -347,15 +298,6 @@
         },
         {
           "@id": "pkg:apk/dhi/nginx@1.31.6-r4?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:deb/dhi/nginx@1.26.3-3%2Bdeb13u10%2Bdhi0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nginx@1.26.3-3%2Bdeb13u11%2Bdhi0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nginx@1.26.3-3%2Bdeb13u12%2Bdhi0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/nginx@1.26.3-3%2Bdeb13u2dhi0?distro=dhi-13"
