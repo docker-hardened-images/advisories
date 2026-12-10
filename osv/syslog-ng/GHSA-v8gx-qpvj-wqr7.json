@@ -1,0 +1,63 @@
+{
+  "modified": "2026-11-16T19:26:32Z",
+  "published": "2026-11-16T19:26:31Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-v8gx-qpvj-wqr7",
+  "details": "## Summary\r\n\r\nWhen a source has `encoding(...)` set (iconv conversion path), **every fetch** executes\r\n\r\n```c\r\nraw_buffer = g_alloca(self-\u003esuper.options-\u003esuper.init_buffer_size + state-\u003eraw_buffer_leftover_size);\r\n```\r\n\r\n(`lib/logproto/logproto-buffered-server.c:802`) on the io-worker stack, where `init_buffer_size` tracks `log-msg-size()`. Once `log-msg-size \u003e= stack - ~16 KiB` (**8,372,352 bytes at the default 8 MiB stack**), the alloca overflows the stack on every fetch **regardless of content or length** — a 1-byte send kills, and the relaunched daemon dies again on ANY subsequent connection, including monitoring probes. This is a **total DoS: the service cannot be brought back without a config change** (unlike the message-sized sibling below).\r\n\r\n## Impact / evidence\r\n\r\n- Independently reproduced by triage on a fresh production daemon with plain documented config (`network(... encoding(\"UTF-16\") log-msg-size(8437760))`): **150+ consecutive deaths in ~30 seconds, every one signal 11**; killed alike by the supervisor's liveness probes and by 1-byte sends; content-independence confirmed (a single `x` byte kills). Triage's first connection attempt was refused — the daemon was already mid-death-loop — the strongest possible demonstration of the dies-on-ANY-connection property.\r\n- Threshold bisected at 8 MiB stack: fires at 8,372,352 = stack - ~16 KiB; live bracket matches (8,300,544 alive -\u003e 8,372,352 dead); production and B7 flavors, leftover 0 and 1 identical; live daemon dies on a 64-byte send; 325 deaths / 5 min while the config is live; EFAULT-masking refuted on real fds.\r\n- Recovery: none without operator intervention — the config must change; every fetch re-fires the overflow while the config stands.\r\n- Duplicate check clean: no CVE/issue/PR touches the `:802` alloca or an `encoding()` crash; not present in OSS-Fuzz corpora. Novel.\r\n\r\n## Severity\r\n\r\n**Submitted CVSS 3.1: 7.5 High — `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H`** on vulnerable configurations. AC:L — no conditions beyond connecting; fully deterministic (150/150 observed). C:N/I:N — on protected (stack-protector) codegen the guard page absorbs the write before control transfer; the unprotected-codegen corruption tier is **deliberately NOT independently scored here** (same demonstrated-vs-inferred boundary and toolchain gate as the h2/F2 record; no I claim in this vector). A:H — total, persistent, operator-intervention-required outage.\r\n\r\n**Environmental, stated plainly:** the config gate at default stacks (`encoding()` AND `log-msg-size \u003e= 8,372,352`) is substantially more extreme than the message-sized sibling's — expected vulnerable population is small. Where the config does exist, persistence exceeds the sibling's (total vs message-conditional). Relative ranking per triage: below h2/F1 on prevalence, above it on persistence severity where the config exists.\r\n\r\n**Labeled gap:** the threshold was measured only at the default 8 MiB stack. Small-stack scaling (e.g. a 1 MiB-stack deployment killable at `log-msg-size ~= 1 MiB`, a plausible config) is model-supported — carried from the mechanism and the sibling's 4-point-validated linear model on the same stacks — but **not measured for this finding**. The 8 MiB-stack evidence stands on its own.\r\n\r\n## Affected versions / config gate\r\n\r\nVerified on `develop` HEAD near 4.12.0. Gate: a `network()`/`syslog()` source with `encoding(...)` set AND `log-msg-size \u003e= 8,372,352` at default 8 MiB stacks (measured), or proportionally lower under reduced `LimitSTACK` (model-supported, labeled).\r\n\r\n## Primitive characterization\r\n\r\nInverted control surface relative to the message-sized sibling (`modules/diskq`-family h2/F2): the attacker controls almost nothing and needs almost nothing — the alloca size is fixed by config, not message content; the only required capability is completing a TCP connection and sending \u003e= 1 byte. That is precisely what makes the effect total. Protected codegen -\u003e guard-page fault (stack-protector builds); unprotected codegen -\u003e silent frame relocation into the adjacent mapping (~3.4 KB of call-frame writes per fetch plus up to `max_msg_size` kernel-read attacker wire bytes) — corruption tier covered by the h2/F2 record, cited here for completeness only.\r\n\r\n## Reproduction\r\n\r\nNo PoC script needed: against the gated config, ANY TCP connection delivering \u003e= 1 byte of ANY content triggers the kill:\r\n\r\n```\r\nprintf x | nc \u003chost\u003e \u003cport\u003e     # repeated by any client, incl. health checks\r\n```\r\n\r\nReproduction in this investigation used a harness session with config `network(... encoding(\"UTF-16\") log-msg-size(8437760))`.\r\n\r\n## Suggested fix\r\n\r\nHeap-allocate the conversion buffer above a size threshold (it is long-lived per fetch anyway) — the fix must precede the alloca at `:802`. Same fix class as the message-sized sibling.\r\n\r\n## References\r\n\r\n- `lib/logproto/logproto-buffered-server.c:802` (site), `:763`, `:789`\r\n- CWE-789 (uncontrolled resource consumption / unbounded stack allocation, config-sized)\r\n- Related: the message-sized `str_format` alloca family (same fix class, same toolchain-tier analysis)\r\n\r\n---\r\nReported by fairuzan. Happy to provide traces or to test candidate patches.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "syslog-ng",
+        "purl": "pkg:dhi/syslog-ng"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "4.13.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "syslog-ng"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "syslog-ng",
+        "purl": "pkg:dhi/syslog-ng"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "4.13.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "syslog-ng"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/syslog-ng/syslog-ng/security/advisories/GHSA-v8gx-qpvj-wqr7"
+    }
+  ]
+}
