@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:02:03Z",
-  "version": 1,
+  "last_updated": "2026-12-10T18:46:19Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -60,7 +61,9 @@
           "@id": "pkg:deb/dhi/curl@8.19.0-dhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "CVE-2026-124334 (curl advisory 'SCP upload failure ignored', https://curl.se/docs/CVE-2026-124334.html, report https://github.com/curl/curl/issues/23774): with the libssh2 SSH backend, an on-path attacker can cut off the end of an SCP upload while curl -T still exits 0 and curl_easy_perform() returns CURLE_OK. The curl project's CVE record (https://curl.se/docs/CVE-2026-124334.json, as carried in the OSV record CURL-CVE-2026-124334) lists four affected intervals: introduced 7.16.1 fixed 8.14.4, introduced 8.15.0 fixed 8.16.3, introduced 8.17.0 fixed 8.20.3, and introduced 8.21.0 fixed 8.24.0; curl 8.14.1, the upstream release this owner's builds are built from, is in the first interval. The fix is commit 4b25afa16e1e3708bcacb2cd343eb3d5c434be22 (https://github.com/curl/curl/commit/4b25afa16e1e3708bcacb2cd343eb3d5c434be22), which makes scp_send close the channel after the last chunk and check for errors in lib/vssh/libssh2.c and lib/vssh/libssh.c; the curl-8_24_0 tag contains it and the curl-8_14_1 tag does not. Its commit message says the libssh2 backend then detects the cut-off upload and fails it, while the libssh backend still reports success and the new regression test is disabled for libssh builds, so this commit fixes the libssh2 behaviour and does not establish a fix for libssh builds. The DHI Debian repository index read on 2026-12-10 lists four curl builds on each of amd64 and arm64, the DHI rebuilds of Debian 8.14.1-2+deb13u5 and 8.14.1-2+deb13u7, all built from curl 8.14.1; the security and ELS repositories list no curl build. In all 16 runtime library packages read (libcurl4t64 and libcurl3t64-gnutls, four builds, two arches), readelf -d lists libssh2.so.1 as NEEDED and nm -D lists libssh2_scp_send64, libssh2_channel_send_eof, libssh2_channel_wait_eof and libssh2_channel_wait_closed as undefined dynamic symbols, so the libssh2 SCP upload code is shipped and reachable through curl and libcurl. The Debian security tracker lists trixie 8.14.1-2+deb13u7 as vulnerable, with the fix in 8.24.0~rc1-1 for unstable: https://security-tracker.debian.org/tracker/CVE-2026-124334. No fixed build of this owner has been published."
     }
   ]
 }

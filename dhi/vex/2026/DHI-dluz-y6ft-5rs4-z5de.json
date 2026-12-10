@@ -4,7 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T12:11:54Z",
-  "version": 1,
+  "last_updated": "2026-12-10T18:15:28Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -60,7 +61,9 @@
           "@id": "pkg:deb/dhi/curl@8.19.0-dhi1?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "curl's advisory (https://curl.se/docs/CVE-2026-111878.html, CURL-CVE-2026-111878 on osv.dev) describes a use-after-free in libcurl's multi interface when it tears down a connection that used an OpenSSL provider. Upstream names commit f2ce6c46 (first released in curl 8.14.0) as the cause and commit ec0a5d1 (curl 8.24.0) as the fix, and lists 8.23.0 as the last affected release. DHI's Debian 13 curl source package (per the DHI Debian repository index for amd64 and arm64 on 2026-12-10: curl, libcurl4t64, libcurl3t64-gnutls, libcurl4-openssl-dev, libcurl4-gnutls-dev and libcurl4-doc, plus the debug packages curl-dbgsym, libcurl4t64-dbgsym and libcurl3t64-gnutls-dbgsym) is built from Debian's curl 8.14.1, which contains f2ce6c46, and the Debian security tracker lists trixie as vulnerable (https://security-tracker.debian.org/tracker/CVE-2026-111878). These builds do not carry ec0a5d1. Upstream's earlier fix for CVE-2026-80229 (commit 7ea37abc, which stops connection reuse while a provider is active) does not fix this issue: upstream lists releases that contain 7ea37abc, such as 8.23.0, as affected, and ec0a5d1 reverts it. DHI backported 7ea37abc to its Debian 13 curl, but only the two most recent of the four published builds carry it; the two earlier builds do not. Method: objdump disassembly of Curl_ossl_ctx_init in each libcurl.so.4.8.0, with function bounds taken from the build-id-matched debug symbols, shows the backport's added Curl_conncontrol call after SSL_CTX_new_ex in the two most recent builds on both amd64 and arm64, and no such call in the two earlier builds on either arch. The libcurl4t64 package of every curl build in the DHI Debian repository index on 2026-12-10 was read: four builds of 8.14.1, each on amd64 and arm64, eight packages in all. In each of them, libcurl.so.4.8.0 imports OSSL_PROVIDER_try_load, OSSL_LIB_CTX_new and OSSL_LIB_CTX_free, so the OpenSSL provider code is compiled in. The DHI Debian security and ELS repositories publish no curl builds. The owner stays affected until a build with the fix is published."
     }
   ]
 }
