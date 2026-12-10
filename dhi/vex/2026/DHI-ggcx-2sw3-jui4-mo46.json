@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-30T23:15:27Z",
-  "last_updated": "2026-12-08T22:00:27Z",
-  "version": 5,
+  "last_updated": "2026-12-10T21:26:05Z",
+  "version": 6,
   "statements": [
     {
       "vulnerability": {
@@ -58,8 +58,9 @@
           "@id": "pkg:deb/dhi/qemu@1:10.0.8%2Bds-0%2Bdeb13u1dhi0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation",
-      "status_notes": "Pending a reproduction against these builds. pci_change_irq_level in hw/pci/pci.c uses the bus returned by pci_get_bus without checking it, and the reporter showed a NULL pointer dereference there reached from the lsi53c895a SCSI controller emulation (Debian bug 971390, https://security-tracker.debian.org/tracker/CVE-2020-25742, where trixie is postponed with no upstream fix; the proposed patch https://lists.nongnu.org/archive/html/qemu-devel/2020-09/msg05294.html adds a bus check and was not merged). Every qemu build published in the DHI Debian repository on 2026-12-01 (three DHI rebuilds of Debian qemu 1:10.0.13+ds-0+deb13u1, on amd64 and arm64) is built from QEMU 10.0.13, whose pci_change_irq_level, identical in Debian's source package (https://sources.debian.org/src/qemu/1:10.0.13+ds-0+deb13u1/hw/pci/pci.c/), still has no check on the bus pointer, and the qemu-system-x86_64 and qemu-system-i386 programs in those builds contain the lsi53c895a device model (its type name is present in each binary). The open question is whether a guest can still reach that function for a device that has no bus in QEMU 10.0.13: the reporter's reproducer is no longer published, and this has not been tested against these builds."
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "AFFECTED. CVE-2020-25742 is a NULL pointer dereference in pci_change_irq_level() in hw/pci/pci.c: the function uses the bus returned by pci_get_bus() without checking it, and a malicious guest can reach that path through the emulated LSI 53C895A SCSI controller and crash the QEMU process (Debian bug 971390). No fix has been merged upstream: pci_change_irq_level() in the QEMU 10.0.13 stable release, the upstream version these packages are built from, still dereferences the result of pci_get_bus() with no NULL check, and the Debian security tracker (https://security-tracker.debian.org/tracker/CVE-2020-25742) lists qemu as unfixed in every release, postponed as a minor issue with no sanctioned upstream patch. Neither Debian's patches for 1:10.0.13+ds-0+deb13u1 nor the DHI patches carried by this package touch hw/pci or the LSI SCSI device. Every qemu build in the DHI Debian 13 repository index on 2026-12-10 (four DHI rebuilds of Debian 1:10.0.13+ds-0+deb13u1, on amd64 and arm64; the security and ELS repositories list no qemu build) is built from that unfixed source. The qemu-system-x86 package of each of the four builds was read on amd64 (2026-12-09) and on arm64 (2026-12-10): in all eight, the qemu-system-x86_64 program contains the PCI IRQ routing code (the pci_route_irq trace event string) and the lsi53c895a device name string. The exposure described here is in the QEMU system emulator programs, which this decision is about; other programs built from the same Debian source, such as the guest agent and the disk image utilities, were not assessed here and are not claimed to contain this code. The range is written in the version of the qemu source, which all of its binary packages share. The status will be revisited when a fix is released upstream."
     }
   ]
 }
