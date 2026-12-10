@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-11T19:16:44Z",
-  "last_updated": "2026-12-10T10:09:54Z",
-  "version": 19,
+  "last_updated": "2026-12-10T14:11:41Z",
+  "version": 20,
   "statements": [
     {
       "vulnerability": {
@@ -36,7 +36,7 @@
       ],
       "status": "affected",
       "action_statement": "Update alertmanager-dev to 0.31.1-r6 or later.",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-dev package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-dev listed in the DHI Alpine repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -150,7 +150,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-dev package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-dev listed in the DHI Alpine repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -181,7 +181,7 @@
       ],
       "status": "affected",
       "action_statement": "Update alertmanager-fips-dev to 0.31.1-r6 or later.",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-fips-dev package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips-dev listed in the DHI Alpine security repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -295,7 +295,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-fips-dev package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips-dev listed in the DHI Alpine security repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -326,7 +326,7 @@
       ],
       "status": "affected",
       "action_statement": "Update alertmanager-fips to 0.31.1-r6 or later.",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-fips package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips listed in the DHI Alpine security repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -440,7 +440,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager-fips package for Alpine 3.23 in the DHI Alpine security repository, where the FIPS packages are published: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0 and with the Go Cryptographic Module (GOFIPS140=v1.0.0-c2097c7c). The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips listed in the DHI Alpine security repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -471,7 +471,7 @@
       ],
       "status": "affected",
       "action_statement": "Update alertmanager to 0.31.1-r6 or later.",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager listed in the DHI Alpine repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -585,7 +585,7 @@
         }
       ],
       "status": "fixed",
-      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters did not limit the size of the HTTP response body read from the collector, so a malicious or misconfigured collector could exhaust memory. go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp is fixed in v1.43.0: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58, https://pkg.go.dev/vuln/GO-2026-4985, https://github.com/open-telemetry/opentelemetry-go/pull/8108, https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.43.0. Read every published alertmanager package for Alpine 3.23 in the DHI Alpine repository: 36 builds, 0.31.1-r0 to the current 0.35.0-r2, each for x86_64 and aarch64. Each package installs two files, /usr/bin/alertmanager and /usr/bin/amtool, statically linked Go programs with no program interpreter, built with CGO_ENABLED=0. The versions below are read from their Go build information and are the same for both programs and both architectures in each build. They list otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5; v1.43.0 in 0.31.1-r6 to 0.33.1-r5; v1.44.0 in 0.34.0-r0 to 0.34.0-r5; v1.45.0 in 0.34.0-r6 to 0.35.0-r2. /usr/bin/alertmanager links the trace exporter (otlptracehttp.New and the client's UploadTraces) in every build. Neither program's Go build information lists the metric or log HTTP exporters (otlpmetrichttp, otlploghttp) that the advisory also covers. Builds 0.31.1-r0 to 0.31.1-r5 carry a vulnerable otlptracehttp; 0.31.1-r6 and every later build carry v1.43.0 or later. The range ends at 0.31.1-r6."
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager listed in the DHI Alpine repository index for Alpine 3.23: 40 versions, 0.31.1-r0 to 0.35.1-r3, each on x86_64 and aarch64 (80 packages). Each package unpacks to .PKGINFO, its signature file and two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.39.0 in 0.31.1-r0 to 0.31.1-r5, v1.43.0 in 0.31.1-r6 to 0.33.1-r5, v1.44.0 in 0.34.0-r0 to 0.34.0-r5 and v1.45.0 in 0.34.0-r6 to 0.35.1-r3, the same on x86_64 and on aarch64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 80 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-r6 to 0.35.1-r3 on x86_64 and on aarch64, and in none of 0.31.1-r0 to 0.31.1-r5 on either arch, so the shipped binary changes from the unbounded read to the bounded one at 0.31.1-r6. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Builds 0.31.1-r0 to 0.31.1-r5 ship the vulnerable UploadTraces; 0.31.1-r6 and every later build read ship the fix, so the range ends at 0.31.1-r6."
     },
     {
       "vulnerability": {
@@ -1412,414 +1412,6 @@
           "@id": "pkg:apk/dhi/kiali-server@2.36.0-r4?distro=dhi-3.24"
         },
         {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.31.1-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.2-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.31.1-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.2-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.31.1-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.2-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.31.1-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.32.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.32.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.32.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.32.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.32.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.33.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.1-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.2-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.34.2-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/alertmanager@0.35.1-3?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/kiali-server-dev@2.30.0-1?distro=dhi-13"
         },
         {
@@ -2229,6 +1821,462 @@
         }
       ],
       "status": "under_investigation"
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-hxar-kh6a-ipbx-o6kq",
+        "aliases": [
+          "CVE-2026-39882"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.31.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.32.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.33.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.34.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-dev@0.35.1-3?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-dev listed in the DHI Debian repository index for Debian 13: 34 versions, 0.31.1-6 to 0.35.1-3, each on amd64 and arm64 (68 packages). Each package's data archive holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.43.0 in 0.31.1-6 to 0.33.1-5, v1.44.0 in 0.34.0-0 to 0.34.0-5 and v1.45.0 in 0.34.0-6 to 0.35.1-3, the same on amd64 and on arm64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 68 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-6 to 0.35.1-3 on amd64 and on arm64. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Every published build, from the lowest, 0.31.1-6, links the fixed UploadTraces, so the owner is FIXED with the range ending at its lowest published build, 0.31.1-6."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-hxar-kh6a-ipbx-o6kq",
+        "aliases": [
+          "CVE-2026-39882"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.31.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.32.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.33.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.34.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips-dev@0.35.1-3?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips-dev listed in the DHI Debian security repository index for Debian 13: 34 versions, 0.31.1-6 to 0.35.1-3, each on amd64 and arm64 (68 packages). Each package's data archive holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.43.0 in 0.31.1-6 to 0.33.1-5, v1.44.0 in 0.34.0-0 to 0.34.0-5 and v1.45.0 in 0.34.0-6 to 0.35.1-3, the same on amd64 and on arm64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 68 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-6 to 0.35.1-3 on amd64 and on arm64. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Every published build, from the lowest, 0.31.1-6, links the fixed UploadTraces, so the owner is FIXED with the range ending at its lowest published build, 0.31.1-6."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-hxar-kh6a-ipbx-o6kq",
+        "aliases": [
+          "CVE-2026-39882"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.31.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.32.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.33.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.34.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager-fips@0.35.1-3?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager-fips listed in the DHI Debian security repository index for Debian 13: 34 versions, 0.31.1-6 to 0.35.1-3, each on amd64 and arm64 (68 packages). Each package's data archive holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.43.0 in 0.31.1-6 to 0.33.1-5, v1.44.0 in 0.34.0-0 to 0.34.0-5 and v1.45.0 in 0.34.0-6 to 0.35.1-3, the same on amd64 and on arm64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 68 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-6 to 0.35.1-3 on amd64 and on arm64. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Both programs in every package read, on both arches, record GOFIPS140=v1.0.0-c2097c7c in Go build information; the FIPS variant of the build recipe passes fips: true to the Go build steps of both programs, and the -dev build steps inherit those inputs. The otlptracehttp versions and the fix marker above come from this owner's own packages. Every published build, from the lowest, 0.31.1-6, links the fixed UploadTraces, so the owner is FIXED with the range ending at its lowest published build, 0.31.1-6."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-hxar-kh6a-ipbx-o6kq",
+        "aliases": [
+          "CVE-2026-39882"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.31.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.32.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.32.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.32.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.32.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.32.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.33.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.34.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/alertmanager@0.35.1-3?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "CVE-2026-39882 (GO-2026-4985, GHSA-w8rr-5gcm-pp58): the OpenTelemetry-Go OTLP HTTP exporters read the whole HTTP response body from the collector into memory with no size limit, so a malicious collector endpoint, or an attacker in the network path, could exhaust the memory of the exporting process. The fix is upstream commit 5e363de517dba6db62736b2f5cdef0e0929b4cd0 (https://github.com/open-telemetry/opentelemetry-go/commit/5e363de517dba6db62736b2f5cdef0e0929b4cd0, pull request https://github.com/open-telemetry/opentelemetry-go/pull/8108). Its changed lines make the response-body reads in otlptracehttp (*client).UploadTraces, otlpmetrichttp (*client).UploadMetrics and otlploghttp (*httpClient).uploadLogs go through http.MaxBytesReader with a 4 MiB limit and return the error \"response body too large: exceeded %d bytes\". The GitHub compare API on 2026-12-09 shows the v1.43.0 tag contains the commit and the v1.42.0 tag does not. The OSV record GO-2026-4985 (https://api.osv.dev/v1/vulns/GO-2026-4985) gives the fixed versions: otlptracehttp and otlpmetrichttp v1.43.0, otlploghttp v0.19.0. Advisory: https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-w8rr-5gcm-pp58. Read on 2026-12-09 every published build of alertmanager listed in the DHI Debian repository index for Debian 13: 34 versions, 0.31.1-6 to 0.35.1-3, each on amd64 and arm64 (68 packages). Each package's data archive holds two Go programs, /usr/bin/alertmanager and /usr/bin/amtool. Per package, per program and per arch, a Go reader built for this check read the Go build information (debug/buildinfo, the data go version -m prints), the Go function table (debug/gosym over .gopclntab) and the .rodata section (search for the fix's error string). Build information of both programs lists otlptracehttp v1.43.0 in 0.31.1-6 to 0.33.1-5, v1.44.0 in 0.34.0-0 to 0.34.0-5 and v1.45.0 in 0.34.0-6 to 0.35.1-3, the same on amd64 and on arm64. The function table of /usr/bin/alertmanager lists 4 functions under otlptracehttp.(*client).UploadTraces (the method and its closures) in each of the 68 packages; that of /usr/bin/amtool lists none. The fix's error string is in .rodata of /usr/bin/alertmanager in every build from 0.31.1-6 to 0.35.1-3 on amd64 and on arm64. Neither program's build information lists otlpmetrichttp or otlploghttp, and neither program's function table names a function from them, in any build read. Positive control for that null: the same reader on a stripped test program built with otlpmetrichttp v1.43.0 and otlploghttp v0.19.0 found both modules in build information, 34 otlpmetrichttp and 78 otlploghttp functions in the function table, and the error string in .rodata. Every published build, from the lowest, 0.31.1-6, links the fixed UploadTraces, so the owner is FIXED with the range ending at its lowest published build, 0.31.1-6."
     }
   ]
 }
