@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:38:14Z",
-  "last_updated": "2026-12-09T17:36:34Z",
-  "version": 2,
+  "last_updated": "2026-12-10T23:06:13Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -40,7 +40,9 @@
           "@id": "pkg:apk/dhi/dotnet10-runtime@10.0.9-r0?distro=dhi-3.24"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "Microsoft's advisory for CVE-2026-135352 (dotnet/announcements issue 535, GHSA-xgmw-vgg5-rr4v) places the use-after-free in the MsQuic native library and lists Windows as the only affected platform: the affected packages are Microsoft.NETCore.App.Runtime.win-x86, win-x64 and win-arm64, which bundle MsQuic, plus the separate MsQuic package. This Alpine 3.24 package does not ship an MsQuic library. We unpacked every dotnet10-runtime build listed in the Alpine 3.24 DHI package index as read on 2026-12-10T10:56:42Z: 10.0.8-r0, 10.0.9-r0, 10.0.10-r0, 10.0.12-r0, 10.0.13-r0, 10.0.14-r0, 10.0.15-r0 and 10.0.16-r0, each on x86_64 and aarch64 (16 builds). Classifying each regular file by its header bytes, each build holds 189 files under usr/lib/dotnet/shared/Microsoft.NETCore.App/<version>/: 172 PE files that all have a CLR header (managed .NET assemblies), 14 dynamically linked ELF files and 3 data files, with no native PE file, Mach-O file, script or nested archive. No file name contains MsQuic; the only file name containing Quic is the managed assembly System.Net.Quic.dll. Reading the dynamic section of each of the 14 ELF files per build with readelf -dW, all 14 list NEEDED entries and none lists libmsquic; as the positive control for that read, readelf -dW finds libcrypto.so.3 and libssl.so.3 as NEEDED entries of libSystem.Security.Cryptography.Native.OpenSsl.so in all 16 builds. Reading the dynamic symbol table of the same files with readelf --dyn-syms -W, no dynamic symbol name contains quic; as the positive control for that read, the defined symbol NetSecurityNative_AcceptSecContext is found in libSystem.Net.Security.Native.so in every build. A byte search (ASCII and UTF-16LE) finds the strings MsQuicOpenVersion and libmsquic in System.Net.Quic.dll in every build, which is the positive control for that search, and in no other file. The 2026-12-10T10:56:42Z Alpine 3.24 DHI main, security and ELS indexes, both arches, list no msquic package. A customer who installs a separate MsQuic library takes its exposure from that library's own package."
     }
   ]
 }
