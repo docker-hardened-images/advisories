@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-10T04:00:43Z",
-  "last_updated": "2026-12-10T04:22:30Z",
-  "version": 60,
+  "last_updated": "2026-12-10T17:55:25Z",
+  "version": 61,
   "statements": [
     {
       "vulnerability": {
@@ -1566,7 +1566,18 @@
         },
         {
           "@id": "pkg:deb/dhi/mise@2026.9.18-0?distro=dhi-13"
-        },
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-srq2-gerp-ygap-u5ab",
+        "aliases": [
+          "CVE-2026-115905"
+        ]
+      },
+      "products": [
         {
           "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
         },
@@ -1592,7 +1603,9 @@
           "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
         }
       ],
-      "status": "under_investigation"
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "CVE-2026-115905 (GHSA-m665-v7pm-7grj, RUSTSEC-2026-0548): in the Rust zip crate through 9.0.4, ZipArchive takes file names from the central directory while ZipStreamReader (src/read/stream.rs) extracts using the local file header names, so a crafted archive can look benign to a check of the central directory but make a streaming extractor write a different path and content. It is fixed in zip 9.0.5 by commit 8068ab480ccf8daa7411424e365fcdbe6d09443e, which changes src/read/stream.rs, src/read/mod.rs, src/read/zip_archive.rs and src/extra_fields: https://github.com/zip-rs/zip2/security/advisories/GHSA-m665-v7pm-7grj and https://github.com/zip-rs/zip2/commit/8068ab480ccf8daa7411424e365fcdbe6d09443e . This assessment covers the rustc package only. The zip crate is not compiled into it. The Rust workspace lock file at the 1.100.0 and 1.100.1 tags (https://github.com/rust-lang/rust/blob/1.100.1/Cargo.lock), from which rustc, rustdoc and librustc_driver are built, lists no zip crate while it does list hashbrown. zip 4.6.1 appears in the Rust source tree only in the separate rust-analyzer lock file (src/tools/rust-analyzer/Cargo.lock at 1.100.1), where its only dependent is the xtask developer helper; that lock file is the source of the zip 4.6.1 match. The DHI Debian repository index read at 05:22 UTC on 2026-12-10 lists seven rustc builds on each of amd64 and arm64 (1.100.0-1 to 1.100.0-5, 1.100.1-0 and 1.100.1-1); its security and ELS repositories list no rustc build. We downloaded all 14 rustc package files, checked each against the index SHA256, and unpacked them: 82 to 84 files per amd64 build and 77 to 79 per arm64 build, of which 52 or 53 (amd64) and 47 or 48 (arm64) are ELF programs or shared libraries and ar archives (the Rust standard library .rlib files); the rest are text, JSON, Python, gzip and data files. Per build and per arch we ran three searches with GNU binutils, each with a positive control run the same way on the same files. First, nm --defined-only and nm -D --defined-only on every ELF file and .rlib archive, matching Rust v0 symbols whose crate root is zip (the pattern C, an optional s<hash>_ disambiguator, then 3zip): 0 matches in every file of every build. Counting only T/t (text, that is function) symbols from the ELF .symtab and .dynsym, the same nm match finds the hashbrown crate root in 935 text symbols and the flate2 crate root (a compression crate zip itself uses) in 38 text symbols of the librustc_driver shared library, out of 20,783 (amd64) and 20,742 (arm64) distinct text symbols in it, in every build; a T/t-only pass over every shared library, .rlib archive and /usr/bin program again found 0 zip crate root symbols. Second, strings -a on every ELF file and archive, matching recorded crate source directories of the form /cargo/registry/<hash>/zip-<version>/: none in any file. The same search finds hashbrown-0.17.1 and flate2-1.1.9 directories in librustc_driver in every build. Third, a recursive grep -a -l of every file in the package, of any type, for ZipArchive, ZipStreamReader or a zip-<version> crate directory: no file matches in any build. The same recursive search for a hashbrown crate directory matches 5 files in builds 1.100.0-1 and 1.100.0-2 and 6 files in later builds, on both arches, and strings -a finds the hashbrown type name RawTable on 923 (amd64) and 922 (arm64) output lines of librustc_driver. The Debian security tracker has no entry for this CVE under the rustc source (read live on 2026-12-10). The vulnerable zip code is not present in the rustc package."
     }
   ]
 }
