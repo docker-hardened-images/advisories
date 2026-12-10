@@ -1,0 +1,647 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-4sc7-2bzr-3nm2-odne",
+  "modified": "2026-12-10T11:49:08Z",
+  "published": "2026-12-10T11:49:08Z",
+  "upstream": [
+    "GHSA-3286-9922-cjp3"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\r\n\r\n**A policy that builds a set through both a single-value rule and a `contains` rule at the same reference can make OPA mutate a shared set in place, corrupting later policy decisions, including decisions made by unrelated policies and by OPA's own authorization policy.**\r\n\r\nWhen a set-valued single-value rule (`p[k].field := <set>`) and a multi-value `contains` rule write to the same reference (`p.k.field contains <elem>`), OPA extends the stored set without copying it first. The stored set is often shared: it may be a set literal reused across every key of the rule, or the process-wide empty set that set operations (`&`, `-`, `intersection`) return for an empty result. Mutating a shared set changes every later evaluation that observes the same value. The change persists for the lifetime of the process, so a single evaluation of the affected policy can silently alter the results of subsequent, unrelated evaluations until OPA is restarted.\r\n\r\nWasm and Rego IR-based evaluators are unaffected, even if their policies contain the affected language constructs.\r\n\r\n### Details\r\n\r\n#### Which policies are affected\r\n\r\nA policy is affected if it declares, at the **same reference**, both:\r\n\r\n1. a single-value rule whose value is a **set** (`roles[u].granted := {\"viewer\"}`), and\r\n2. a multi-value `contains` rule (`roles.alice.granted contains \"admin\" if ...`).\r\n\r\nThis shape requires [general references in rule heads](https://www.openpolicyagent.org/docs/policy-language), available since v0.56.0 (experimental) and v0.57.0 (default). The stored set is mutated in place when the `contains` rule fires, with two degrees of impact depending on what that set is:\r\n\r\n- **Shared rule-head literal (within-policy).** A set literal in the single-value rule head (`{\"viewer\"}`) is one value reused for every key the rule produces. Extending it for one key changes it for **all** keys of that rule. This can cause unexpected accrual of set members for later keys, such as added roles/permissions if sets were used to track a subject's roles/permissions in an RBAC policy, for example.\r\n\r\n- **Shared interned empty set (process-wide).** Since v1.5.0, the set operations `&`, `|`, `intersection`, and (later) `-` return a single process-wide empty-set value for an empty result. If the single-value rule's set is produced this way (`base & elevated` on disjoint inputs), extending it mutates the shared value that **every other** evaluation in the process observes, in **any** policy, including the server's own `system.authz` policy.\r\n\r\n#### Examples\r\n\r\n**Within-policy (shared rule-head literal).** `data.users` is `[\"alice\", \"bob\", \"carol\"]`:\r\n\r\n```rego\r\npackage authz\r\n\r\ngranted[u] := {\"viewer\"} if some u in data.users\r\ngranted.alice contains \"admin\" if input.breakglass == \"s3cr3t\"\r\n```\r\n\r\n| Query | Input | Expected | Actual | Correct | Note |\r\n|---|---|---|---|---|---|\r\n| `data.authz.granted` | `{\"breakglass\": \"s3cr3t\"}` | only `alice` has `\"admin\"` | `alice`, `bob` and `carol` all have `\"admin\"` | ❌ | the one shared `{\"viewer\"}` literal is mutated for every key |\r\n| `data.authz.granted` | `{\"breakglass\": \"no\"}` | nobody has `\"admin\"` | nobody has `\"admin\"` | ✅ | the `contains` rule does not fire |\r\n\r\n**Process-wide (shared interned empty set).** Two unrelated packages loaded into one OPA:\r\n\r\n```rego\r\npackage app\r\n\r\nm[u] := ({\"x\"} & {\"y\"}) if some u in data.users   # disjoint & -> shared empty set\r\nm.alice contains \"admin\" if input.feature == \"x\"\r\n```\r\n```rego\r\npackage gate\r\n\r\ndefault decision := \"allow\"\r\ndecision := \"deny\" if \"admin\" in ({\"a\"} & {\"b\"})  # a disjoint & -> the same shared empty set instance!\r\n```\r\n\r\n| Step | Request | Expected | Actual | Correct | Note |\r\n|---|---|---|---|---|---|\r\n| 1 | `POST /v1/data/gate/decision` | `\"allow\"` | `\"allow\"` | ✅ | `gate` is unrelated to `app` |\r\n| 2 | `POST /v1/data/app/m` with `{\"feature\": \"x\"}` | `{\"alice\": [\"admin\"]}` | `{\"alice\": [\"admin\"], \"bob\": [\"admin\"], ...}` | ❌ | The shared empty set is extended with `\"admin\"` |\r\n| 3 | `POST /v1/data/gate/decision` | `\"allow\"` | `\"deny\"` | ❌ | `gate`'s own empty set is the same mutated value |\r\n| 4 | `POST /v1/data/gate/decision` (no trigger) | `\"allow\"` | `\"deny\"` | ❌ | The change persists across requests |\r\n\r\n#### Persistence and evaluation order\r\n\r\nThe corruption is process state, not a per-request error. Once an affected policy evaluates a correctly-shaped `contains` rule that mutates a shared set, that shared set will stay mutated for the lifetime of the OPA process. :ater requests, from any client, and against any policy, will see the changed value until OPA is restarted.\r\n\r\nWhether a single evaluation *reveals* the change depends on evaluation order. OPA caches a virtual document the first time it is produced, so a query that reads one key directly (`data.authz.granted.bob`) may be resolved before the `contains` rule fires and return the uncorrupted value, while a query that materializes the whole document (`data.authz.granted`, or any request that evaluates the elevating rule first) will see the leak. This ordering reduces the exposed surface for some queries but is an artifact of caching, is not a mitigation, and must not be relied upon.\r\n\r\n#### Workarounds\r\n\r\nIf upgrading is not possible:\r\n\r\n- Do not declare a set-valued single-value rule and a `contains` rule at the same reference. Split them into distinct references, or express the whole set in one rule.\r\n- Where a rule's set value is produced by a set operation (`&`, `-`, `intersection`) and then extended, build a fresh set instead, for example with a set comprehension (`{x | some x in ...}`) or by unioning into a new set, so that no shared set value is mutated. We recommend treating any policy that mixes these two rule kinds at one reference as suspect, even if its results currently look correct, because correctness depends on evaluation order.\r\n\r\n### Proof of concept\r\n\r\n**1. Within-policy leak**\r\n\r\n`policy.rego`:\r\n\r\n```rego\r\npackage authz\r\n\r\ngranted[u] := {\"viewer\"} if some u in data.users\r\ngranted.alice contains \"admin\" if input.breakglass == \"s3cr3t\"\r\n```\r\n\r\n`data.json`: `{\"users\": [\"alice\", \"bob\", \"carol\"]}`\r\n\r\n```\r\n$ echo '{\"breakglass\": \"s3cr3t\"}' | opa eval -fpretty -d policy.rego -d data.json -I data.authz.granted\r\n{\r\n  \"alice\": [\"admin\", \"viewer\"],\r\n  \"bob\":   [\"admin\", \"viewer\"],   # expected: [\"viewer\"] — bob was never elevated\r\n  \"carol\": [\"admin\", \"viewer\"]    # expected: [\"viewer\"]\r\n}\r\n```\r\n\r\nOnly `alice` is elevated by the policy, yet every user gains `\"admin\"`, because the single `{\"viewer\"}` literal is mutated in place.\r\n\r\n**2. Process-wide leak into an unrelated policy**\r\n\r\n`app.rego` and `gate.rego` as shown above; `data.json`: `{\"users\": [\"alice\", \"bob\"]}`.\r\n\r\n```\r\n$ opa run -s app.rego gate.rego data.json\r\n\r\n$ curl -s -XPOST localhost:8181/v1/data/gate/decision -d '{\"input\":{}}'\r\n{\"result\":\"allow\"}                                                   # correct\r\n\r\n$ curl -s -XPOST localhost:8181/v1/data/app/m -d '{\"input\":{\"feature\":\"x\"}}'\r\n{\"result\":{\"alice\":[\"admin\"],\"bob\":[\"admin\"]}}                       # the trigger\r\n\r\n$ curl -s -XPOST localhost:8181/v1/data/gate/decision -d '{\"input\":{}}'\r\n{\"result\":\"deny\"}                                                    # expected: allow\r\n\r\n$ curl -s -XPOST localhost:8181/v1/data/gate/decision -d '{\"input\":{}}'\r\n{\"result\":\"deny\"}                                                    # still wrong — persists\r\n```\r\n\r\nOne benign request to `app` permanently changes the decision of the unrelated `gate` policy. When the unrelated policy is `system.authz` and its authorization decision tests such a set for emptiness (for example `count(caller_roles & admin_roles) > 0`), the same trigger grants the caller access it was denied before.\r\n\r\n### Impact\r\n\r\n**Who is impacted:**\r\nConditionally, anyone running an affected version of OPA (v0.56.0 - v1.23.0):\r\n  - OPA as a server, library, or through the Go SDK\r\n  - Embedded users of OPA such as Envoy, Kubernetes admission control or custom authorization services\r\n\r\nOPAs become affected when they load a policy declaring a set-valued single-value rule and a `contains` rule at the same reference. A caller who can cause that policy to be evaluated triggers the corruption. The process-wide variant additionally requires v1.5.0 or later, where set operations can return an interned (shared) empty set instance. The within-policy variant applies from v0.57.0 (and v0.56.0 with the experimental general-references feature enabled). Policies that do not mix these two rule kinds at one reference are not affected.\r\n\r\n**Who is not impacted:** anyone using OPA-Wasm or Rego IR-based runtimes for their policies will be unaffected by this advisory, even if their policies used the affected language constructs.\r\n\r\n**Consequences:** OPA returns incorrect evaluation results (integrity of the decision), and the error is silent and persistent.\r\n - For the within-policy case this is a wrongful authorization confined to that policy, such as every subject gaining a privilege intended for just one subject.\r\n - For the process-wide case, one policy's evaluation can corrupt unrelated policies and potentially even the OPA's authorization policy for every later request until restart, which (depending upon how the authorization policy is written) can potentially bypass API authorization (allowing a low-privileged client to reach management endpoints such as the Policy and ad-hoc Query APIs) and can silently change decisions returned to other clients.\r\n  - The impact on the relying application is an authorization bypass, a wrongful denial, or other wrong policy result. On OPA's own control plane it is a loss of integrity and of correct evaluation results until the process is restarted.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-dev",
+        "purl": "pkg:apk/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-dev",
+        "purl": "pkg:apk/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-fips-dev",
+        "purl": "pkg:apk/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-fips-dev",
+        "purl": "pkg:apk/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-fips",
+        "purl": "pkg:apk/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-fips",
+        "purl": "pkg:apk/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa",
+        "purl": "pkg:apk/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa",
+        "purl": "pkg:apk/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-dev",
+        "purl": "pkg:deb/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-fips-dev",
+        "purl": "pkg:deb/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-fips",
+        "purl": "pkg:deb/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa",
+        "purl": "pkg:deb/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-4sc7-2bzr-3nm2-odne"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3"
+    }
+  ]
+}
