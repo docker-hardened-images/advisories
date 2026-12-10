@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-02T04:50:20Z",
-  "last_updated": "2026-12-10T09:55:57Z",
-  "version": 46,
+  "last_updated": "2026-12-10T18:13:32Z",
+  "version": 47,
   "statements": [
     {
       "vulnerability": {
@@ -1459,6 +1459,9 @@
           "@id": "pkg:apk/dhi/logto-1@1.46.0-r9?distro=dhi-3.23"
         },
         {
+          "@id": "pkg:apk/dhi/logto-1@1.47.0-r0?distro=dhi-3.23"
+        },
+        {
           "@id": "pkg:apk/dhi/logto-1@1.45.0-r0?distro=dhi-3.24"
         },
         {
@@ -1502,6 +1505,9 @@
         },
         {
           "@id": "pkg:apk/dhi/logto-1@1.46.0-r9?distro=dhi-3.24"
+        },
+        {
+          "@id": "pkg:apk/dhi/logto-1@1.47.0-r0?distro=dhi-3.24"
         },
         {
           "@id": "pkg:apk/dhi/npm-12@12.0.2-r0?distro=dhi-3.23"
@@ -2434,9 +2440,6 @@
           "@id": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample@4.4.5-8?distro=dhi-13"
         },
         {
-          "@id": "pkg:deb/dhi/kibana-9.6@9.6.0-0?distro=dhi-13"
-        },
-        {
           "@id": "pkg:deb/dhi/kubeflow-volumes-web-app-1@1.11.1-0?distro=dhi-13"
         },
         {
@@ -3125,6 +3128,9 @@
         },
         {
           "@id": "pkg:deb/dhi/logto-1@1.46.0-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/logto-1@1.47.0-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/npm-12@12.0.2-0?distro=dhi-13"
@@ -3836,7 +3842,7 @@
       ],
       "status": "affected",
       "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
-      "status_notes": "Kibana ships node-tar as a direct runtime dependency at usr/share/kibana/node_modules/tar. We read the file manifest of all 24 kibana-9.4 builds published in the DHI Debian repository on amd64 and arm64 and matched that copy's package.json to the npm releases: 9.4.5-1 and 9.4.7-0 ship node-tar 7.5.21, 9.4.8-0 through 9.4.10-1 ship 7.5.22, and 9.4.10-2 ships 7.5.24. GHSA-mpg7-vg3p-wc3m (https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m) and the CVE record state that node-tar before 8.0.0 is affected (vulnerable range <8.0.0, first patched 8.0.0, fix commit https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237); no 7.x release carries the fix. Kibana's Fleet package archive reader (x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts in Kibana v9.4.10) parses .tar.gz package archives with node-tar's tar.list() parser, which handles PAX extended headers. No published kibana-9.4 build ships a fixed node-tar, so this owner is affected; a fix needs Kibana on node-tar 8.0.0 or later."
+      "status_notes": "Kibana ships node-tar as a runtime dependency at usr/share/kibana/node_modules/tar. On 2026-12-10 we downloaded all 25 kibana-9.4 builds listed in the DHI Debian repository for amd64 and for arm64 (each file's SHA-256 matched the repository index) and read every file of each package payload, including the members of the nine bundled Fleet integration zips and the decompressed brotli and gzip files. Each payload, on both arches, holds exactly one package.json named tar, at usr/share/kibana/node_modules/tar/package.json, MD5-identical to the npm release: 9.4.5-1 and 9.4.7-0 ship node-tar 7.5.21, 9.4.8-0 through 9.4.10-1 ship 7.5.22, and 9.4.10-2 and 9.4.10-3 ship 7.5.24. That copy's dist/commonjs/pax.js and dist/esm/pax.js, which hold the PAX record parser, are MD5-identical to the same npm releases. A search of every file, including the zip members and decompressed files, for node-tar's PAX key prefix SCHILY and its TAR_ENTRY_ERROR code finds them only inside usr/share/kibana/node_modules/tar (pax.js, unpack.js and the two index.min.js bundles); this signature search found no other file carrying those markers, and we did not look for copies of node-tar code that lack them. By file header, the other files are ELF objects per arch (x86-64 on amd64, aarch64 on arm64): the bundled headless Chromium shell (with an interpreter) and four of its shared libraries, the @napi-rs/nice native addon (absent in 9.4.5-1 and 9.4.7-0), and in 9.4.5-1 through 9.4.8-4 two Node.js runtime binaries under node/ that also list libstdc++, all dynamically linked against glibc libraries (the Chromium shell also lists NSS, NSPR and expat); no payload holds a static archive, PE or Mach-O file, and the rest are #! scripts or files with none of those headers. GHSA-mpg7-vg3p-wc3m (https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m) and the CVE record state that node-tar before 8.0.0 is affected (range <8.0.0 as given by the GitHub advisory and the CVE record, first patched 8.0.0, fix commit https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237, which names this advisory and changes src/header.ts, src/parse.ts, src/pax.ts and src/read-entry.ts); no 7.x release carries the fix, and node-tar 7.5.24 src/pax.ts still splits PAX records on newlines. Kibana's Fleet package archive reader, byte-identical at the Kibana v9.4.10, v9.5.7 and v9.6.0 tags (https://github.com/elastic/kibana/blob/v9.4.10/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.5.7/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.6.0/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts), parses .tar.gz package archives with node-tar's tar.list() parser, which handles PAX extended headers. No published kibana-9.4 build ships a fixed node-tar, so this owner is affected; a fix needs Kibana on node-tar 8.0.0 or later."
     },
     {
       "vulnerability": {
@@ -3909,7 +3915,23 @@
       ],
       "status": "affected",
       "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
-      "status_notes": "Kibana ships node-tar as a direct runtime dependency at usr/share/kibana/node_modules/tar. We read the file manifest of all 19 kibana-9.5 builds published in the DHI Debian repository on amd64 and arm64 and matched that copy's package.json to the npm releases: 9.5.5-0 through 9.5.7-1 ship node-tar 7.5.22 and 9.5.7-2 ships 7.5.24. GHSA-mpg7-vg3p-wc3m (https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m) and the CVE record state that node-tar before 8.0.0 is affected (vulnerable range <8.0.0, first patched 8.0.0, fix commit https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237); no 7.x release carries the fix. Kibana's Fleet package archive reader (x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts in Kibana v9.5.7) parses .tar.gz package archives with node-tar's tar.list() parser, which handles PAX extended headers. No published kibana-9.5 build ships a fixed node-tar, so this owner is affected; a fix needs Kibana on node-tar 8.0.0 or later."
+      "status_notes": "Kibana ships node-tar as a runtime dependency at usr/share/kibana/node_modules/tar. On 2026-12-10 we downloaded all 20 kibana-9.5 builds listed in the DHI Debian repository for amd64 and for arm64 (each file's SHA-256 matched the repository index) and read every file of each package payload, including the members of the nine bundled Fleet integration zips and the decompressed brotli and gzip files. Each payload, on both arches, holds exactly one package.json named tar, at usr/share/kibana/node_modules/tar/package.json, MD5-identical to the npm release: 9.5.5-0 through 9.5.7-1 ship node-tar 7.5.22, and 9.5.7-2 and 9.5.7-3 ship 7.5.24. That copy's dist/commonjs/pax.js and dist/esm/pax.js, which hold the PAX record parser, are MD5-identical to the same npm releases. A search of every file, including the zip members and decompressed files, for node-tar's PAX key prefix SCHILY and its TAR_ENTRY_ERROR code finds them only inside usr/share/kibana/node_modules/tar (pax.js, unpack.js and the two index.min.js bundles); this signature search found no other file carrying those markers, and we did not look for copies of node-tar code that lack them. By file header, the other files are ELF objects per arch (x86-64 on amd64, aarch64 on arm64): the bundled headless Chromium shell (with an interpreter) and four of its shared libraries, the @napi-rs/nice native addon, and in 9.5.5-0 through 9.5.5-2 two Node.js runtime binaries under node/ that also list libstdc++, all dynamically linked against glibc libraries (the Chromium shell also lists NSS, NSPR and expat); no payload holds a static archive, PE or Mach-O file, and the rest are #! scripts or files with none of those headers. GHSA-mpg7-vg3p-wc3m (https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m) and the CVE record state that node-tar before 8.0.0 is affected (range <8.0.0 as given by the GitHub advisory and the CVE record, first patched 8.0.0, fix commit https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237, which names this advisory and changes src/header.ts, src/parse.ts, src/pax.ts and src/read-entry.ts); no 7.x release carries the fix, and node-tar 7.5.24 src/pax.ts still splits PAX records on newlines. Kibana's Fleet package archive reader, byte-identical at the Kibana v9.4.10, v9.5.7 and v9.6.0 tags (https://github.com/elastic/kibana/blob/v9.4.10/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.5.7/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.6.0/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts), parses .tar.gz package archives with node-tar's tar.list() parser, which handles PAX extended headers. No published kibana-9.5 build ships a fixed node-tar, so this owner is affected; a fix needs Kibana on node-tar 8.0.0 or later."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-zam5-7po3-3woq-fbfp",
+        "aliases": [
+          "CVE-2026-140238"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/kibana-9.6@9.6.0-0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
+      "status_notes": "Kibana ships node-tar as a runtime dependency at usr/share/kibana/node_modules/tar. On 2026-12-10 we downloaded the one kibana-9.6 build listed in the DHI Debian repository for amd64 and for arm64 (each file's SHA-256 matched the repository index) and read every file of each package payload, including the members of the nine bundled Fleet integration zips and the decompressed brotli and gzip files. Each payload, on both arches, holds exactly one package.json named tar, at usr/share/kibana/node_modules/tar/package.json, MD5-identical to the npm release: 9.6.0-0 ships node-tar 7.5.24. That copy's dist/commonjs/pax.js and dist/esm/pax.js, which hold the PAX record parser, are MD5-identical to the same npm releases. A search of every file, including the zip members and decompressed files, for node-tar's PAX key prefix SCHILY and its TAR_ENTRY_ERROR code finds them inside usr/share/kibana/node_modules/tar (pax.js, unpack.js and the two index.min.js bundles) and in one other file, the Yarn 4.16.0 release script usr/share/kibana/node_modules/pdfkit/.yarn/releases/yarn-4.16.0.cjs, which embeds tar-reading code; this signature search found no other file carrying those markers, and we did not look for copies of node-tar code that lack them. We did not establish which node-tar release that script embeds, and the decision rests on the node_modules/tar copy. By file header, the other files are ELF objects per arch (x86-64 on amd64, aarch64 on arm64): the bundled headless Chromium shell (with an interpreter) and four of its shared libraries, the @napi-rs/nice native addon, all dynamically linked against glibc libraries (the Chromium shell also lists NSS, NSPR and expat); no payload holds a static archive, PE or Mach-O file, and the rest are #! scripts or files with none of those headers. GHSA-mpg7-vg3p-wc3m (https://github.com/isaacs/node-tar/security/advisories/GHSA-mpg7-vg3p-wc3m) and the CVE record state that node-tar before 8.0.0 is affected (range <8.0.0 as given by the GitHub advisory and the CVE record, first patched 8.0.0, fix commit https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237, which names this advisory and changes src/header.ts, src/parse.ts, src/pax.ts and src/read-entry.ts); no 7.x release carries the fix, and node-tar 7.5.24 src/pax.ts still splits PAX records on newlines. Kibana's Fleet package archive reader, byte-identical at the Kibana v9.4.10, v9.5.7 and v9.6.0 tags (https://github.com/elastic/kibana/blob/v9.4.10/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.5.7/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts ; https://github.com/elastic/kibana/blob/v9.6.0/x-pack/platform/plugins/shared/fleet/server/services/epm/archive/extract.ts), parses .tar.gz package archives with node-tar's tar.list() parser, which handles PAX extended headers. The published kibana-9.6 build does not ship a fixed node-tar, so this owner is affected; a fix needs Kibana on node-tar 8.0.0 or later."
     },
     {
       "vulnerability": {
