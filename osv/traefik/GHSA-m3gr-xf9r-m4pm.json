@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-11T07:47:21Z",
+  "published": "2026-12-11T07:47:21Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-m3gr-xf9r-m4pm",
+  "details": "## Summary\n\nThere is a high-severity vulnerability in Traefik's file provider that silently disables client-certificate authentication. When an entry of `tls.options.\u003cname\u003e.clientAuth.caFiles` points to a path that exists but cannot be read, such as a directory or a file without read permission, the file provider logs the error and drops the entry instead of failing. The TLS option is then built without any client CA, and the routers that use it accept connections from clients that present no certificate, while the routers are reported as enabled. The same code path drops an unreadable `serversTransports.\u003cname\u003e.rootCAs` entry, so the backend certificate is verified against the system roots instead of the pinned CA. An attacker cannot create the condition, but once a deployment is in that state any unauthenticated client reaches the backend that the operator protected with mTLS.\n\nSetting `clientAuthType: RequireAndVerifyClientCert` explicitly on the TLS option makes it fail closed and mitigates the client-authentication part. Starting with the patched versions, an unreadable CA entry is kept as is: the TLS option that references it fails and its routers no longer accept TLS connections, and the servers transport that references it rejects every backend certificate.\n\nTraefik versions before v2.4.10 are not affected: the file provider did not read CA files itself. The v2.4 to v2.10 and v3.0 to v3.6 lines are end of life and will not receive a patch; the remedy is upgrading to a patched v2.11, v3.7 or v3.8 release.\n\n## Patches\n\n- https://github.com/traefik/traefik/releases/tag/v2.11.65\n- https://github.com/traefik/traefik/releases/tag/v3.7.21\n- https://github.com/traefik/traefik/releases/tag/v3.8.1\n\n## For more information\n\nIf you have any questions or comments about this advisory, please [open an issue](https://github.com/traefik/traefik/issues).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "traefik",
+        "purl": "pkg:dhi/traefik"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.10"
+            },
+            {
+              "fixed": "2.11.65"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/traefik/traefik/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "traefik",
+        "purl": "pkg:dhi/traefik"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.7.21"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/traefik/traefik/v3"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "traefik",
+        "purl": "pkg:dhi/traefik"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.8.0-rc.1"
+            },
+            {
+              "fixed": "3.8.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/traefik/traefik/v3"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/traefik/traefik/security/advisories/GHSA-m3gr-xf9r-m4pm"
+    }
+  ]
+}
