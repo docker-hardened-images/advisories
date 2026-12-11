@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-13T23:11:12Z",
-  "last_updated": "2026-12-10T18:14:08Z",
-  "version": 32,
+  "last_updated": "2026-12-11T15:28:08Z",
+  "version": 33,
   "statements": [
     {
       "vulnerability": {
@@ -77,30 +77,6 @@
         },
         {
           "@id": "pkg:deb/dhi/chromium-toolchain@159.0.8154.58-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -308,6 +284,43 @@
       "status": "not_affected",
       "justification": "component_not_present",
       "impact_statement": "RUSTSEC-2026-0204: in the Rust crate crossbeam-epoch from 0.9.0 to before 0.9.20, the fmt::Pointer implementations for Atomic and Shared dereference the underlying pointer, which is an invalid pointer dereference when that pointer is not valid, for example one created with Atomic::null or Shared::null (the advisory's details text says fmt::Display; its summary and the fix name fmt::Pointer). The fix is pull request https://github.com/crossbeam-rs/crossbeam/pull/1276 (Do not dereference pointer in fmt::Pointer), released in crossbeam-epoch 0.9.20 as commit 2d5276a0901b48465682096dd52221bf819634ef. osv.dev lists no CVE alias. Sources: https://rustsec.org/advisories/RUSTSEC-2026-0204.html, https://osv.dev/vulnerability/RUSTSEC-2026-0204. This owner is the kapacitor-tickfmt-1 binary package, the Kapacitor TICKscript formatter. It is built from the kapacitor-1 source together with the kapacitor-1 (server) and kapacitor-cli-1 (command-line client) packages, which are separate owners and are not covered by this decision; no package in the index names kapacitor-tickfmt-1 as its Source. We read every kapacitor-tickfmt-1 package in the Debian 13 index of the DHI Debian repository on 2026-12-04: five revisions, 1.8.9-0 to 1.8.9-4, on each of amd64 and arm64 (ten .deb files), each downloaded whole and checked against its index SHA-256; the index lists no debug-symbol package for it. Each package's data archive holds one file, /usr/bin/tickfmt, besides the usr and usr/bin directory entries. The program is built from Kapacitor's v1.8.9 tag (commit acdeb951399e424437df095eea22d71422df8dd0) as the main package github.com/influxdata/kapacitor/tick/cmd/tickfmt, whose source imports only flag, fmt, io, log, os, path/filepath and Kapacitor's own tick package (https://github.com/influxdata/kapacitor/blob/v1.8.9/tick/cmd/tickfmt/main.go). The file has the same MD5 in all five revisions of each architecture, and each search below was run on all ten programs and gave the same counts in every revision. It is a statically linked ELF executable for x86-64 or AArch64 (no program interpreter and no NEEDED entries), built with go1.26.11 and CGO_ENABLED=1 and not stripped. Its Go build information has no replace directives and lists the same Go release and the same five dependency modules on both architectures (github.com/dustin/go-humanize, github.com/gogo/protobuf, github.com/influxdata/influxql, github.com/pkg/errors and github.com/zeebo/mwc), and no github.com/influxdata/flux module; only the GOARCH, GOAMD64, GOARM64 and -tags build settings differ. In Kapacitor, Rust crates come from the Flux language library: Kapacitor v1.8.9 requires github.com/influxdata/flux v0.201.0 (https://github.com/influxdata/kapacitor/blob/v1.8.9/go.mod), whose libflux/Cargo.lock lists crossbeam-epoch 0.9.18 (https://github.com/influxdata/flux/blob/v0.201.0/libflux/Cargo.lock), and libflux, the Rust part of Flux, reaches a Go program through the cgo bindings of Flux's Go packages, which tickfmt does not import. In all ten tickfmt programs, a byte search of the whole file (non-overlapping occurrences, as grep -o | wc -l counts them) finds 0 occurrences of each of crossbeam-epoch, crossbeam_epoch, crossbeam-epoch-0.9.18, cargo/registry, index.crates.io, /rustc/, rust_panic, libflux and github.com/influxdata/flux, and the symbol table read with go tool nm has no symbol whose name contains crossbeam_epoch, github.com/influxdata/flux or rust_, and no symbol whose name begins with _ZN or _R (the prefixes of Rust's legacy and v0 symbol mangling). The same two searches find runtime.main (10 byte occurrences and 6 symbols whose names contain it) and github.com/influxdata/influxql (847 byte occurrences and 413 symbols whose names contain it) in every program. As a positive control, the same two searches of /usr/bin/kapacitor from kapacitor-cli-1 1.8.9-4, the Kapacitor command-line program, which does link libflux, were run on its amd64 and arm64 packages. The byte search finds cargo/registry 222 times on amd64 and 217 on arm64, index.crates.io 205 times on amd64 and 203 on arm64, /rustc/ 112 times on amd64 and 110 on arm64, rust_panic 2 times on each of amd64 and arm64, libflux 8 times on each of amd64 and arm64, github.com/influxdata/flux 3,131 times on each of amd64 and arm64, crossbeam-epoch 0 times on each, crossbeam_epoch 0 times on each and crossbeam-epoch-0.9.18 0 times on each. Its symbol table read with go tool nm has 1,654 symbols on each of amd64 and arm64 whose names contain github.com/influxdata/flux, 27 symbols on each of amd64 and arm64 whose names contain rust_, 0 symbols on each of amd64 and arm64 whose names contain crossbeam_epoch, 24,195 symbols on amd64 and 23,969 on arm64 whose names begin with _R and none whose name begins with _ZN (its Rust code uses v0 mangling). That program has no occurrence of crossbeam-epoch, crossbeam_epoch or crossbeam-epoch-0.9.18 and no symbol whose name contains crossbeam_epoch either, so the crate's own name has no positive control here; the cargo/registry, index.crates.io, /rustc/, rust_panic, libflux, github.com/influxdata/flux and _R counts are the control for Rust code built from crates.io crates. So no published kapacitor-tickfmt-1 build contains libflux or other Rust code built from crates.io crates, and crossbeam-epoch is not present in it."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-i2jq-27g3-lpsm-2a6y",
+        "aliases": [
+          "RUSTSEC-2026-0204"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in the fmt::Pointer formatting of Atomic and Shared in the crossbeam-epoch crate. The rustc compiler in this package does not include that formatting code. Advisory: https://osv.dev/vulnerability/RUSTSEC-2026-0204; fix: https://github.com/crossbeam-rs/crossbeam/commit/2d5276a0901b48465682096dd52221bf819634ef"
     },
     {
       "vulnerability": {
