@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-19T00:29:06Z",
-  "last_updated": "2026-12-08T16:22:08Z",
-  "version": 17,
+  "last_updated": "2026-12-11T14:43:46Z",
+  "version": 18,
   "statements": [
     {
       "vulnerability": {
@@ -111,7 +111,7 @@
       ],
       "status": "affected",
       "action_statement": "No fixed release is available yet; update when Docker Hardened Images publishes one.",
-      "status_notes": "Every published build is affected and none carries a fix. CVE-2026-95690 is in the DTLS handshake reassembly code in ssl/statem/statem_dtls.c: when the first fragment of an out-of-sequence handshake message arrives, OpenSSL allocates a buffer for the full message length that the fragment header declares, so a few small crafted fragments can hold well over a megabyte of memory per DTLS connection (https://www.cve.org/CVERecord?id=CVE-2026-95690). Only DTLS clients and servers reach this code; TLS and QUIC connections do not. No released OpenSSL version fixes it. The CVE record names 3.5.10, but OpenSSL 3.5.10 leaves ssl/statem/statem_dtls.c unchanged from 3.5.9 and its CHANGES.md does not list this CVE. The proposed fix for the 3.5 branch, https://github.com/openssl/openssl/pull/33729, was open and not yet merged on 2026-12-06. Debian lists its trixie (3.5.9-1~deb13u1) and trixie-security (3.5.10-1~deb13u1) packages as vulnerable, with the fix postponed to a future update: https://security-tracker.debian.org/tracker/CVE-2026-95690. Checked on 2026-12-06 against the DHI Debian repository, which publishes 19 builds of this package (DHI rebuilds of Debian 3.5.5-1~deb13u2 through 3.5.9-1~deb13u1) for amd64 and arm64, each package matched to the index SHA-256. In each of the 38 libssl3t64 packages, libcrypto.so.3 carries the version string of OpenSSL 3.5.5, 3.5.6, 3.5.7 or 3.5.9, the dynamic symbol table of libssl.so.3 defines DTLS_server_method, DTLS_client_method and DTLSv1_listen, and the shipped changelog has no entry for this CVE, while the same changelogs record the backported fix for CVE-2026-35190 in the builds that carry it. In each of the 38 openssl packages, /usr/bin/openssl imports those three functions from libssl. The FIPS builds of this package are published only in the DHI security repository, which could not be read for this review, so they were not unpacked. Their build recipe takes libssl, including its DTLS code, unchanged from Debian's openssl source (Debian 3.5.10-1~deb13u1 for the newest), and changes only the FIPS provider, which it builds separately from OpenSSL 3.1.2, and Debian's build rules and libssl-dev install list. Debian's 3.5.10-1~deb13u1 source carries no patch for this CVE, and OpenSSL states that the affected code is outside the FIPS module boundary, so those builds are affected in the same way. The range starts at 0 with no fixed version; this owner will be reassessed once a build carrying the upstream fix publishes."
+      "status_notes": "OpenSSL has not released a fix for this DTLS handshake reassembly flaw on the 3.5 branch, and Debian has postponed it for trixie (https://security-tracker.debian.org/tracker/CVE-2026-95690). The libssl library built from this package carries the vulnerable code, and the openssl command uses it for DTLS; applications reach it only when they use DTLS, not TLS or QUIC."
     }
   ]
 }
