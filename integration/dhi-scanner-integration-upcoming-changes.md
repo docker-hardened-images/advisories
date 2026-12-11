@@ -168,6 +168,6 @@ images and the generated DHI OSV/VEX model.
 
 ## Timeline
 
-The first 100 images will cut over on **November 30, 2026**. Catalog migration
-will continue through **January 2027**. See the [migration status](README.md#migration-status--november-23-2026)
-for the image list, published canary images, and new OSV/VEX feeds.
+We are targeting **January 2027** to complete the rollout. See the
+[migration status](README.md#migration-status) for the latest cutover count,
+published canary images, and OSV/VEX feeds.
