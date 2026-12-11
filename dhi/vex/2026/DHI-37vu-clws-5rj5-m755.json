@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-07T09:16:25Z",
-  "last_updated": "2026-12-11T14:25:23Z",
-  "version": 46,
+  "last_updated": "2026-12-11T15:09:50Z",
+  "version": 47,
   "statements": [
     {
       "vulnerability": {
@@ -4754,30 +4754,6 @@
         },
         {
           "@id": "pkg:deb/dhi/qdrant@1.20.3-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/static-web-server-2@2.44.1-0?distro=dhi-13"
@@ -10420,6 +10396,43 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "RUSTSEC-2026-0649 (https://rustsec.org/advisories/RUSTSEC-2026-0649.html, report https://github.com/serde-rs/json/issues/1382): in serde_json 1.0.131 to before 1.0.157, deserializing a serde_json::value::RawValue from a serde_json::Map<String, Value>, or from a Deserializer provided by another crate, skips JSON validation, so a Map built from untrusted data can yield a RawValue whose text is not one valid JSON value, for example text containing commas that injects fields when the RawValue is embedded in a larger JSON document. The advisory states that code which deserializes RawValue directly from JSON text (serde_json::from_str, from_slice or from_reader) or from a Value (from_value) is not affected. serde_json 1.0.157 fixes it inside RawValue's own deserialization, which now checks the text it is given (commit https://github.com/serde-rs/json/commit/4cfdc2837fdaee3028d413e767c1f30e08e8f05a, release https://github.com/serde-rs/json/releases/tag/v1.0.157). RustSec lists no CVE alias for it, and the Debian security tracker has no entry for it. Scope: every miniconda3-26 package in the DHI Debian repository index on 2026-12-09, two revisions on each of amd64 and arm64 (four packages), 26.7.1-1-0 and 26.7.1-1-1; no other package there is built from the miniconda3-26 source. We downloaded all four (each SHA256 matched the index), unpacked them and byte-searched every file for serde_json. Four files in each package match: two SBOM JSON files and two Python extensions that carry compiled serde_json code, the py-rattler 0.28.1 extension opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so, whose cargo-auditable dependency list (its .dep-v0 section) records serde_json 1.0.151 among 543 crates, and the pydantic-core 2.46.4 extension (pydantic_core/_pydantic_core.cpython-314-x86_64-linux-gnu.so, or its aarch64-linux-gnu counterpart on arm64), which carries a serde_json-1.0.149 source path. Both serde_json versions are in the advisory's affected range. Each extension has the same MD5 in both revisions of its architecture, and the amd64 and arm64 dependency lists name the same 543 crates at the same versions. The string $serde_json::private::RawValue, which serde_json defines only when its raw_value feature (the RawValue type) is compiled, occurs once in rattler.abi3.so and 0 times in the pydantic-core extension of every package (occurrence counts, grep -a -o -F | wc -l), so only rattler.abi3.so contains RawValue code. To find what this code does with serde_json we downloaded the source of all 514 crates.io crates in that dependency list, at the listed versions, from crates.io, and the 29 local crates from the py-rattler 0.28.1 source distribution on PyPI, whose crate versions match the list; for pydantic-core we downloaded its 2.46.4 source distribution from PyPI and the 103 crates.io crates its Cargo.lock names. We searched the Rust sources outside tests, benches, examples and fuzz directories with grep. Apart from serde_json itself, the RawValue type is used in only one crate, rattler_repodata_gateway 0.36.5, in src/sparse/mod.rs (its sparse feature turns on serde_json/raw_value). There the private LazyRepoData struct and its v3 sub-struct hold each repodata record as a borrowed &RawValue; LazyRepoData is deserialized only by serde_json::from_slice on the bytes of a repodata.json file (in SparseRepoData::from_file and SparseRepoData::from_bytes), neither struct uses serde's flatten, untagged or internally tagged attributes, and each record is then parsed again from its raw text with serde_json::from_str. That is the JSON-text path the advisory says is not affected. schemars 0.9.0 and 1.2.2 turn on raw_value only to describe RawValue as a JSON schema, which deserializes nothing, and the RawValues and ZipRawValues names in clap_builder 4.6.6 and zip 9.1.3 are unrelated types of those crates. As a positive control, the same search (grep -F RawValue, line counts) finds 128 lines in serde_json 1.0.151's own src directory and 20 in rattler_repodata_gateway's src/sparse/mod.rs. So no code in any published build deserializes a RawValue from a Map or from another crate's Deserializer, whatever repodata or other input it is given, and the affected code path is never executed."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-37vu-clws-5rj5-m755",
+        "aliases": [
+          "RUSTSEC-2026-0649"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.100.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/rustc@1.97.1-0?distro=dhi-13"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The flaw is in the RawValue type of the serde_json library, which serde_json builds only when its raw_value feature is enabled (https://rustsec.org/advisories/RUSTSEC-2026-0649.html). The DHI rustc package includes serde_json without the affected RawValue code. Cargo is a separate package."
     },
     {
       "vulnerability": {
