@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:38:14Z",
-  "last_updated": "2026-12-11T04:47:40Z",
-  "version": 8,
+  "last_updated": "2026-12-11T15:09:59Z",
+  "version": 9,
   "statements": [
     {
       "vulnerability": {
@@ -101,12 +101,6 @@
         },
         {
           "@id": "pkg:apk/dhi/dotnet11-sdk@11.0.101-r0?distro=dhi-3.24"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.100-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.101-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -312,6 +306,37 @@
       ],
       "status": "fixed",
       "status_notes": "dotnet-sdk-10 bundles the ASP.NET Core shared framework (Microsoft.AspNetCore.App), whose managed Microsoft.AspNetCore.Identity.dll (a PE file with a CLR header) contains the passkey handler PasskeyHandler<TUser> that this advisory concerns. Microsoft's advisory GHSA-47j5-f64q-w7xc lists ASP.NET Core 10.0.0 through 10.0.15 as affected and 10.0.16 as patched. The fix, dotnet/dotnet commit f10af298f2c7df5f17561c075028a06e7de0173e (\"Harden passkey implementation\"), is in the .NET 10.0.16 release, whose dotnet/dotnet tag is v10.0.116; that release builds the ASP.NET Core 10.0.16 shared framework, and Microsoft's release notes list this CVE as fixed in .NET 10.0.16 with SDKs 10.0.116 and 10.0.405. The fix changes PerformAttestationAsync and PerformAssertionAsync (a 64 KiB limit on the credential JSON) and PerformAttestationCoreAsync (at most 10 transports, each at most 50 characters, no duplicates, through the new PasskeyException helpers TooManyTransports, TransportTooLong and InvalidTransports), and adds RSA and EC key checks in CredentialPublicKey. Method: we unpacked all 22 dotnet-sdk-10 packages in the DHI Debian repository (11 builds, each on amd64 and arm64: SDK 10.0.301, two builds of 10.0.302, 10.0.400, two of 10.0.401, 10.0.402, 10.0.403, two of 10.0.404, and 10.0.405), the same list on both arches in the main repository index as re-read at 2026-12-10T09:42:51Z; the security and ELS repository indexes read at that time list no dotnet-sdk-10 package. In each package we read the bundled Microsoft.AspNetCore.Identity.dll with System.Reflection.Metadata, decoding the IL of the async state-machine bodies (MoveNext) of these three methods and the ldstr and call instructions in them. In the builds with SDK 10.0.301 through 10.0.404 (ASP.NET Core 10.0.9 through 10.0.15) all three methods are present, the PerformAttestationAsync and PerformAssertionAsync bodies are 246 IL bytes with no ldstr of \"The credential JSON is too large.\", the PerformAttestationCoreAsync body is 1171 IL bytes with no call to the three transport helpers, and the assembly has none of the four messages the fix adds, on both arches, so these builds are affected. In the build with SDK 10.0.405 (ASP.NET Core 10.0.16) on both arches, the PerformAttestationAsync and PerformAssertionAsync bodies are 290 IL bytes and each loads \"The credential JSON is too large.\", the PerformAttestationCoreAsync body is 1306 IL bytes and calls TooManyTransports, TransportTooLong and InvalidTransports once each, and CredentialPublicKey.ParseRSA loads the new RSA exponent message, so it carries the fix. This 10.0.405 read is the positive control: the same reader finds every marker that is reported absent from the earlier builds, and it finds the pre-existing InvalidCredentialPublicKey message in all 22 packages. Exposure requires an application that uses ASP.NET Core Identity passkeys."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pg7w-3i5e-hdg5-iuxs",
+        "aliases": [
+          "CVE-2026-136581"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.100-0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dotnet-sdk-11 to 11.0.101-0 or later.",
+      "status_notes": "The SDK includes the ASP.NET Core shared framework and web project templates affected by the Identity passkey denial of service. ASP.NET Core 11.0.1 fixes both (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47j5-f64q-w7xc). Updating the SDK does not update an application's separate Microsoft.AspNetCore.Identity.EntityFrameworkCore dependency."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pg7w-3i5e-hdg5-iuxs",
+        "aliases": [
+          "CVE-2026-136581"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.101-0?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The SDK includes the ASP.NET Core shared framework and web project templates affected by the Identity passkey denial of service. ASP.NET Core 11.0.1 fixes both (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47j5-f64q-w7xc). Updating the SDK does not update an application's separate Microsoft.AspNetCore.Identity.EntityFrameworkCore dependency."
     }
   ]
 }
