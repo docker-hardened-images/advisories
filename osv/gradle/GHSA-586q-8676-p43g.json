@@ -1,0 +1,159 @@
+{
+  "modified": "2026-12-10T15:19:49Z",
+  "published": "2026-12-10T15:19:49Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-586q-8676-p43g",
+  "details": "### Impact\r\n\r\nBuild logic written with the Kotlin DSL is often shared as [precompiled script plugins](https://docs.gradle.org/current/userguide/implementing_gradle_plugins_precompiled.html): `*.gradle.kts` files in `buildSrc` or in an included build that applies the `kotlin-dsl` plugin. To let these scripts refer to plugins by name in their `plugins {}` block, Gradle reads the plugin descriptors, `META-INF/gradle-plugins/*.properties`, of every jar on the compile classpath of that project, generates Kotlin source with one accessor per plugin, and compiles it with the scripts. This advisory is about a vulnerability in the generation of these plugin accessors.\r\n\r\nGradle writes the `implementation-class` value of each descriptor into the generated source without escaping it. A value crafted for this adds code to the generated source. That code replaces functions the scripts call, such as `listOf` or `println`, and runs when a precompiled script plugin is applied, with the privileges of the user running the build. This exposes the secrets available to the build, including repository and publishing credentials. This has been demonstrated with a proof-of-concept. This advisory does not publish the proof-of-concept.\r\n\r\nBuilds with precompiled script plugins are at risk when the project that holds them has third-party jars on its compile classpath. The publisher of such a jar, or anyone able to publish a version of it that the build resolves, runs code in the build. The jar does not need to be a plugin, and none of its classes needs to be used:\r\n\r\n* the descriptor can sit in a library that otherwise works as expected, or next to a working plugin;\r\n* a `compileOnly` dependency is enough, and so is a transitive dependency;\r\n* a jar that contains no class at all is enough.\r\n\r\nDependency verification does not prevent this when it accepts the version of the jar that carries the payload. A review of the classes a dependency ships does not show it either.\r\n\r\nBuilds without precompiled script plugins are not affected. This includes builds whose `buildSrc` does not apply the `kotlin-dsl` plugin, and the `plugins {}` block of ordinary `build.gradle.kts` scripts.\r\n\r\nThe attacker does not need access to the machine running the build: publishing a jar the build logic depends on is enough.\r\n\r\n### Patches\r\n\r\nGradle now validates plugin descriptors before it generates plugin accessors. A descriptor whose file name is not a valid plugin id, or whose `implementation-class` is missing or is not a valid class name, gets no accessor. Gradle logs a warning that names the jar:\r\n\r\n    Ignoring 1 plugin descriptor(s) with an invalid plugin id or implementation class in '\u003cpath to the jar\u003e'.\r\n\r\nDescriptors in sub-folders of `META-INF/gradle-plugins/` are ignored. They never matched a plugin that could be applied by its id. The generated accessors no longer import implementation classes that have no package.\r\n\r\n| Fix version | Availability |\r\n| ---------- | ----------- |\r\n| 9.9.4 | OSS |\r\n| 9.8.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.7.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.6.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.5.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.4.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.3.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 8.14.9 | OSS |\r\n| 7.6.10 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n\r\n### Workarounds\r\n\r\nUpgrading Gradle is our recommended fix.\r\n\r\nIf you cannot upgrade immediately:\r\n\r\n* **Check the plugin descriptors of the jars your build logic depends on.** The value of `implementation-class` is the name of a class. No valid value contains `*/`. For a jar:\r\n\r\n  ```\r\n  unzip -Z1 some.jar 'META-INF/gradle-plugins/*'\r\n  unzip -p some.jar 'META-INF/gradle-plugins/*'\r\n  ```\r\n\r\n  The first command lists the descriptors, including those in sub-folders. The second prints their content.\r\n\r\n* **Depend on fixed, checked versions in build logic.** Do not use a dynamic version (`1.+`, `latest.release`) or a changing one (`-SNAPSHOT`) for the dependencies of `buildSrc` or of an included build with precompiled script plugins. With [dependency verification](https://docs.gradle.org/current/userguide/securing_dependencies.html), a different file published under a checked version then fails the build.\r\n\r\n### Forensics\r\n\r\nGradle keeps the source it generates for these accessors in the build directory of the project that holds the precompiled script plugins, in a file named `PluginSpecBuilders.kt` under `build/generated-sources/kotlin-dsl-external-plugin-spec-builders/`. A descriptor value that adds code shows as text after the end of a comment, `*/`, on the line that names the plugin:\r\n\r\n    grep -rnE 'plugin implemented by \\[.*\\*/' --include=PluginSpecBuilders.kt .\r\n\r\nThe descriptors of the jars in the dependency cache, under `caches/modules-2/files-2.1/` in the Gradle user home, show the same values.\r\n\r\nOn a fixed version, the warning above points to the jars that carry such a descriptor.\r\n\r\n\u003e [!IMPORTANT]\r\n\u003e The lack of such traces cannot be used to conclude no such attack was performed. Their presence is not a confirmation that an attack happened, but an indication that more investigations are needed.\r\n\r\n### References\r\n\r\n* [Precompiled script plugins](https://docs.gradle.org/current/userguide/implementing_gradle_plugins_precompiled.html)\r\n* [Verifying dependencies](https://docs.gradle.org/current/userguide/securing_dependencies.html)\r\n* Related advisory: https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3\r\n\r\nMore about this type of vulnerabilities:\r\n\r\n* https://cwe.mitre.org/data/definitions/94.html\r\n* https://cwe.mitre.org/data/definitions/116.html",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gradle",
+        "purl": "pkg:dhi/gradle"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "5.3.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gradle",
+        "purl": "pkg:dhi/gradle"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-8",
+        "purl": "pkg:apk/alpine/gradle-8?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "5.3.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-8",
+        "purl": "pkg:apk/alpine/gradle-8?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-9",
+        "purl": "pkg:apk/alpine/gradle-9?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "5.3.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-9",
+        "purl": "pkg:apk/alpine/gradle-9?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gradle/gradle/security/advisories/GHSA-586q-8676-p43g"
+    }
+  ]
+}
