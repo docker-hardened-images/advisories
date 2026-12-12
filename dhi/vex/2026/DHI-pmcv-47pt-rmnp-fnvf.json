@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-09T14:38:14Z",
-  "last_updated": "2026-12-11T14:37:33Z",
-  "version": 8,
+  "last_updated": "2026-12-12T04:15:48Z",
+  "version": 9,
   "statements": [
     {
       "vulnerability": {
@@ -146,45 +146,6 @@
         },
         {
           "@id": "pkg:deb/dhi/azure-functions-base-4@4.1056.200-24?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.301-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.302-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.302-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.400-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.401-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.401-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.402-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.403-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.404-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.404-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.405-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.100-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.101-0?distro=dhi-13"
         }
       ],
       "status": "under_investigation"
@@ -287,6 +248,95 @@
       ],
       "status": "fixed",
       "status_notes": "CVE-2026-133299 (GHSA-47mj-p88x-hjwc) is an ASP.NET Core denial of service issue (CWE-833): after a non-graceful close, the SignalR WebSocket server transport did not complete the connection's input pipe, so resources stay held. Microsoft's advisory (https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc, https://github.com/dotnet/announcements/issues/542) lists ASP.NET Core runtime 11.0.0 as affected and 11.0.1 as fixed. The fix, dotnet/dotnet commit c968b263d04cf1e7960f3fd8a2ad463a322fa5c2 ('Complete WebSocket transport input after send loop exits', on the release/11.0.1xx branch), removes the _gracefulClose condition around _application.Input.Complete() in WebSocketsServerTransport.StartSending (src/aspnetcore/src/SignalR/common/Http.Connections/src/Internal/Transports/WebSocketsServerTransport.cs), so the input is completed on every exit of the send loop. DHI aspnetcore-runtime-11 repackages Microsoft's aspnetcore-runtime Linux release of the same version. As of 2026-12-10, the DHI Debian repository for Debian 13 lists two builds of this package on amd64 and arm64, one of upstream runtime 11.0.0 and one of upstream runtime 11.0.1, and none in its security or extended support repositories. We unpacked all four packages: each holds 136 files, 132 managed PE assemblies with a CLR header (no native PE, ELF or Mach-O) plus four JSON or version files, and the shared framework's Microsoft.AspNetCore.Http.Connections.dll is the only assembly that defines WebSocketsServerTransport. Reading its metadata and the IL body of the StartSending method with the dnfile library, and counting ldfld instructions whose token is the _gracefulClose field: the 11.0.0 build has one such load before the Input.Complete call (431 IL bytes) on both architectures, which is the unfixed guard (our positive control), and the 11.0.1 build has none (423 IL bytes, 8 fewer, the size of the removed load and branch) on both architectures, matching the fix. The transport ships in every build and is reached by any application that serves SignalR over WebSockets, so the 11.0.0 build is affected and the 11.0.1 build is the first published build with the fix."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.301-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.302-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.302-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.400-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.401-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.401-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.402-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.403-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.404-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.404-1?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dotnet-sdk-10 to 10.0.405-0 or later.",
+      "status_notes": "Fixed upstream in ASP.NET Core 10.0.16: https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc. Every published build of this package for Debian 13 from its fixed version on ships ASP.NET Core 10.0.16 or later."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-10@10.0.405-0?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Fixed upstream in ASP.NET Core 10.0.16: https://github.com/dotnet/aspnetcore/security/advisories/GHSA-47mj-p88x-hjwc. Every published build of this package for Debian 13 from its fixed version on ships ASP.NET Core 10.0.16 or later."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.100-0?distro=dhi-13"
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Update dotnet-sdk-11 to 11.0.101-0 or later.",
+      "status_notes": "Fixed upstream in ASP.NET Core 11.0.1: https://github.com/dotnet/announcements/issues/542. Every published build of this package for Debian 13 from its fixed version on ships ASP.NET Core 11.0.1 or later."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-pmcv-47pt-rmnp-fnvf",
+        "aliases": [
+          "CVE-2026-133299"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/dotnet-sdk-11@11.0.101-0?distro=dhi-13"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Fixed upstream in ASP.NET Core 11.0.1: https://github.com/dotnet/announcements/issues/542. Every published build of this package for Debian 13 from its fixed version on ships ASP.NET Core 11.0.1 or later."
     }
   ]
 }
