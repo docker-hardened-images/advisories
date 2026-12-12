@@ -1,0 +1,159 @@
+{
+  "modified": "2026-12-10T15:20:10Z",
+  "published": "2026-12-10T15:20:10Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-882j-w269-vr32",
+  "details": "### Impact\r\n\r\nGradle's [repository content filtering](https://docs.gradle.org/current/userguide/filtering_repository_content.html) lets a build declare which modules each repository may serve. It is used to prevent dependency confusion: a repository that is trusted for a few modules only is restricted to them, and everything else is resolved from the other repositories. `includeModule(group, moduleName)` is documented as matching one exact module, while `includeModuleByRegex` takes regular expressions. This advisory is about a vulnerability in repository content filtering.\r\n\r\nSince Gradle 8.1, `includeModule` treats its two arguments as regular expressions. A dot in the group or in the module name matches any character, so a repository filtered with `includeModule(\"com.acme.foo\", \"com.acme.foo.gradle.plugin\")` may also serve `com.acme-foo:com.acme-foo.gradle.plugin`. Filters declared in `exclusiveContent` are affected in the same way. The other filter methods, including `includeGroup`, `includeVersion` and `excludeModule`, match exactly as documented.\r\n\r\nAn attacker who can publish to a repository restricted with `includeModule` can publish a module that the filter is not meant to admit, under coordinates the build requests from another repository. When the filtered repository is declared first, Gradle resolves the module from it. If the module is a plugin or a build script dependency, the attacker's code runs with the privileges of the user running the build, which exposes the secrets available to the build. A proof-of-concept exists.\r\n\r\nOnly builds that meet all of these conditions are at risk:\r\n\r\n* a repository is restricted with `includeModule`, in `content { }` or in `exclusiveContent`, and it is less trusted than the other repositories of the build;\r\n* the group or the module name of the filter contains a dot or another regular expression character. This is the case of every plugin marker module, whose name ends with `.gradle.plugin`;\r\n* the build also resolves a module whose group and name differ from the filter only at those positions, and that it expects from another repository.\r\n\r\nSuch pairs of coordinates are uncommon. Builds that do not use `includeModule` are not affected.\r\n\r\nThe attack does not require access to the machine running the build: publishing to the filtered repository is enough.\r\n\r\n### Patches\r\n\r\n`includeModule` now matches the group and the module name exactly, as documented.\r\n\r\nA call to `includeModule` whose group or module name contains a regular expression character other than a dot (one of `\\ ^ $ | ? * + ( ) [ ] { }`) now fails with:\r\n\r\n    includeModule('\u003cgroup\u003e', '\u003cname\u003e') matches the group and module name literally. Use includeModuleByRegex for a pattern.\r\n\r\nUse `includeModuleByRegex` for such filters.\r\n\r\n| Fix version | Availability |\r\n| ---------- | ----------- |\r\n| 9.9.4 | OSS |\r\n| 9.8.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.7.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.6.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.5.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.4.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 9.3.5 | [Gradle Security Subscription](https://gradle.org/security-subscription/) |\r\n| 8.14.9 | OSS |\r\n\r\n### Workarounds\r\n\r\nUpgrading Gradle is our recommended fix.\r\n\r\nIf you cannot upgrade immediately:\r\n\r\n* **Quote the arguments of the filter.** Replace `includeModule` with `includeModuleByRegex` and quoted arguments, which match literally on every Gradle version:\r\n\r\n  ```kotlin\r\n  content {\r\n      includeModuleByRegex(\r\n          java.util.regex.Pattern.quote(\"com.acme.foo\"),\r\n          java.util.regex.Pattern.quote(\"com.acme.foo.gradle.plugin\")\r\n      )\r\n  }\r\n  ```\r\n\r\n* **Include a whole group when that is acceptable.** `includeGroup` matches the group exactly and is not affected.\r\n\r\n### Forensics\r\n\r\nSearch the build for `includeModule(` in repository declarations, including `pluginManagement`, `dependencyResolutionManagement`, `exclusiveContent` and init scripts. For each filter whose group or module name contains a dot, compare it with the modules the build resolves, listed by `gradle dependencies`, `gradle buildEnvironment` and a Build Scan®: a module that matches the filter as a regular expression without being equal to it may have been resolved from the filtered repository.\r\n\r\nTo see which repository served a module:\r\n\r\n  * A [Build Scan](https://docs.gradle.org/current/userguide/build_scans.html) of the build shows, in its dependencies view, the repository each module was resolved from.\r\n\r\n  * Run the build with `--debug`. For each module, Gradle logs the repository it uses:\r\n\r\n        Using com.acme-foo:com.acme-foo.gradle.plugin:1.0 from Maven repository '\u003crepository name\u003e'\r\n\r\n  * The dependency cache keeps the URL of each file it downloaded, in `caches/modules-2/metadata-2.*/resource-at-url.bin` in the Gradle user home:\r\n\r\n        grep -a -o 'https\\?://[A-Za-z0-9._/:-]*' ~/.gradle/caches/modules-2/metadata-2.*/resource-at-url.bin | grep 'com/acme-foo/'\r\n\r\n    A URL on the filtered repository for a module the filter does not name shows that it was served from there.\r\n\r\n\u003e [!IMPORTANT]\r\n\u003e The lack of such traces cannot be used to conclude no such attack was performed. Their presence is not a confirmation that an attack happened, but an indication that more investigations are needed.\r\n\r\n### References\r\n\r\n* [Filtering repository content](https://docs.gradle.org/current/userguide/filtering_repository_content.html)\r\n* [`InclusiveRepositoryContentDescriptor.includeModule`](https://docs.gradle.org/current/javadoc/org/gradle/api/artifacts/repositories/InclusiveRepositoryContentDescriptor.html)\r\n\r\nMore about this type of vulnerabilities:\r\n\r\n* https://cwe.mitre.org/data/definitions/183.html\r\n* https://cwe.mitre.org/data/definitions/829.html",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gradle",
+        "purl": "pkg:dhi/gradle"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.1.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gradle",
+        "purl": "pkg:dhi/gradle"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-8",
+        "purl": "pkg:apk/alpine/gradle-8?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.1.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-8",
+        "purl": "pkg:apk/alpine/gradle-8?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-9",
+        "purl": "pkg:apk/alpine/gradle-9?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.1.0"
+            },
+            {
+              "fixed": "8.14.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "apk",
+        "name": "alpine/gradle-9",
+        "purl": "pkg:apk/alpine/gradle-9?os_name=alpine\u0026os_version=3.23"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "maven",
+        "source_package": "org.gradle:gradle-core"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gradle/gradle/security/advisories/GHSA-882j-w269-vr32"
+    }
+  ]
+}
