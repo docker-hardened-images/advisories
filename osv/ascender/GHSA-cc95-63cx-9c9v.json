@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T15:03:05Z",
+  "published": "2026-12-10T15:03:05Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-cc95-63cx-9c9v",
+  "details": "### Summary\n\nWhen an imfile wildcard input follows symbolic links, rsyslogd can crash (segmentation fault) on a rename in a directory that imfile watches because of such a link. A local user who may create entries in a watched log directory, or rename files in the directory a followed link points into, can trigger the crash at will and repeat it after every restart. All inputs and outputs of the daemon stop.\n\n### Impact\n\nLocal denial of service of the whole rsyslogd process. The attacker needs a local account with write access to one of the directories described under \"Who is affected\"; no network position helps. While rsyslogd is down, nothing is logged, so the crash can be used to suppress logging. Severity: Low.\n\n### Worst case\n\n- **Maximum impact:** rsyslogd terminates; with automatic restart (e.g. systemd `Restart=on-failure`) the attacker can crash it again after each restart, so logging stays interrupted as long as they keep doing it.\n- **Checked and ruled out:** The fault is a read through a NULL pointer at a small fixed offset; no memory is written (AddressSanitizer build, both triggers). We see no path to code execution or to disclosure of memory.\n- **Not checked:** Platforms other than Linux (imfile's inotify mode is Linux-only; polling mode was only partly checked, see below).\n\n### Who is affected\n\n- **Default configuration:** not affected. imfile is not loaded in the default configuration of rsyslog or of the major distributions.\n- **Required for exposure:** imfile in inotify mode (the default `mode` on Linux) with a wildcard `File=` pattern whose directory contains symlinks, and one of:\n  1. a less trusted user can create entries (for example a symlink) in the watched directory, or\n  2. a followed symlink points into a directory where a less trusted user can rename files, and another imfile input names a file in the parent directory of the wildcard's directory, declared after the wildcard input.\n  Without a less trusted user, case 2 still crashes rsyslogd on ordinary log rotation (bug report rsyslog#8174, e.g. Kubernetes `/var/log/containers/*.log`).\n- **Settings that do NOT protect:** SELinux or AppArmor confinement of rsyslogd does not help: the crash is caused by file system events that rsyslogd is allowed to receive. Running rsyslogd as an unprivileged user does not help either.\n- **Not affected:** imfile inputs without wildcards; wildcard directories that only root (or the log-writing service itself) can write to; systems without imfile.\n\n### Workarounds / mitigations\n\n- **Make watched directories and link targets root-writable only.**\n  *Why it works:* both triggers need a less trusted user to create entries or rename files there.\n  *Limit:* does not stop the crash on ordinary rotation in case 2 (a reliability bug, not an attack).\n  *Checked:* tested by us.\n- **Use `module(load=\"imfile\" mode=\"polling\")`.**\n  *Why it works:* the crash happens in the inotify event handler.\n  *Limit:* polling has higher latency and CPU cost; checked only for case 2.\n  *Checked:* case 2 by the issue reporter; case 1 not tested.\n- **Declare plain file inputs before wildcard inputs in the same directory tree.**\n  *Why it works:* avoids case 2 only.\n  *Limit:* case 1 stays open.\n  *Checked:* reported by the issue reporter.\n\n### Patches\n\nFixed in rsyslog#8221 (first in daily stable 8.2612.10, built 2026-12-10). Affected: all releases before 8.2612.10 that have imfile symlink support.\n\n### References\n\n- https://github.com/rsyslog/rsyslog/issues/8174\n- https://github.com/rsyslog/rsyslog/pull/8221\n\n### Credits\n\n- Rainer Gerhards of Adiscon with a Claude agent (imfile audit), 2026-11-16\n- Anthropic (Claude OSS Scan, ANT-2026-R7273BS7), 2026-11-23\n- xiandu568 (public report rsyslog#8174), 2026-12-03 (AI use: not yet stated)\n- Robson Pereira (fix for case 2, rsyslog#8197), 2026-12-07 (AI use: not yet stated)",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.10"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.10"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-cc95-63cx-9c9v"
+    }
+  ]
+}
