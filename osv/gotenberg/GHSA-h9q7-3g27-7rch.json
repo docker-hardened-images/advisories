@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-11T07:18:11Z",
+  "published": "2026-11-11T07:18:11Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-h9q7-3g27-7rch",
+  "details": "## Summary\r\n\r\nGotenberg does not remove disk-backed temporary files created while parsing multipart requests. Uploaded files that exceed Go's in-memory multipart threshold are written to the process temporary directory as `multipart-*` and remain there after the request completes.\r\n\r\nThe files persist until the container or task is destroyed. Repeated requests can exhaust the temporary filesystem. More importantly, another conversion running as the same OS user can read documents left by earlier requests if it gains a local-file-read or code-execution primitive.\r\n\r\n## Affected versions\r\n\r\n- Confirmed affected: Gotenberg 8.29.0 through 8.34.0.\r\n- The current `main` branch was still affected at commit `9ec7be4` on 2026-08-11.\r\n- Gotenberg 8.28.0 does not contain the request-cloning behavior that causes this cleanup failure.\r\n\r\nThe behavior appears to have been introduced with the OpenTelemetry middleware in 8.29.0.\r\n\r\n## Technical details\r\n\r\nThe API registers `telemetryMiddleware` as a pre-router middleware for every request:\r\n\r\n```go\r\na.srv.Pre(\r\n    latencyMiddleware(),\r\n    rootPathMiddleware(a.rootPath),\r\n    outputFilenameMiddleware(),\r\n    telemetryMiddleware(...),\r\n)\r\n```\r\n\r\nTo attach the OpenTelemetry context, the middleware replaces Echo's request with a shallow clone:\r\n\r\n```go\r\nrequest := c.Request()\r\nsavedCtx := request.Context()\r\n\r\n// ...\r\n\r\nc.SetRequest(c.Request().WithContext(ctx))\r\n```\r\n\r\nMultipart parsing happens later through the cloned request:\r\n\r\n```go\r\nform, err := echoCtx.MultipartForm()\r\n```\r\n\r\nGo stores sufficiently large multipart file parts in `os.TempDir()` and records the resulting paths in the request's `MultipartForm`. At the end of an HTTP request, `net/http` invokes `RemoveAll()` only on the original server request's `MultipartForm`.\r\n\r\nBecause Gotenberg parses the body through the clone, the original request's `MultipartForm` remains nil. The standard-library cleanup therefore has nothing to remove. Restoring another clone to the Echo context after the handler returns does not update the original request object held by `net/http`.\r\n\r\nGotenberg copies each parsed upload into its UUID-based request working directory, so the parser-owned `multipart-*` file is no longer required once `newContext` returns. Existing cancellation cleanup removes only the UUID working directory, not the parser-owned temporary file.\r\n\r\n## Reproduction\r\n\r\nThe following uses a dummy upload. The conversion may fail because the dummy file is not a valid ODT; multipart parsing occurs before conversion and is sufficient to reproduce the leak.\r\n\r\n```bash\r\ndocker run --rm --name gotenberg-multipart-repro -p 3000:3000 \\\r\n  gotenberg/gotenberg:8.34.0-libreoffice\r\n\r\ndd if=/dev/zero of=/tmp/input.odt bs=1M count=40\r\n\r\ncurl -sS -o /dev/null -w '%{http_code}\\n' \\\r\n  -F files=@/tmp/input.odt \\\r\n  http://127.0.0.1:3000/forms/libreoffice/convert\r\n\r\ndocker exec gotenberg-multipart-repro \\\r\n  sh -c 'find /tmp -maxdepth 1 -type f -name \"multipart-*\" -ls'\r\n```\r\n\r\n### Expected result\r\n\r\nNo `multipart-*` file remains after the request finishes.\r\n\r\n### Actual result\r\n\r\n`/tmp/multipart-*` contains the uploaded bytes and remains readable by the `gotenberg` user. Repeating the request creates additional persistent files.\r\n\r\n## Impact\r\n\r\n- Cross-request document remanence in deployments that reuse a worker for multiple users or tenants.\r\n- Disclosure of earlier uploads when combined with a converter local-file-read or code-execution primitive.\r\n- Temporary-filesystem exhaustion through repeated large multipart requests.\r\n- Retention lasts for the lifetime of the container or task rather than the lifetime of the request.\r\n\r\nSuggested classification: CWE-459, Incomplete Cleanup.\r\n\r\n## Proposed fix\r\n\r\nExplicitly call `multipart.Form.RemoveAll()` inside `newContext` after Gotenberg has finished copying uploaded files into its request working directory. This avoids relying on `net/http` cleanup through a request pointer that middleware has replaced.\r\n\r\nThe attached patch implements this cleanup and adds a regression test that forces an upload into a real disk-backed multipart file, invokes `newContext`, and verifies that the temporary file has been removed before conversion begins.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.29.0"
+            },
+            {
+              "fixed": "8.36.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-h9q7-3g27-7rch"
+    }
+  ]
+}

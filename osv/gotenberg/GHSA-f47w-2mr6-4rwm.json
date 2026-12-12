@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-22T11:56:01Z",
+  "published": "2026-11-22T11:56:01Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-f47w-2mr6-4rwm",
+  "details": "## Summary\r\n\r\nThe LibreOffice outbound proxy evaluates `--libreoffice-allow-list` and `--libreoffice-deny-list` against an authority-only URL for HTTPS requests: `https://host:port`. LibreOffice reaches HTTPS through an HTTP `CONNECT` tunnel, so the proxy never sees the path or query.\r\n\r\nA deny-list rule that requires a path or query therefore does not match an HTTPS request. The request is allowed, and the rule is silently bypassed.\r\n\r\nI am filing this as a documentation and policy-limitation issue. I am not asking for a default change or a CVE. The proxy cannot enforce path rules on encrypted CONNECT without TLS interception, which would be a much larger design change. The docs and flag help should state the limitation and point operators to host-level rules.\r\n\r\n## Affected versions\r\n\r\n- Gotenberg 9.9.2 confirmed.\r\n- Likely all 9.x versions with the LibreOffice outbound proxy.\r\n- v8 may have a similar limitation with the soffice proxy; maintainers to confirm.\r\n\r\n## Impact\r\n\r\nThis is a blind SSRF policy bypass, not a full-read SSRF.\r\n\r\nAn operator may use a path-specific rule such as:\r\n\r\n    ^https://host/admin\r\n\r\nto block a sensitive HTTPS endpoint on an otherwise reachable host. An uploaded HTML document named `.rtf` can link that endpoint as a stylesheet. LibreOffice requests it through the proxy. The CONNECT verdict sees `https://host:port`, the path rule does not match, and the request reaches the endpoint. The response is not returned to the caller; the caller can trigger GET side effects and use the request for internal probing. A valid CSS response can also influence the rendered PDF.\r\n\r\nThe same applies to query-specific rules. Path-specific allow-list rules fail closed because the authority does not match them; this affects functionality, not security.\r\n\r\n`--libreoffice-deny-private-ips` still blocks private addresses when enabled. The bypass matters when a path rule is the control, or when the destination is public or reaches a private service through a public host.\r\n\r\n`downloadFrom`, webhook, PDF timestamp authority and plain HTTP LibreOffice requests use the full URL and are not affected.\r\n\r\n## Root cause\r\n\r\nIn `pkg/modules/libreoffice/api/proxy.go`:\r\n\r\n- `handleHttp` receives the absolute URL for plain HTTP and evaluates the lists against the full URL, path and query included.\r\n- `handleConnect` receives only `host:port` for HTTPS. It builds `https://host:port` and calls `DecideOutbound`. There is no path or query to match.\r\n- The docs say the lists \"match the URL\" and the flag help says \"denied URLs,\" without saying that HTTPS path and query expressions are not evaluated.\r\n\r\nThe v8 advisory GHSA-8g49-v2h4-f554 covered the same authority-only CONNECT problem for Chromium WebSockets. The v9 LibreOffice proxy is a new component with the same shape.\r\n\r\n## Proof of concept\r\n\r\nTested with Gotenberg 9.9.2-libreoffice on Linux.\r\n\r\n1. Run an HTTPS helper on port 18443 with a self-signed certificate. The helper logs TCP accepts and TLS handshakes.\r\n\r\n2. Start Gotenberg with a path-specific deny rule and no IP filter:\r\n\r\n       gotenberg --libreoffice-deny-list='^https://helper.test:18443/canary'\r\n\r\n3. Upload an HTML document named `page.rtf`:\r\n\r\n       \u003chtml\u003e\r\n         \u003chead\u003e\r\n           \u003clink rel=\"stylesheet\"\r\n                 href=\"https://helper.test:18443/canary.css\"\u003e\r\n         \u003c/head\u003e\r\n         \u003cbody\u003e\u003cp\u003eHTTPS-CSS-MARKER\u003c/p\u003e\u003c/body\u003e\r\n       \u003c/html\u003e\r\n\r\n4. Observed: the helper received a TCP connection and completed a TLS handshake. Gotenberg logged no \"outbound request blocked\" entry.\r\n\r\n5. Control with a host-level rule:\r\n\r\n       gotenberg --libreoffice-deny-list='^https://helper.test:18443'\r\n\r\n   Observed: the helper received no connection, and Gotenberg logged:\r\n\r\n       url: https://helper.test:18443\r\n       rule: deny-list\r\n\r\nThe self-signed certificate made LibreOffice close the TLS session after certificate validation. That does not affect the finding: the proxy allowed the CONNECT and established the connection despite the path-specific deny rule.\r\n\r\n## Suggested resolution\r\n\r\nDocumentation:\r\n\r\n- State that for HTTPS, the LibreOffice lists are matched against `https://host:port` without path or query, because the request uses HTTP CONNECT.\r\n- State that path and query expressions apply only to plain HTTP.\r\n- Recommend host-level expressions such as `^https://host(:|/|$)`, or `.*` to block all outbound requests.\r\n- Mention that `LIBREOFFICE_DENY_PRIVATE_IPS=true` and network-level egress filtering remain necessary for a strict policy.\r\n\r\nOptional:\r\n\r\n- A startup warning for a `--libreoffice-deny-list` pattern that appears to require a path or query. Regex analysis is heuristic, so this is only a aid.\r\n\r\n## What this is not\r\n\r\n- It is not a bypass of `--libreoffice-deny-private-ips`. Private addresses are still rejected when that flag is set.\r\n- It is not a full-read SSRF. The stylesheet response affects rendering but is not returned to the caller.\r\n- It is not a `downloadFrom`, webhook, PDF timestamp authority or plain HTTP issue. Those filters see the full URL.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.32.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-f47w-2mr6-4rwm"
+    }
+  ]
+}

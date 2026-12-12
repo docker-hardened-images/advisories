@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-11T07:18:00Z",
+  "published": "2026-11-11T07:18:00Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-cfqv-cv4g-hw85",
+  "details": "### Summary\n\nThe 8.39.0 release notes list the eMudhra fix (#1699) under Security Fixes and say \"Chromium 156 rejects them\". The OS bundle and the Java trust store in the image are fixed. Chromium is not fixed when it starts.\r\n\r\nChromium 156.0.8078.47 in `gotenberg/gotenberg:8.39.0` accepts a TLS chain through the compromised intermediate `EM DV TLS CA - G3B` to `emSign ECC Root CA - G3`. It also accepts such a leaf certificate that was never logged to Certificate Transparency. Chromium rejects these chains only after its component updater writes a CRLSet and PKI metadata into the Chromium profile. In our test, that took 102 to 104 seconds.\r\n\r\nGotenberg makes this window repeat:\r\n\r\n- Chromium starts at the first conversion (`--chromium-auto-start` defaults to `false`). That conversion always runs before the download.\r\n- Each start uses a new profile directory (`b.userProfileDirPath = b.fs.NewDirPath()` in `pkg/modules/chromium/browser.go`). The downloaded components do not carry over to the next start.\r\n- Chromium restarts every 100 conversions by default (`--chromium-restart-after`), after a crash, and after `--chromium-idle-shutdown-timeout` when it is set. Each restart opens the window again.\r\n- We expect that Chromium never gets the protection when the container cannot reach Google's component update servers. We did not test this.\n\n### Details\n\nSuggested fix: ship an NSS database in the image that marks both roots as distrusted. Chromium reads `$HOME/.pki/nssdb` and obeys a `p,p,p` trust entry from the first request. We tested this on top of 8.39.0. All four `emudhra` hosts failed with `ERR_CERT_AUTHORITY_INVALID`.\r\n\r\nPlease also correct the 8.39.0 release notes, which tell users that Chromium rejects the roots.\n\n### Proof of concept\n\n```bash\r\ndocker run --rm -d --name gtb -p 127.0.0.1:3000:3000 gotenberg/gotenberg:8.39.0 gotenberg --log-level=debug\r\nuntil curl -sf -o /dev/null http://127.0.0.1:3000/health; do sleep 1; done\r\n\r\n# Run this right away. Chromium starts at the first conversion.\r\nfor h in untrusted-root.badssl.com dv-g3b-emudhra.we-have-a-problem.com dv-g3b-noct-emudhra.we-have-a-problem.com; do\r\n  curl -s -o /dev/null -H \"Gotenberg-Trace: $h\" -F \"url=https://$h/\" http://127.0.0.1:3000/forms/chromium/convert/url\r\ndone\r\n\r\ndocker logs gtb 2\u003e\u00261 | jq -rR 'fromjson? | select(.msg | test(\"EventLoadingFailed fired: net::ERR_CERT|fired for main page\")) | \"\\(.correlation_id)  \\(.msg[0:140])\"'\r\n```\r\n\r\nWhen the main document fails with a certificate error, Gotenberg renders Chromium's error page and returns `200`. Read the result in the debug log, not in the HTTP status.\r\n\r\n- Expected: `EventLoadingFailed fired: net::ERR_CERT_...` for all three hosts.\r\n- Actual: `ERR_CERT_AUTHORITY_INVALID` for `untrusted-root.badssl.com` (the control), and `fired for main page ... Status:200` for both eMudhra hosts.\r\n\r\nWait until `CertificateRevocation` and `PKIMetadata` appear in the Chromium profile under `/tmp` (about 2 minutes), and run the loop again. Now all three hosts fail with `ERR_CERT_AUTHORITY_INVALID`.\r\n\r\nThe test hosts come from https://emudhra.we-have-a-problem.com/. `openssl s_client` inside the container shows the real chain, not a proxy: leaf \u003c- `EM DV TLS CA - G3B` \u003c- `emSign Root TLS CA - G3` \u003c- `emSign ECC Root CA - G3`.\r\n\r\nOur results below.\r\n\r\nWe used `--chromium-restart-after=0` so that Chromium did not restart during the test. Times are seconds since container start, when each conversion ended.\r\n\r\n| URL | Time | Result |\r\n|---|---|---|\r\n| `example.com` | 11 s | Loaded (control) |\r\n| `untrusted-root.badssl.com` | 15 s | `ERR_CERT_AUTHORITY_INVALID` (control) |\r\n| `dv-g3b-emudhra.we-have-a-problem.com` | 18 s | **Loaded** |\r\n| `dv-g3b-aaa-emudhra.we-have-a-problem.com` | 22 s | `ERR_CERT_AUTHORITY_INVALID` |\r\n| `dv-g3b-noct-emudhra.we-have-a-problem.com` (leaf not in CT) | 25 s | **Loaded** |\r\n| `dv-g3b-aaa-noct-emudhra.we-have-a-problem.com` | 28 s | `ERR_CERT_AUTHORITY_INVALID` |\r\n| CRLSet 10882 and PKIMetadata 1825 written to the profile | 102-104 s | |\r\n| All four `emudhra` hosts again | 131-154 s | `ERR_CERT_AUTHORITY_INVALID` |\n\n### Impact\n\nAnyone can recover the private keys of the compromised intermediates from the certificates (see the checker page). A network attacker between Gotenberg and a remote host can issue a certificate for any hostname, and does not need to log it to CT. While the window is open, Chromium accepts that certificate for:\r\n\r\n- the target URL of `/forms/chromium/convert/url` and `/forms/chromium/screenshot/url`;\r\n- each remote resource (CSS, fonts, scripts, images) that an HTML or Markdown conversion loads.\r\n\r\nThe attacker can then change the content of the generated PDF or screenshot. The attacker can also read what Chromium sends to that host, including headers and cookies that the caller sets with `extraHttpHeaders` and `cookies`.\n\n### Patches\n\nFixed on `main` for 8.40.0 by [ce26468](https://github.com/gotenberg/gotenberg/commit/ce2646869d660b8cd25ee580430d425321a55956), and on `next` for 9.0.0 by [a3c89a2](https://github.com/gotenberg/gotenberg/commit/a3c89a233296f2394913daff30a744f3d4d1f43d). The images ship a Chromium managed policy, `CADistrustedCertificates`, that distrusts `emSign ECC Root CA - G3`, `emSign Root TLS CA - G3` and `AAA Certificate Services`. It applies from the first request, whatever the user or `HOME`, and without access to Google's update servers. With the PoC, both eMudhra hosts fail with `ERR_CERT_AUTHORITY_INVALID` on the first conversions after start.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.40.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-cfqv-cv4g-hw85"
+    }
+  ]
+}

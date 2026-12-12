@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-22T11:41:12Z",
+  "published": "2026-11-22T11:41:12Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-2hmf-8jxv-q3p7",
+  "details": "### Summary\n\nWhen a request exceeds the hard timeout (`--api-timeout + 5s`), Gotenberg answers the client but leaves the route handler running in a goroutine that still holds the request's **pooled** `*echo.Context`. Echo returns that context to its `sync.Pool`, and the next request's `Reset` rebinds it to that request's `http.ResponseWriter`. The PDF read routes (`/forms/pdf/{metadata,bookmarks,info,validate,attachments,form}`) call `c.JSON` after their work, so a read that finishes after the hard timeout writes its `200 application/json` body into whatever request now owns the recycled context. These routes require no authentication by default.\n\n### Details\n\n`hardTimeoutMiddleware` ([`pkg/modules/api/middlewares.go:587-634`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/api/middlewares.go#L587)) runs `next(c)` in a goroutine (line 623) and returns on the hard timeout (lines 629-632) without detaching the context or fencing its response writer. Its own comment at line 610 acknowledges that `c` can be *\"recycled under this goroutine\"*, but only panics are handled, not writes. `contextMiddleware` is registered **outside** the hard timeout ([`pkg/modules/api/api.go:708` vs `:715`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/api/api.go#L708)), so when the hard timeout fires, the chain returns, Echo's `serveHTTP` calls `contextPool.Put(c)`, and the next request reuses `c`. `readRoute` then calls `c.JSON(http.StatusOK, res)` ([`pkg/modules/pdf/routes.go:159`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/pdf/routes.go#L159)) with no liveness check.\r\n\r\nThe asynchronous webhook path already guards against this exact pool hazard with `newDetachedContext` (`pkg/modules/webhook/pool_safe_context.go`); the synchronous path has no equivalent.\r\n\r\nAn attacker can make a read outlive the hard timeout on demand via the companion issue in `readForm`, whose field filter runs `fields × selected-pages` with no cancellation check (reported separately). A legitimately slow read triggers the same reuse without any attacker.\n\n### Proof of concept\n\nReproduced with the real `readRoute` → `readForm` → `c.JSON` path, the real Echo v5 context pool, and `hardTimeoutMiddleware`, over an `httptest` loopback server with `GOMAXPROCS=1` and scaled-down timeouts:\r\n\r\n1. Request **A** → `POST /forms/pdf/form` with a crafted PDF (many form-field widgets) and a long `pages` value, so `readForm` runs past the hard timeout.\r\n2. Request **A** receives the hard-timeout error response, but its handler keeps running.\r\n3. Request **B** → `POST /forms/chromium/convert/html` is sent and reuses the pooled context.\r\n4. When A's handler finally calls `c.JSON`, **B receives A's data**.\r\n\r\nObserved: A and B held the same `*echo.Context` pointer; B received `status=200`, `content-type=application/json`, and a body beginning with request A's form fields (`{\"form.pdf\":[{\"name\":\"secretfield0\",\"value\":\"dummyvalue0\",…`) followed by B's own output, and Echo logged `response already written to client` for B's own write.\n\n### Impact\n\nThe request-to-request isolation boundary is crossed, in the default configuration:\r\n\r\n- Another client's HTTP response becomes a `200 application/json` carrying attacker-chosen content, and that client's real output is corrupted.\r\n- In the other direction, a legitimately slow read discloses one client's PDF metadata, form-field values, or attachment names to an unrelated client.\r\n- There is also an unsynchronized concurrent write to another request's `ResponseWriter`.\r\n\r\nThe attacker influences the handler's finish time (through input size) but **cannot choose which request** reuses the context, so exploitation is probabilistic; reuse is most likely on busy, low-`GOMAXPROCS` deployments. There is no code execution or secret access.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.3.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-2hmf-8jxv-q3p7"
+    }
+  ]
+}

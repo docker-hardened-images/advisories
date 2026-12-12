@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-10T19:44:39Z",
+  "published": "2026-11-10T19:44:39Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-g85v-3gpx-4gw5",
+  "details": "### Impact\n\nGotenberg wrote secrets a caller sent into its logs, where anyone who reads the logs, traces or a log pipeline could reuse them:\n\n- **Chromium cookies** (8.4.0 and later). The `cookies` form field of the Chromium routes logged each cookie's value at the debug level once set. When Chromium refused a cookie, such as one whose path does not start with `/` or a `__Host-` cookie, the value went into the error, which the access log writes at the error level whatever `--log-level` is, and into the span status of the request.\n- **Invalid form field values** (8.0.0 and later). A form field whose value did not validate put the whole value into the error the access log writes at the error level: a `cookies` array missing a domain, an `extraHttpHeaders` object holding an `Authorization` header next to a value that is not a string.\n\nThe caller's response is unchanged: a 400 still names the value the caller sent.\n\nExploiting this needs read access to logs or traces that the deployment does not mean to give to holders of the credentials, such as a log processor or archive. The secrets are the caller's own; no anonymous endpoint exposes them.\n\n### Patches\n\nGotenberg 9.4.0:\n\n- logs and returns a cookie by its index, name, domain, path and flags, never its value;\n- keeps invalid form field values out of logged errors, and names them in the 400 only;\n- answers 400 to a cookie Chromium refuses, naming it by index and name, where it answered 500.\n\nGotenberg 8 receives no further releases: upgrade to 9.\n\n### Workarounds\n\nKeep `--log-level` (`LOG_LEVEL`) above debug, and restrict access to error logs and traces to those already trusted with the cookies and headers callers send. `--chromium-debug-protocol` logs every DevTools message whole, credentials included, by design: keep it off in production.\n\n### Credits\n\nReported by @judgelight.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "9.4.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-g85v-3gpx-4gw5"
+    }
+  ]
+}

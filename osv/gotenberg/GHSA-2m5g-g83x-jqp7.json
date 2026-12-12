@@ -1,0 +1,81 @@
+{
+  "modified": "2026-11-22T11:41:13Z",
+  "published": "2026-11-22T11:41:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-2m5g-g83x-jqp7",
+  "details": "### Summary\n\nThe /forms/chromium/convert/markdown and /forms/chromium/screenshot/markdown routes render the uploaded index.html as a Go html/template. The template is executed in the Gotenberg process, with no restriction on the template language, no output-size limit, and no cancellation, before a Chromium queue slot is taken. A single small upload can therefore allocate many gigabytes of memory or consume CPU indefinitely, taking the shared instance down for every concurrent request. These routes require no authentication in the default configuration.\n\n### Details\n\nmarkdownToHtml (pkg/modules/chromium/routes.go:742-815) calls template.ParseFiles(inputPath) on the attacker-supplied index.html and then tmpl.Execute(\u0026buffer, ...) into an unbounded bytes.Buffer (declared at line 790, executed at line 792). The documented feature only needs {{ toHTML \"file.md\" }}, but the full template language is available:\r\n\r\n{{range N}}…{{end}} over an integer (Go 1.22+) produces output linear in N.\r\nNested {{define}}/{{template}} doubling produces output exponential in the template size.\r\nExecute receives no context.Context, so nothing cancels it.\r\nhardTimeoutMiddleware (pkg/modules/api/middlewares.go:609-632) answers the client at --api-timeout + 5s but returns while the handler goroutine keeps running, so the work continues after the client has its timeout response. No concurrency limiter sits in front of the handler; the Chromium supervisor queue starts only later, inside Pdf/Screenshot.\n\n### Proof of concept\n\nOn a default deployment, unauthenticated:\r\n\r\n# Output amplification: ~87 bytes -\u003e 32+ MB page (scales linearly with the range literal)\r\nprintf '{{range 100000}}0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef{{end}}' \u003e index.html\r\nprintf '# a' \u003e a.md\r\ncurl -F files=@index.html -F files=@a.md http://localhost:3000/forms/chromium/convert/markdown\r\n\r\n# CPU exhaustion that outlives the request: a ~33-byte template loops with no output\r\nprintf '{{range 1000000000000000}}{{end}}' \u003e index.html\r\ncurl -F files=@index.html -F files=@a.md http://localhost:3000/forms/chromium/convert/markdown\r\n\r\n\r\nMeasured against the real screenshotMarkdownRoute handler in an isolated container (256 MiB, 0.5 CPU): an 87-byte template produced a 6.4 MB page (≈73,000×), and a 33-byte loop template was still executing more than 2 seconds after the request context deadline had expired, with no Chromium call made. Larger range literals scale linearly, reaching tens of GB of buffer per request.\n\n### Impact\n\nAvailability of the whole shared instance. One or a few small, unauthenticated requests can OOM-kill the process (failing all concurrent conversions) or pin CPU cores past --api-timeout until the process is restarted. No data is exposed and no code outside the template engine is executed.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "7.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v7"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-2m5g-g83x-jqp7"
+    }
+  ]
+}

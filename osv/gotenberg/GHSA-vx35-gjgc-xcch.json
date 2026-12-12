@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-22T11:56:02Z",
+  "published": "2026-11-22T11:56:02Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-vx35-gjgc-xcch",
+  "details": "## Summary\r\n\r\n`SanitizeFilename` strips path separators and control characters from caller-supplied filenames, but leaves a Windows drive prefix such as `C:`. When a request produces multiple output files, Gotenberg returns a ZIP whose entry name is derived from that filename. A file uploaded as `C:evil.rtf` produces the entry `C:evil.rtf.pdf`. On Windows, `C:evil.rtf.pdf` is a drive-relative path, so a permissive extractor can write outside the directory chosen by the user.\r\n\r\nThis is the same class as GHSA-hwc4-gmrw-5222, which fixed backslash traversal in v8. The colon variant was not covered.\r\n\r\n## Affected versions\r\n\r\n- Gotenberg 9.9.2 confirmed.\r\n- Likely 8.33.0 and later, after the GHSA-hwc4 fix. The v8 sanitizer may differ; maintainers to confirm.\r\n\r\n## Impact\r\n\r\nClient-side path traversal / arbitrary file write when the caller controls the upload filename and the victim extracts the returned ZIP on Windows with an extractor that honors drive-relative paths. The server itself writes only UUID-named files under the request working directory, so this is not a server-side traversal. Integrity impact; user interaction is required to extract the archive.\r\n\r\n## Details\r\n\r\n- `pkg/modules/api/context.go`, `SanitizeFilename` strips `/`, `\\`, and control characters, then NFC-normalizes. It does not strip `:` or a drive prefix.\r\n- `pkg/modules/api/context.go`, `BuildOutputFile` uses `OriginalFilename` as the archive entry name.\r\n- `mholt/archives` writes that value into the ZIP.\r\n\r\n## Proof of concept\r\n\r\nUpload two files, one with a drive-relative name and one with a backslash traversal for comparison:\r\n\r\n```bash\r\ncurl -sS -o two.zip \\\r\n  -F 'files=@baseline.rtf;filename=C:evil.rtf' \\\r\n  -F 'files=@baseline.rtf;filename=..\\..\\evil.rtf' \\\r\n  http://127.0.0.1:3000/forms/libreoffice/convert\r\n\r\nunzip -l two.zip\r\n```\r\n\r\nObserved entries:\r\n\r\n```text\r\nC:evil.rtf.pdf\r\nevil.rtf.pdf\r\n```\r\n\r\nThe backslash traversal is correctly reduced to a basename. The colon remains.\r\n\r\nOn Windows, extracting `C:evil.rtf.pdf` with a permissive extractor writes relative to the current directory of drive C:, not the extraction directory.\r\n\r\n## Suggested fix\r\n\r\n- Strip a leading drive prefix matching `^[A-Za-z]:`.\r\n- Strip or reject `:` and the other Windows-invalid characters `* ? \" \u003c \u003e |`.\r\n- Reject reserved Windows device names such as `CON`, `PRN`, `AUX`, `NUL`, `COM1` through `COM9`, and `LPT1` through `LPT9`.\r\n- Trim trailing dots and spaces.\r\n- Reject or replace `..` path components.\r\n- Prefer a server-generated archive entry name, or force one output file per request.\r\n- Add regression tests for `C:`, UNC paths, `..\\..`, reserved names, and trailing dots/spaces.\r\n\r\n## Workarounds\r\n\r\n- Return one output file per request, so no ZIP is created.\r\n- Reject `:` in uploaded filenames at the gateway.\r\n- Extract returned ZIPs with a hardened extractor.\r\n\r\n## References\r\n\r\n- GHSA-hwc4-gmrw-5222\r\n- CWE-22: https://cwe.mitre.org/data/definitions/22.html\r\n- CWE-73: https://cwe.mitre.org/data/definitions/73.html\r\n- OWASP Zip Slip: https://owasp.org/www-community/attacks/Zip_Slip\r\n\r\n## Credit and CVE\r\n\r\nReported by `johnp`. Please consider requesting a CVE ID if applicable.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-vx35-gjgc-xcch"
+    }
+  ]
+}

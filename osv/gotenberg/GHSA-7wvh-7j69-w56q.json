@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-22T11:41:11Z",
+  "published": "2026-11-22T11:41:11Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-7wvh-7j69-w56q",
+  "details": "### Summary\n\nGotenberg drives Chromium through chromedp's default `--remote-debugging-port=0`, so the browser-wide DevTools HTTP endpoint listens on a random loopback port. Under the **default** outbound policy (no `--chromium-deny-private-ips`, no allow-list), Gotenberg's own filters admit `http://127.0.0.1:\u003cport\u003e/json/*` from rendered content. An unauthenticated client can therefore make a conversion read `/json/list` — exposing every concurrent conversion's URL (including query-string tokens), title, and target ID — and call `/json/close/\u003cid\u003e` to terminate another client's conversion. This was reproduced end-to-end against the project's own `gotenberg-chromium` image.\n\n### Details\n\n`chromiumBrowser.Start` ([`pkg/modules/chromium/browser.go:213-312`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/chromium/browser.go#L213)) builds the exec allocator without `--remote-debugging-pipe` or an explicit port, so chromedp appends `--remote-debugging-port=0` and Chromium serves `/json/list`, `/json/close` and `/json/activate` for the whole browser on a loopback TCP port. The default deny-list `^file:(?!//\\/tmp/).*` ([`pkg/modules/chromium/chromium.go:118`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/chromium/chromium.go#L118)) only matches `file:` URLs, so `http://127.0.0.1:\u003cport\u003e/json/*` is admitted by both the main-URL check and sub-resource Fetch interception. `restrictsNetwork()` is false by default, so Chromium also keeps its implicit loopback proxy bypass. Each conversion runs as a separate target inside one long-lived browser, so the browser-wide `/json/list` enumerates concurrent conversions; a per-conversion browser context does not isolate the browser's own control endpoints.\r\n\r\nPage-initiated CDP WebSocket connections are refused by Chromium (null origin, no `--remote-allow-origins`), so full tab control is not reachable — the impact is limited to target-list disclosure and tab termination.\r\n\r\n`--chromium-deny-private-ips` closes the path (every DevTools URL returns `403`), and the flag's help text recommends enabling it for untrusted input, so hardened deployments are not affected.\n\n### Proof of concept\n\nOn the built `gotenberg-chromium` image with **default** Chromium flags, on an isolated network, unauthenticated:\r\n\r\n1. **Find the port** — upload an `index.html` that scans loopback ports with `fetch('http://127.0.0.1:'+p+'/json/version', {mode:'no-cors'})`. The ephemeral DevTools port was found in ~14 seconds.\r\n2. **Disclose** — while a victim conversion is in flight (`url=http://victim/page?token=SECRET`), send:\r\n   ```\r\n   url=http://127.0.0.1:\u003cport\u003e/json/list  with stages=[{\"op\":\"extract-text\"}]\r\n   ```\r\n   The returned document contained the victim's full URL, `token=SECRET` included, and its target ID.\r\n3. **Terminate** — send `url=http://127.0.0.1:\u003cport\u003e/json/close/\u003cvictim target id\u003e`. Chromium rendered `Target is closing`, and the victim's conversion (normally ~25 s) then failed with `503` at `--api-timeout`.\r\n4. **Control** — repeating step 2 with `--chromium-deny-private-ips=true` returned `403` for both `127.0.0.1` and `localhost`.\n\n### Impact\n\nIn the default configuration, one unauthenticated client can:\r\n\r\n- read the in-flight URLs and titles of other clients' conversions. These URLs frequently carry presigned tokens or signed query parameters, so the disclosure can extend to the data those URLs grant;\r\n- terminate other clients' conversions by closing their tabs.\r\n\r\nDocument content and CDP control are not reachable (the DevTools WebSocket is refused for page origins). Deployments that follow the documented advice to enable `--chromium-deny-private-ips` for untrusted input are not affected.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-7wvh-7j69-w56q"
+    }
+  ]
+}
