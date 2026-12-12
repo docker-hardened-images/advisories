@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-22T11:56:00Z",
+  "published": "2026-11-22T11:56:00Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mpvc-5c48-6c4r",
+  "details": "## Summary\r\n\r\nThe `attach` stage takes a caller-supplied `name` and embeds it in the output PDF without sanitization. This is the attachment filename, not a display label: the documentation says \"The PDF lists the file under its name. `name` renames it.\"\r\n\r\nA stage such as:\r\n\r\n    [{\"op\":\"attach\",\"file\":\"payload.png\",\"name\":\"../../evil.png\"}]\r\n\r\nproduces a PDF whose embedded file uses `../../evil.png` as its name. A downstream extractor that uses the embedded name can write outside its extraction directory.\r\n\r\nThe `extract-attachments` stage sanitizes attachment names with `api.SanitizeFilename` before Gotenberg itself writes them. The `attach` side does not.\r\n\r\n## Affected versions\r\n\r\n- Gotenberg 9.9.2 confirmed.\r\n- Likely all 9.x versions with the PDF module. Maintainers to confirm v8.\r\n\r\n## Impact\r\n\r\nThis is a low-severity client-side path traversal in generated output, not a server-side file write and no RCE. It depends on a downstream extractor that uses the PDF attachment name without sanitizing it.\r\n\r\nThe `name` value is stored in all the fields an extractor can use: the embedded-file name-tree key, `/F`, and `/UF`. There is no separate safe filename or description. pypdf, PDFBox, qpdf and pdfdetach expose or use the attachment name. Extractors that apply a basename or reject separators are safe; the issue affects those that do not, including potentially some automated PDF pipelines, email gateways or archive processors.\r\n\r\nThe server itself writes the PDF to a UUID path in the request directory. It never writes the attachment name to disk.\r\n\r\nThe default `/forms/pdf/*` routes expose the stage. It is also reachable through the `stages` form field on the LibreOffice and Chromium conversion routes unless `PDF_DISABLE_STAGES=true` is set.\r\n\r\n## Reproduction\r\n\r\nUse any valid PDF and any small payload file, such as a PNG.\r\n\r\n    curl -sS -o out.pdf \\\r\n      -F 'files=@input.pdf;filename=input.pdf' \\\r\n      -F 'files=@payload.png;filename=payload.png' \\\r\n      --form-string 'stages=[{\"op\":\"attach\",\"file\":\"payload.png\",\"name\":\"../../evil.png\"}]' \\\r\n      http://127.0.0.1:3000/forms/pdf/pipe\r\n\r\nInspect the attachment names with pypdf:\r\n\r\n    python3 -c 'from pypdf import PdfReader; print(list(PdfReader(\"out.pdf\").attachments))'\r\n\r\nObserved:\r\n\r\n    ['../../evil.png']\r\n\r\nThe generated PDF contains:\r\n\r\n    /Names/EmbeddedFiles key: ../../evil.png\r\n    /F:                      ../../evil.png\r\n    /UF:                     ../../evil.png\r\n    /Desc:                   absent\r\n\r\nThe PDF is otherwise valid and the payload is embedded normally. Only the name is unsanitized.\r\n\r\n## Root cause\r\n\r\n- `pkg/modules/pdf/stage_types.go`, `attachStage.validate`: checks that `file` is non-empty and that `relationship` is known. It does not constrain `name`.\r\n- `pkg/modules/pdf/edits.go`, `attachStage.edit`: passes `s.Name` directly to `AddAttachment` and `AddAssociatedFile`.\r\n- `pkg/modules/pdf/extract.go`, `attachmentFilename`: sanitizes names with `api.SanitizeFilename` when Gotenberg extracts them. The attach side lacks the same treatment.\r\n\r\n## Suggested fix\r\n\r\n- Sanitize `attach.Name` with `api.SanitizeFilename` in `validate` or `edit`.\r\n- Strip or reject path separators, a Windows drive prefix, `..`, control characters, reserved Windows device names, and trailing dots or spaces.\r\n- If the original value is meant as a human-readable label, keep it in a separate display field and write a safe file name to `/F` and `/UF`.\r\n- Add tests for `../../evil`, `C:evil`, `..`, `CON`, `NUL`, and trailing dots/spaces.\r\n- Consider whether any other stage writes a caller-controlled PDF file specification name.\r\n\r\n## Workarounds\r\n\r\n- Set `PDF_DISABLE_ROUTES=true` and `PDF_DISABLE_STAGES=true`, as in a LibreOffice-only deployment.\r\n- If PDF stages are required, sanitize every `stages[].name` at the gateway, or force a server-generated attachment name.\r\n- Treat generated PDFs as untrusted, and sanitize attachment names in any downstream PDFBox or attachment-extraction stage.\r\n\r\n## What this is not\r\n\r\n- It is not a server-side arbitrary file write. Gotenberg writes the PDF to a UUID path in the request directory.\r\n- It is not RCE.\r\n- It does not affect `extract-attachments`, which sanitizes the name before writing.\r\n- It is not specific to the LibreOffice route; `/forms/pdf/*` is the direct path.\r\n\r\n## CVE\r\n\r\nI am not requesting a CVE. Please treat this as a low-severity output sanitization issue and decide whether it warrants an advisory.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-mpvc-5c48-6c4r"
+    }
+  ]
+}

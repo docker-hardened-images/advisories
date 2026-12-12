@@ -1,0 +1,60 @@
+{
+  "modified": "2026-11-22T11:41:09Z",
+  "published": "2026-11-22T11:41:09Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-w3mr-8whx-jc49",
+  "details": "### Summary\n\nWith the non-default `--chromium-allow-file-access-from-files` enabled, a Web Worker created by a conversion page reads `file://` URLs that skip the per-request file gate. An unauthenticated client can read any file the service account can read, including **other concurrent conversions' uploaded files**, defeating the isolation that still applies to the page itself.\n\n### Details\n\n`--chromium-allow-file-access-from-files` lets a page read `file://` URLs; Gotenberg confines those to the request's working directory with `isAllowedFileSubResource` ([`pkg/modules/chromium/events.go:507`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/chromium/events.go#L507)), enforced in the page target's CDP Fetch interception (`fetch.Enable` at [`browser.go:490`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/chromium/browser.go#L490)/`:518`). A dedicated Worker is a separate CDP target: Chromium serves its `file://` loads without a page-session `Fetch.requestPaused` event, and Gotenberg never attaches Fetch to worker targets, so the gate and the default `^file:(?!//\\/tmp/).*` deny-list do not see them. Worker **HTTP** requests are intercepted, so this is specific to `file://`. **Fix:** auto-attach to worker targets and apply the same Fetch listener/prefixes, or disable workers for `file://` pages when the flag is set.\n\n### Proof of concept\n\nRun the image with `CHROMIUM_ALLOW_FILE_ACCESS_FROM_FILES=true` on an isolated network. Start victim conversion A (`index.html` + `marker.html` = `MARKER-A-SECRET-CONTENT`, `waitDelay=20s`). Attacker conversion B uploads an `index.html` whose blob `Worker` synchronously `XHR`s `file://\u003cown dir\u003e/` and each sibling's `marker.html`, then `postMessage`s it back; read B's output via the `extract-text` stage. Observed: the page's own `XHR` to `file:///etc/hostname` was blocked, while the worker returned the hostname and read A's upload (`STOLEN from \u003cA uuid\u003e: MARKER-A-SECRET-CONTENT`). `/proc/self/environ` read back empty.\n\n### Impact\n\nInformation disclosure across the request-to-request boundary. On a deployment with the flag enabled, any unauthenticated client can read other concurrent clients' uploaded documents and any file readable by the `gotenberg` user. Default deployments (flag off) are unaffected.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.29.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-w3mr-8whx-jc49"
+    }
+  ]
+}

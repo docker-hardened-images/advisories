@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-11T07:18:13Z",
+  "published": "2026-11-11T07:18:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-r6fp-5m9v-39f6",
+  "details": "## Summary\r\n\r\nTwo findings in gotenberg/gotenberg, both incomplete fixes of recent advisories, both verified live against the released image gotenberg/gotenberg:8.34.0.\r\n\r\nFinding 1: the sanitiser added for CVE-2026-44829 was applied to three of the four filename inputs, leaving the Gotenberg-Output-Filename header on filepath.Base, which by the sanitiser's own documented reasoning does not strip backslashes on Linux, so a path-traversal ZIP entry name is still reachable.\r\n\r\nFinding 2: the ReDoS budget added for CVE-2026-35458 caps a single match rather than a whole request, so the total regex time is multiplied without bound across headers and sub-resources.\r\n\r\n## Finding 1: the fourth filename input was not converted\r\n\r\nFix commit 93d0103 for CVE-2026-44829 / GHSA-hwc4-gmrw-5222 introduced sanitizeFilename and applied it at pkg/modules/api/context.go lines 366, 454 and 492. The fourth input, the Gotenberg-Output-Filename header, was left on plain filepath.Base at pkg/modules/api/middlewares.go line 155:\r\n\r\n```go\r\nfunc outputFilenameMiddleware() echo.MiddlewareFunc {          // line 149\r\n\treturn func(next echo.HandlerFunc) echo.HandlerFunc {\r\n\t\treturn func(c echo.Context) error {\r\n\t\t\tfilename := c.Request().Header.Get(\"Gotenberg-Output-Filename\")   // line 152\r\n\t\t\tif filename != \"\" {\r\n\t\t\t\tfilename = filepath.Base(filename)                            // line 155\r\n\t\t\t}\r\n```\r\n\r\nThe decisive evidence is the sanitiser's own documentation at context.go lines 687-688, which states that it strips path separators (including backslashes, which filepath.Base ignores on Linux) and control characters. The maintainers wrote this helper precisely because filepath.Base is insufficient on Linux, and then left one input using filepath.Base:\r\n\r\n```go\r\nfunc sanitizeFilename(name string) string {                    // line 692\r\n\tif i := strings.LastIndexAny(name, `/\\`); i \u003e= 0 {         // line 693, handles backslash\r\n\t\tname = name[i+1:]\r\n\t}\r\n\t// ...\r\n```\r\n\r\nVerified live against stock gotenberg/gotenberg:8.34.0, producing these ZIP entry names:\r\n\r\n```\r\n..\\..\\..\\..\\Windows\\System32\\evil_0.pdf     (raw hex 2e2e5c... confirmed on the wire)\r\nC:\\Windows\\Temp\\evil_0.pdf                  (rooted absolute, stronger than the parent CVE)\r\nevil_0.pdf                                  (control: the upload-filename input, on the patched path, is correctly sanitised)\r\n```\r\n\r\nThe rooted absolute form is worth calling out because it is strictly stronger than what the parent CVE produced. It is reachable on the three chromium convert routes with splitMode, and the Content-Disposition lane is universal. I also verified it in process through the real chain: outputFilenameMiddleware to newContext to OutputFilename to SplitPdfStub to BuildOutputFile.\r\n\r\nFix: call sanitizeFilename at middlewares.go line 155.\r\n\r\n## Finding 2: the ReDoS budget is per-match, not per-request\r\n\r\nThe fix for CVE-2026-35458 caps a single match at 5 seconds (routes.go around line 206), but events.go lines 129-147 runs one match per (paused sub-resource x header) with no shared budget and no context cancellation. The cap bounds one match while the number of matches is unbounded in two dimensions.\r\n\r\nVerified live: 12 headers against 5 sub-resources saturated 5 to 6 cores for roughly 45 seconds after the client had already received its 503. Both multipliers are unbounded in the default configuration, since --api-body-limit is unlimited by default. It survives --chromium-deny-private-ips by using public IP literals.\r\n\r\nFix: a single request-scoped budget with context cancellation, so the total regex time per request is bounded rather than the time per match.\r\n\r\n## Verification\r\n\r\nBoth findings were executed against the released 8.34.0 image, with the finding-1 control demonstrating the sanitiser working correctly on the patched path.\r\n\r\n## Adjacent, not audited\r\n\r\nThe flags --chromium-enable-environment-proxy and --libreoffice-enable-environment-proxy (commit a92a7fe, post-8.34.0) are new code in the same subsystem as the last several advisories, and they deliberately relax dial pinning. I did not audit that path, but it is worth a look on your side.\r\n\r\n## Dedup\r\n\r\nBoth findings are incomplete fixes: finding 1 against CVE-2026-44829 / GHSA-hwc4-gmrw-5222, finding 2 against CVE-2026-35458. I did not find an existing advisory covering either residual.\r\n\r\n## Tooling\r\n\r\nI used AI assistance while investigating. Both findings were reproduced against the released 8.34.0 image with controls, and I separately confirmed at HEAD that three call sites use sanitizeFilename while middlewares.go line 155 uses filepath.Base, and that the sanitiser's own doc comment gives the reason that matters.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.35.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-r6fp-5m9v-39f6"
+    }
+  ]
+}

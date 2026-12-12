@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-11T07:18:08Z",
+  "published": "2026-11-11T07:18:08Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5353-8cwj-gfcj",
+  "details": "## Summary\r\n\r\nWhen an operator sets a Chromium (or downloadFrom / webhook) allow-list together with `--chromium-deny-private-ips=true`, Gotenberg's `DecideOutbound` treats any `regexp2.MatchString` hit on the **full URL** as `{Bypass: true}` and skips the private/public IP-class checks. A typical pattern such as `^http://trusted\\.example\\.com` (start-anchored, not host-terminated) therefore matches suffix hosts like `http://trusted.example.com.evil.internal/` and userinfo URLs like `http://trusted.example.com@\u003cprivate-ip\u003e/`. Chromium then fetches the attacker-chosen host and returns the body in the PDF.\r\n\r\n## Affected\r\n\r\n- Product: Gotenberg (`github.com/gotenberg/gotenberg/v8`)\r\n- Version tested: **8.36.0**, tested on a local Docker container (`gotenberg/gotenberg:8.36.0`)\r\n\r\n## Impact\r\n\r\nAn unauthenticated caller (default Gotenberg API has no authentication) can make the container fetch hosts that only prefix-match the allow-list, including names the attacker points at RFC1918, loopback, or link-local metadata, and read the response back in the converted PDF. Direct use of the private IP is correctly refused; the prefix/suffix name is not.\r\n\r\n`downloadFrom` uses the Go HTTP client (not the Chromium pinning proxy), so the userinfo form also reaches the private host.\r\n\r\n## Steps to reproduce\r\n\r\nStart Gotenberg 8.36.0 with:\r\n\r\n```\r\n--chromium-allow-list '^http://trusted\\.example\\.com'\r\n--chromium-deny-private-ips=true\r\n--api-download-from-allow-list '^http://trusted\\.example\\.com'\r\n--api-download-from-deny-private-ips=true\r\n```\r\n\r\nResolve `trusted.example.com.evil.internal` to an internal HTTP service (attacker DNS, or container extra_hosts in a lab).\r\n\r\n**Control — private IP is refused:**\r\n\r\n```\r\nPOST /forms/chromium/convert/url\r\nurl=http://\u003cprivate-ip\u003e:8000/\r\n```\r\n\r\nObserved: HTTP 403 Forbidden.\r\n\r\n**Attack — suffix host matches the allow-list prefix:**\r\n\r\n```\r\nPOST /forms/chromium/convert/url\r\nurl=http://trusted.example.com.evil.internal:8000/\r\n```\r\n\r\nObserved on 8.36.0 (local Docker): HTTP 200 and a PDF of the internal page.\r\n\r\n**Related path (`downloadFrom`, Go client):**\r\n\r\n```\r\nPOST /forms/chromium/convert/html\r\ndownloadFrom=[{\"url\":\"http://trusted.example.com@\u003cprivate-ip\u003e:8000/file\"}]\r\n```\r\n\r\nThe Go client fetches the private host. The same URL without userinfo (`http://\u003cprivate-ip\u003e:8000/file`) is 403 and is never fetched.\r\n\r\nNotes that are **not** working bypasses against a caret-anchored pattern:\r\n\r\n- Query-string embedding (`http://\u003cprivate-ip\u003e/?q=http://trusted.example.com`) returns 403.\r\n- Chromium URL-userinfo is later blocked by the pinning proxy, which rebuilds the URL from `Host` (no userinfo).\r\n\r\n## Root cause\r\n\r\n`DecideOutbound` in `pkg/gotenberg/outbound.go` runs the operator allow-list with `regexp2.MatchString` against the normalized full URL. On a hit it returns `OutboundDecision{Bypass: true}` before host resolution, so `WithDenyPrivateIPs` / `WithDenyPublicIPs` never run. Consumers (Chromium pinning proxy, `downloadFrom`, webhook, LibreOffice proxy) then dial the attacker-chosen host.\r\n\r\nAllow-list match skipping the IP check is documented as intentional. Matching the whole URL string makes a hostname prefix or userinfo enough to trigger that bypass.\r\n\r\n## Suggested fix\r\n\r\n- Match allow-lists against scheme+host (or require a host terminator), not an unanchored-at-end match on the full URL.\r\n- Still apply IP-class checks after an allow-list hit instead of returning `{Bypass: true}`.\r\n- Reject URL userinfo before matching.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.37.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v8"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-5353-8cwj-gfcj"
+    }
+  ]
+}

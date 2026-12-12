@@ -1,0 +1,39 @@
+{
+  "modified": "2026-11-22T11:41:10Z",
+  "published": "2026-11-22T11:41:10Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-46q8-5hgc-jxxj",
+  "details": "### Summary\n\nThree request paths do work proportional to attacker-controlled input, in the shared Gotenberg process, without checking the request context. They run before or outside the Chromium/LibreOffice concurrency queues, so the `--*-max-concurrency` / queue limits do not bound them, and they ignore cancellation, so the work keeps consuming CPU or memory **after `--api-timeout` (and the hard timeout) has already answered the client**. All three are unauthenticated by default, and `--api-body-limit` is unset by default. A single small request can OOM the process or pin a CPU core for minutes, taking the instance down for every client. Availability only — no data is exposed.\n\n### Details\n\nThree independent issues; the fix for each is the same discipline: bound the work by input size, and check `ctx.Err()` in the loop.\r\n\r\n**Issue 1 — Page-range spec expands to `parts × pageCount`.** [`pkg/modules/pdf/helpers.go:164`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/pdf/helpers.go#L164) (`parsePages`), reached from the `pages` field of `/forms/pdf/form` and the `pages` / `sourcePages` / split `ranges` stage options. `parsePages` passes the client spec to `litho.ParsePageRanges`, which bounds each comma part by the page count but keeps duplicates and appends every part; a spec like `1-,1-,…` with K parts materializes `K × pageCount` integers, and nothing bounds the part count. Fix: compute an upper bound from the spec without expanding it and refuse with `400` above `max(pageCount, 1\u003c\u003c20)`; apply the same cap to the split-range sum.\r\n\r\n**Issue 2 — `/forms/pdf/form` field filter ignores cancellation.** [`pkg/modules/pdf/routes.go:445`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/pdf/routes.go#L445) (`readForm`). For each form field it runs `slices.Contains` over the duplicate-keeping selection, and the loop never checks `ctx`; a single-file read also takes no concurrency slot. The client controls F (field widgets in the PDF) and N (parts in `pages`). Fix: build a page-membership set once (`[]bool` over the page count) and check `ctx.Err()` in the loop.\r\n\r\n**Issue 3 — Quadratic filename de-duplication.** [`pkg/modules/api/context.go:1032`](https://github.com/gotenberg/gotenberg/blob/main/pkg/modules/api/context.go#L1032) (`uniqueFilename`), reached from `archives` extraction in `newContext`. On each collision it probes `name (2)`, `name (3)`, … restarting at 2 every time, so N same-named files cost O(N²). `--api-archive-max-entries` caps each archive, not the request; empty zip entries cost ~94 bytes; and `newContext` runs in `contextMiddleware`, outside `hardTimeoutMiddleware`, never checking `ctx`. Fix: amortized O(1) de-duplication with a per-request `map[string]int` of the next suffix, and `ctx.Err()` checks before each entry and archive.\n\n### Proof of concept\n\nEach issue reproduces with one unauthenticated request against a default deployment. The figures below come from calling the real functions on crafted inputs under tight CPU/memory limits (256 MiB, 0.5 CPU).\r\n\r\n- **Issue 1:** upload a 503 KB PDF of 5,000 distinct one-page objects to `/forms/pdf/form` with `pages=` `1-` repeated 1,000 times (2,999 bytes). `parsePages` selected 5,000,000 pages — 201 MB allocated; doubling the spec exceeded the 256 MiB container.\r\n- **Issue 2:** a 2-page PDF with F text-field widgets on page 2, `pages=` `1,` repeated N times. Cost scaled with `F × N`; at F=4000 / N=1,000,000 with a 300 ms deadline, `readForm` returned success 1.9 s **after** the deadline (6.2 s past a 500 ms deadline in another run).\r\n- **Issue 3:** POST several zip archives under the `archives` field, each full of same-named empty entries. Three archives × 2,000 entries (565 KB body) took 4.40 s against a 200 ms timeout — ~40× the distinct-name control — and returned after the deadline.\n\n### Impact\n\nUnauthenticated denial of service (availability only; no data exposure). Any client that can reach the PDF routes or any multipart route — with no authentication in the default configuration — can send one small request that consumes CPU or memory in the single process serving every conversion, past the configured request timeout and outside the concurrency limits. Repeated requests degrade or take down the instance for all users until the work finishes or the supervisor restarts the process.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.9.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-46q8-5hgc-jxxj"
+    }
+  ]
+}

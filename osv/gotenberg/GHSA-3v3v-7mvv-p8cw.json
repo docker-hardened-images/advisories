@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-01T18:33:29Z",
+  "published": "2026-12-01T18:33:29Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-3v3v-7mvv-p8cw",
+  "details": "### Summary\r\n\r\nGotenberg's LibreOffice outbound filters (`--libreoffice-deny-private-ips`, `--libreoffice-deny-list`, `--libreoffice-allow-list`) do not apply to a request that LibreOffice makes while validating the digital signature of an uploaded document. An unauthenticated caller of `POST /forms/libreoffice/convert` can make the Gotenberg container send HTTP requests to any host and port it can reach, including private addresses, and can add lines of their own to those requests.\r\n\r\n### Details\r\n\r\nWhen a document carries a digital signature, LibreOffice validates the signer certificate as it loads the file. If the certificate's issuer is not available, the certificate's Authority Information Access (caIssuers) URL is fetched to look for it. The certificate does not need to be valid or to chain to a trusted authority, and the conversion still succeeds and returns a PDF.\r\n\r\nThis request is not made through LibreOffice's regular network stack. It comes from the HTTP client built into the NSS library that LibreOffice uses for certificate validation, which ignores LibreOffice's proxy configuration and the `http_proxy` environment variable. Gotenberg routes LibreOffice's traffic to its filtering proxy through those two settings, so this request never reaches the filter.\r\n\r\nThe same client writes the path of the URL into the request line without rejecting carriage return or line feed characters. A certificate URL containing those characters produces a request with additional lines chosen by the uploader.\r\n\r\nWhat the uploader controls: the host name or IP address, the port, the path and query, and any lines appended after a line break.\r\n\r\nWhat the uploader does not control: the scheme (only `http://` URLs are fetched), the method (`GET`), and the response, which is not returned. Redirects are not followed. A space or tab ends the URL, so injected lines cannot contain them.\r\n\r\nEach document causes several identical requests (8 on 9.x, 4 on 8.38.1).\r\n\r\n### PoC\r\n\r\nA complete proof of concept has been shared privately with the maintainers. It is not included here because the underlying behaviour is in LibreOffice and NSS, which other software also uses and which remain unpatched at the time of writing. The steps below are enough to confirm the issue.\r\n\r\n1. Create an OpenDocument text file with a signature in `META-INF/documentsignatures.xml`. The signer certificate carries an Authority Information Access extension whose caIssuers URL points at a host that the outbound filter should refuse, for example a listener on a private address.\r\n2. Start Gotenberg with `LIBREOFFICE_DENY_PRIVATE_IPS=true` and send the file to `POST /forms/libreoffice/convert`.\r\n3. The listener receives `GET \u003cpath\u003e HTTP/1.0` from the Gotenberg container. An HTML upload that links a style sheet at the same address is blocked, as expected.\r\n\r\nWith line breaks in the URL path, the request received is of the form:\r\n\r\n```\r\nGET /a\r\nX-Injected:yes\r\nX-Pad: HTTP/1.0\r\nHost: internal-host:9999\r\n```\r\n\r\n### Impact\r\n\r\n- **Outbound filter bypass.** Requests reach private addresses with every `*-deny-private-ips` option enabled, with a LibreOffice deny list matching every URL, and with an allow list set.\r\n- **Internal network discovery.** The time a conversion takes reveals whether an internal address is in use, which allows hosts to be mapped without seeing any response.\r\n- **Commands to internal services that speak a line-based protocol.** Because lines can be injected, an unauthenticated Redis-compatible service reachable from the container accepts arbitrary commands: keys can be written, overwritten and deleted, and its contents can be sent to another host.\r\n- **Further impact depends on what the container can reach.** Where an application trusts data held in such a service, this can lead to code execution in that application. This was demonstrated in one widely used application's official Docker Compose deployment, which runs Gotenberg next to an unauthenticated Redis-compatible broker: a single uploaded document resulted in a command running in the application's container.\r\n\r\nLimits: with no such service reachable, the impact is blind `GET` requests and host discovery. Files cannot be read, and no code runs inside the Gotenberg container. Injected lines are not reliably accepted as headers by HTTP servers.\r\n\r\n### Affected versions and configurations\r\n\r\nTested on the official images of 9.11.0, 9.10.1 and 8.38.1.\r\n\r\n| Configuration | Request from an HTML document linking a style sheet | Request from a signed document |\r\n|---|---|---|\r\n| Default | Sent | Sent |\r\n| `LIBREOFFICE_DENY_LIST=.*` | Blocked | Sent |\r\n| All `*_DENY_PRIVATE_IPS=true` | Blocked | Sent |\r\n\r\nIn the default configuration LibreOffice is already allowed to reach private addresses, as documented. The ability to inject lines is new in that configuration as well: the request LibreOffice makes for a linked style sheet removes line breaks from the URL.\r\n\r\nDeployments that do not expose the LibreOffice routes (`LIBREOFFICE_DISABLE_ROUTES`) do not process documents with LibreOffice.\r\n\r\n### Workarounds\r\n\r\n- Restrict the network access of the Gotenberg container itself, so that it cannot reach internal services that do not require authentication.\r\n- Disable the LibreOffice routes if they are not needed.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "9.11.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-3v3v-7mvv-p8cw"
+    }
+  ]
+}
