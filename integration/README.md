@@ -7,11 +7,12 @@ security scanners with Docker Hardened Images (DHI). This page explains how the
 current production scanner model and the upcoming `/etc/os-release` `ID=dhi`
 model coexist during the migration.
 
-## Migration Status — November 23, 2026
+## Migration Status
 
-The first [**100 prioritized images**](first-100-images.md) will cut over to
-`ID=dhi` on **November 30, 2026**. We will continue migrating the catalog through
-**January 2027**.
+As of December 10, 2026, **319 of 814 in-scope image families** have moved to
+`ID=dhi` in their definitions, and builds have been verified for **315** of
+those families. The rollout covers Debian 13 and Alpine 3.24 image lines.
+We are targeting **January 2027** to complete the rollout.
 
 Published canary images are available now for integration testing:
 `dhi.io/osv-feed-canary:1-alpine3.24` and
