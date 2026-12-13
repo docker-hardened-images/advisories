@@ -1,7 +1,7 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-lmsq-4geg-sp7f-6igp",
-  "modified": "2026-12-12T13:39:00Z",
+  "modified": "2026-12-13T02:12:53Z",
   "published": "2026-11-11T22:00:56Z",
   "upstream": [
     "GHSA-5p52-q7pq-9fq2"
@@ -9,115 +9,6 @@
   "summary": "From 2.0.0 until 3.7.0, the rmcp OAuth client decided whether it may fetch an",
   "details": "From 2.0.0 until 3.7.0, the rmcp OAuth client decided whether it may fetch an\nauthorization server's metadata URL by inspecting only the host string. It\nrejected literal loopback, private and link-local IP addresses and known cloud\nmetadata hostnames, but it did not resolve other hostnames. A hostname that\nresolves to an internal address passed the check.\n\nA malicious MCP server can return protected-resource metadata that names an\nauthorization server whose hostname resolves to an internal address. The client\nthen sends GET requests to that address during discovery.\n\nThe same release fixes two related bypasses:\n\n- Bracketed IPv6 literals such as `http://[::1]:6379/` were not recognized as\n  internal, because the check kept the brackets from the URL host.\n- `token_endpoint` and `registration_endpoint` from authorization server\n  metadata were not checked at all, and token requests follow redirects. A\n  malicious authorization server could make the client send POST requests to\n  an internal address.\n\nThe impact is client-side SSRF. Responses are not returned to the attacker\ndirectly. Unauthenticated internal HTTP services are reachable. Cloud metadata\nendpoints that require headers or IMDSv2 are largely unaffected.\n\nThe flaw was corrected in 3.7.0. `AuthorizationManager::new` now builds its HTTP\nclient with a DNS resolver that applies the address policy to every resolved\naddress, and checks every IP-literal URL and followed redirect against the same\npolicy. Loopback and private addresses are allowed only when the MCP server's\nown URL names one of that class. Deployments that reach their authorization\nserver through a hostname that resolves to a private address should use\n`AuthorizationManager::new_allowing_private_addresses`.\n\nClients supplied through `new_with_oauth_http_client` are not covered by the\nresolved-address checks. Such clients must enforce their own outbound address\npolicy.",
   "affected": [
-    {
-      "package": {
-        "ecosystem": "Docker Hardened Images:Debian:13",
-        "name": "apollo-mcp-server-1",
-        "purl": "pkg:deb/dhi/apollo-mcp-server-1"
-      },
-      "ranges": [
-        {
-          "type": "ECOSYSTEM",
-          "events": [
-            {
-              "introduced": "1.20.0-1"
-            }
-          ]
-        }
-      ],
-      "versions": [
-        "1.20.0-1",
-        "1.20.0-10",
-        "1.20.0-11",
-        "1.20.0-12",
-        "1.20.0-13",
-        "1.20.0-14",
-        "1.20.0-15",
-        "1.20.0-16",
-        "1.20.0-17",
-        "1.20.0-18",
-        "1.20.0-2",
-        "1.20.0-3",
-        "1.20.0-4",
-        "1.20.0-6",
-        "1.20.0-7",
-        "1.20.0-8",
-        "1.20.0-9"
-      ],
-      "database_specific": {
-        "owner_kind": "HSP"
-      }
-    },
-    {
-      "package": {
-        "ecosystem": "Docker Hardened Images:Debian:13",
-        "name": "apollo-mcp-server-2",
-        "purl": "pkg:deb/dhi/apollo-mcp-server-2"
-      },
-      "ranges": [
-        {
-          "type": "ECOSYSTEM",
-          "events": [
-            {
-              "introduced": "2.0.0-0"
-            }
-          ]
-        }
-      ],
-      "versions": [
-        "2.0.0-0",
-        "2.0.0-1",
-        "2.1.0-0",
-        "2.1.0-1",
-        "2.1.0-2",
-        "2.1.0-4",
-        "2.1.0-5",
-        "2.1.0-6",
-        "2.2.1-0",
-        "2.2.1-1",
-        "2.2.1-2",
-        "2.2.1-3",
-        "2.2.1-4",
-        "2.2.1-5",
-        "2.3.0-0",
-        "2.3.0-1",
-        "2.3.0-2",
-        "2.3.1-0",
-        "2.3.1-1",
-        "2.4.0-0",
-        "2.4.0-1",
-        "2.4.0-2"
-      ],
-      "database_specific": {
-        "owner_kind": "HSP"
-      }
-    },
-    {
-      "package": {
-        "ecosystem": "Docker Hardened Images:Debian:13",
-        "name": "apollo-mcp-server",
-        "purl": "pkg:deb/dhi/apollo-mcp-server"
-      },
-      "ranges": [
-        {
-          "type": "ECOSYSTEM",
-          "events": [
-            {
-              "introduced": "1.17.0-0"
-            }
-          ]
-        }
-      ],
-      "versions": [
-        "1.17.0-0",
-        "1.18.0-0",
-        "1.19.0-0",
-        "1.20.0-0"
-      ],
-      "database_specific": {
-        "owner_kind": "HSP"
-      }
-    },
     {
       "package": {
         "ecosystem": "Docker Hardened Images:Debian:13",
