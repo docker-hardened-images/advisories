@@ -56,8 +56,11 @@ upstream advisory coverage.
 6. If you scan derived images, review the shared
    [base-discovery procedure](../derived-image-base-discovery.md) and try the
    [derived-image routing example](examples/e2e-alpine-layer-package-namespace/README.md)
-7. Validate using the [Validation harness](validation/README.md)
-8. Verify fetched artifacts as described in
+7. If you scan offline or in airgapped environments (tarballs, mirrors without
+   OCI referrers, or customizations), review
+   [Offline scanning](docs/offline-scanning.md)
+8. Validate using the [Validation harness](validation/README.md)
+9. Verify fetched artifacts as described in
    [Verifying published artifacts](docs/artifact-verification.md)
 
 ## Model Summary
@@ -190,6 +193,7 @@ integration/upcoming-id-dhi/validation/run-fixture-suite.sh
 - **Package identity and versioning**:
   [docs/package-identity-and-versioning.md](docs/package-identity-and-versioning.md)
 - **Advisory routing**: [docs/advisory-routing.md](docs/advisory-routing.md)
+- **Offline scanning**: [docs/offline-scanning.md](docs/offline-scanning.md)
 - **VEX context**: [docs/vex-context.md](docs/vex-context.md)
 - **Decision trees**: [docs/decision-trees.md](docs/decision-trees.md)
 - **Coverage matrix**: [docs/scenarios.md](docs/scenarios.md)
