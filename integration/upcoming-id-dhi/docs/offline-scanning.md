@@ -101,6 +101,12 @@ to `k`) and parse the native OS package database twice:
    - Debian: `/var/lib/dpkg/status` (fall back to `/var/lib/dpkg/status.d/*` only if `/var/lib/dpkg/status` is absent)
 2. **Final image DB (`0..N-1`):**
    - Same authoritative DB path in the final squashed rootfs.
+3. **Filter Debian records to installed packages before diffing:**
+   - When parsing `/var/lib/dpkg/status`, include only installed packages (for
+     example, stanzas with `Status: install ok installed`). `apt remove`
+     (without `--purge`) can leave a `Status: deinstall ok config-files`
+     stanza in `/var/lib/dpkg/status`; failing to filter out non-installed
+     states makes removed packages appear still installed.
 
 *(Alternative: if a scanner tracks per-file layer attribution, a package whose
 owned files all reside in layers `0..k` and whose `(name, version)` matches the
@@ -114,9 +120,9 @@ prefix DB (`0..k`):
 
 | Condition | Origin classification | Advisory routing |
 | --- | --- | --- |
-| Exact `(type, name, version)` present in `0..k` and unchanged in `0..N-1` | **DHI-owned OS package** | Keep `pkg:(apk\|deb)/dhi/...`; match binary and associated source/origin identity against `Docker Hardened Images:<Lineage>:<VERSION_ID>` OSV (native APK or dpkg comparator). Do **not** fall back to upstream OS feeds. |
-| Added in `k+1..N-1`, or version changed (upgraded/downgraded) in `k+1..N-1` | **Customer-layer OS package** | Normalize namespace `dhi` to `ID_LIKE` (`alpine` or `debian`) and `distro=dhi-<release>` to `distro=<ID_LIKE>-<release>` for this binary and its derived source/origin identity; match against upstream Alpine/Debian OSV. |
-| Present in `0..k`, absent from `0..N-1` (removed by customer, e.g. `apk del`) | **Removed** | Skip (not installed in final image; avoids ghost CVEs). |
+| Exact `(type, name, version)` present in `0..k` and unchanged in `0..N-1`, with no file or layer evidence that the package was replaced in `k+1..N-1` | **DHI-owned OS package** | Keep `pkg:(apk\|deb)/dhi/...`; match binary and associated source/origin identity against `Docker Hardened Images:<Lineage>:<VERSION_ID>` OSV (native APK or dpkg comparator). Do **not** fall back to upstream OS feeds. |
+| Added in `k+1..N-1`, version changed (upgraded/downgraded) in `k+1..N-1`, or file/layer evidence shows the package was replaced in `k+1..N-1` (even if name and version match `0..k`) | **Customer-layer OS package** | Normalize namespace `dhi` to `ID_LIKE` (`alpine` or `debian`) and `distro=dhi-<release>` to `distro=<ID_LIKE>-<release>` for this binary and its derived source/origin identity; match against upstream Alpine/Debian OSV. |
+| Present in `0..k`, absent from installed packages in `0..N-1` (removed by customer, e.g. `apk del` or `apt remove` leaving only a `config-files` stanza) | **Removed** | Skip (not installed in final image; avoids ghost CVEs). |
 | Non-OS language/application package (Go, PyPI, npm, Maven, Cargo, etc.) | **Language ecosystem** | Route to standard language ecosystem feeds regardless of whether the file sits in `0..k` or `k+1..N-1`. |
 
 #### Upgrading or Replacing a Base Package in a Customer Layer
@@ -131,15 +137,17 @@ in the DHI base (`0..k`):
   not resurrect the replaced DHI version.)*
 - **Upgrading from `dhi.io` inside a Dockerfile (`apt-get upgrade` / `apk upgrade`):**
   A newer DHI package installed in `k+1..N-1` also has a changed version and
-  fails open to `ID_LIKE` upstream OSV. That never hides a CVE (at worst it
-  loses DHI-specific backport credit on that package). Prefer updating the DHI
-  base image or using a DHI customization so upgraded DHI packages stay inside
-  `0..k`.
-- **Same-version reinstall:** On Debian, DHI-patched packages carry `+dhiN`
-  suffixes so upstream versions do not collide. On Alpine, if a customer forces a
-  same-version reinstall (`pkgver-rN`) from a non-DHI repo with different file
-  contents, comparing file hashes (`Z:` in `/lib/apk/db/installed`) or owned
-  file layers detects the mutation.
+  routes to `ID_LIKE` upstream OSV. Upstream coverage may differ from DHI
+  coverage — for example, the upstream feed may not carry a matching advisory
+  for a DHI-packaged name or version, or may not reflect DHI-specific
+  backports. Prefer updating the DHI base image or using a DHI customization so
+  upgraded DHI packages stay inside `0..k`.
+- **Same-version reinstall:** If file or layer evidence (for example, modified
+  owned files in `k+1..N-1` or changed file digests such as `Z:` in
+  `/lib/apk/db/installed`) shows a package was replaced in `k+1..N-1`, treat it
+  as modified and route it to `ID_LIKE` even when its name and version match
+  `0..k`. On Debian, DHI-patched packages carry `+dhiN` suffixes so upstream
+  versions normally differ in version string as well.
 
 ---
 
@@ -282,16 +290,19 @@ ancestry — not on whether `COPY --from` is used:
 
 ## What Is Trusted vs. What Is Verified
 
-Offline scanning trades online registry lookups for offline intake controls.
-Scanners and security teams should be explicit about which properties are
-**trusted** vs. **verified**:
+The plain offline workflow assumes scanned images entered the environment
+through a **trusted mirror or intake process** (for example, a controlled
+mirroring pipeline or CI admission gate that admits genuine DHI base and
+customization images). Without online registry lookups or mirrored signatures,
+scanners and security teams should be explicit about which properties are
+**trusted**, **consistency-checked**, or **cryptographically verified**:
 
 | Claim | Plain Offline (tarball / unsigned mirror) | Signed Offline (mirrored Cosign `.sig` + pinned OpenPGP feed keys) |
 | --- | --- | --- |
-| **Image authorship** ("Docker built this base or customization") | **TRUSTED** via offline intake controls (mirrors or CI only admit genuine DHI images). `/etc/os-release` and labels are plaintext and forgeable inside an untrusted tarball. | **VERIFIED** for official bases and customizations by verifying mirrored Cosign `.sig` against Docker's pinned public key at import or scan time. |
-| **OS identity** (`ID=dhi`, `ID_LIKE`, `VERSION_ID`) | **TRUSTED** from `/etc/os-release`. | **VERIFIED** inside signed base or customization layers (`0..k`). |
-| **Layer boundary** (`0..k` vs `k+1..N-1`) | **INTEGRITY VERIFIED:** `ChainID(diff_ids[0..k]) == com.docker.dhi.chain-id` mathematically verifies that layers `0..k` were not modified after the label was stamped. | **AUTHORSHIP + INTEGRITY VERIFIED** when `chain-id` matches a verified base in the offline mirror. |
-| **OS package inventory** | **DIFF VERIFIED** between prefix DB (`0..k`) and final DB (`0..N-1`). | **VERIFIED** for `0..k` (sealed in signed layers) + **DIFF VERIFIED** for `k+1..N-1`. |
+| **Image authorship** ("Docker built this base or customization") | **TRUSTED** via a trusted mirror or intake process. `/etc/os-release` and labels are plaintext and forgeable inside an untrusted tarball. | **VERIFIED** for official bases and customizations by verifying mirrored Cosign `.sig` against Docker's pinned public key at import or scan time. |
+| **OS identity** (`ID=dhi`, `ID_LIKE`, `VERSION_ID`) | **TRUSTED** from `/etc/os-release` under the intake assumption. | **VERIFIED** inside signed base or customization layers (`0..k`). |
+| **Layer boundary** (`0..k` vs `k+1..N-1`) | **SELF-CONSISTENT (NOT AUTHORSHIP PROOF):** `ChainID(diff_ids[0..k]) == com.docker.dhi.chain-id` shows that the image's label and layer sequence agree, because both come from the image being scanned. It does not prove Docker built layers `0..k`; authorship relies on the trusted mirror or intake process. | **AUTHORSHIP + BOUNDARY VERIFIED** when layers `0..k` and `chain-id` match a Cosign-verified base or customization in the offline mirror. |
+| **OS package inventory** | **PREFIX-DIFFED** between installed packages in prefix DB (`0..k`) and final DB (`0..N-1`), plus any file/layer replacement evidence. | **VERIFIED** for `0..k` (sealed in signed layers) + **PREFIX-DIFFED** for `k+1..N-1`. |
 | **Customer-attached OCI artifacts** in customizations | **NOT DHI-OWNED:** always scanned against standard language ecosystem feeds. | **CUSTOMER-AUTHORED:** DHI signature on customization covers the build, not third-party application vulnerability triage. |
 | **Offline DHI OSV/VEX feeds** | **TRUSTED MIRROR** (freshness depends on sync cadence). | **CRYPTOGRAPHICALLY VERIFIED** via pinned Ed25519 OpenPGP commit signature or `.sha256` + `.sha256.asc` sidecars ([Verifying published artifacts](artifact-verification.md)). |
 
