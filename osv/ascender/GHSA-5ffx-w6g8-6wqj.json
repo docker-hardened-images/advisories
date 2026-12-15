@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-14T14:02:02Z",
+  "published": "2026-12-14T14:02:02Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5ffx-w6g8-6wqj",
+  "details": "### Summary\r\n\r\nmmanon, the IP address anonymization module, can read and write past a heap\r\nbuffer when the message text it receives is shorter than the message length\r\nrsyslog records for it. This happens in a ruleset whose first parser is the\r\ncontrib parser pmdb2diag and that is fed by a network input or the local log\r\nsocket: pmdb2diag accepted messages without setting where the message text\r\nstarts. A log sender without any account can then crash\r\nrsyslogd, make it write unrelated heap memory into the logs, and the affected\r\nmessages are not anonymized.\r\n\r\n### Impact\r\n\r\nA sender who can deliver log lines to an affected ruleset can:\r\n\r\n- stop rsyslogd: on builds with `_FORTIFY_SOURCE=3` (common distribution\r\n  default) glibc detects the write and aborts the daemon; logging stops until\r\n  it is restarted;\r\n- on other builds, have rsyslogd copy heap memory of the processing thread\r\n  (allocator data and text of other messages being processed) into the\r\n  message, which is then written to the configured outputs;\r\n- change address-looking text in other messages that are being processed at\r\n  the same time;\r\n- defeat anonymization: the affected messages leave rsyslog with the original\r\n  IP addresses.\r\n\r\nSeverity: Moderate. The attacker needs no credentials, but the configuration\r\nis not the default and needs mmanon plus one of the setups described below.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** denial of service of the logging daemon by a remote,\r\n  unauthenticated sender, and disclosure of heap memory into log files or\r\n  forwarding targets readable by others.\r\n- **Checked and ruled out:** the out-of-bounds write only replaces text that\r\n  looks like an IP address with its anonymized form; we saw no overwrite of\r\n  pointers or allocator metadata and see no path to code execution.\r\n- **Not checked:** platforms other than Linux/glibc; whether disclosed memory can\r\n  contain data from other rulesets or configuration secrets (not shown).\r\n\r\n### Who is affected\r\n\r\n**Most installations are not affected.** All of the conditions below must\r\nhold at the same time. If any one of them is missing, the system is not\r\naffected.\r\n\r\n- **Default configuration:** not affected. mmanon is not loaded by default,\r\n  and pmdb2diag is a contrib module that is not built by default and that, as\r\n  far as we know, no distribution package ships.\r\n\r\n**Conditions:** affected only if ALL of the following hold:\r\n\r\n1. rsyslog was built with `--enable-pmdb2diag` and the module is loaded;\r\n2. pmdb2diag is the **first** parser of a ruleset (usually its only one).\r\n   If a standard parser such as `rsyslog.rfc3164` comes before it, that\r\n   parser handles the messages and the ruleset is not affected;\r\n3. that ruleset receives messages from a **network input** (imtcp, imptcp,\r\n   imudp, imrelp) or from the local log socket (imuxsock). The setup shown in\r\n   the pmdb2diag documentation, **pmdb2diag behind imfile, is not affected by\r\n   this case**, because imfile sets the message offset itself;\r\n4. **mmanon** runs in that ruleset (without mmanon, the only effect is a\r\n   `%msg%` value that starts one byte too early; no write outside a buffer);\r\n5. the attacker can send lines to that input.\r\n\r\n- **Settings that do NOT protect:**\r\n  - TLS or authentication on the input does not help against a sender that is\r\n    allowed to connect: the problem is in message processing.\r\n  - mmanon options (mode, bits, IPv4/IPv6 selection) do not help: the copy is\r\n    made before any option is applied.\r\n  - `parser.escapeControlCharactersOnReceive` does not help: the problem is\r\n    the missing message offset, not the message content.\r\n- **Not affected:** installations without mmanon are not exposed to the\r\n  out-of-bounds write or the heap disclosure; installations that do not use\r\n  pmdb2diag are not affected.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **Remove mmanon from affected rulesets, or move it to a ruleset without\r\n  pmdb2diag.**\r\n  *Why it works:* the out-of-bounds write and the heap copy happen inside mmanon.\r\n  *Limit:* addresses are then no longer anonymized; with pmdb2diag behind a\r\n  network input the `%msg%` property is still shifted by one byte.\r\n  *Checked:* tested by us.\r\n- **Use pmdb2diag only behind imfile, as documented.**\r\n  *Why it works:* imfile sets the message offset itself, so the problem cannot occur.\r\n  *Limit:* none for this issue.\r\n  *Checked:* tested by us.\r\n- **Restrict who can send to the affected input (firewall, permitted peers).**\r\n  *Why it works:* fewer parties can deliver lines.\r\n  *Limit:* every allowed sender can still trigger the issue.\r\n  *Checked:* not tested.\r\n\r\n### Patches\r\n\r\nFixed in rsyslog 8.2612.13 (daily stable of 2026-12-13), the first build\r\nthat contains the fix (rsyslog/rsyslog#8231, merged 2026-12-12). Scheduled\r\nstable releases taken from that daily or later contain it as well.\r\nAffected: 8.1904.0 up to and including 8.2612.12.\r\n\r\n### References / Credits\r\n\r\n- Fix: https://github.com/rsyslog/rsyslog/pull/8231\r\n\r\nFound independently by:\r\n- Rainer Gerhards of Adiscon using Claude Code (Claude Fable 5.1, Claude\r\n  Opus 4.8), internal audit, 2026-11-09\r\n- Anthropic (Claude OSS Scan, ANT-2026-NITHVSQK), 2026-11-23\r\n- xingmuse, reported 2026-12-08 (found by fuzzing and source review;\r\n  reproduction and write-up with omp (Oh My Pi), GLM-5.4)\r\n\r\nCVE: to be assigned later.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.1904.0"
+            },
+            {
+              "fixed": "8.2612.13"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.1904.0"
+            },
+            {
+              "fixed": "8.2612.13"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-5ffx-w6g8-6wqj"
+    }
+  ]
+}
