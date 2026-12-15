@@ -1,13 +1,19 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-zkdf-iso5-oh6e-qdla",
-  "modified": "2026-12-11T07:30:03Z",
+  "modified": "2026-12-15T05:51:15Z",
   "published": "2026-12-09T13:23:08Z",
   "upstream": [
     "CVE-2026-125944"
   ],
   "summary": "## Impact",
   "details": "## Impact\n\nA user on a monitored primary or replica whose ACL allows nothing more\nthan `PUBLISH` to the `__sentinel__:hello` channel can publish a hello\nmessage that carries a higher configuration epoch and an attacker-chosen\naddress for the primary. Every Sentinel watching that instance switches\nits idea of the primary to that address, persists the change, and sends\nthe configured primary password (`auth-pass`) to it in plaintext.\n\nThis issue affects all supported versions.\n\n## Details\n\n`sentinelProcessHelloMessage()` in `src/sentinel.c` trusts the\nconfiguration epoch carried in the hello payload. When the payload's epoch\nis higher than the known one and the address differs, Sentinel calls\n`sentinelResetPrimaryAndChangeAddress()` with no check of where the message\ncame from beyond the channel it arrived on. Sentinel then authenticates to\nthe new address with the stored `auth-pass`.\n\n## Mitigation\n\nUse Valkey channel ACLs to deny `PUBLISH` to `__sentinel__:hello` for\nevery user other than the Sentinels themselves (`resetchannels` plus an\nexplicit `&__sentinel__:hello` grant for the Sentinel user). Run the\nSentinel-to-instance links over TLS.\n\n## Credits\n\nThe defect was reported by Opensec Intelligence (security@opensec.in).",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+    }
+  ],
   "affected": [
     {
       "package": {
@@ -190,6 +196,30 @@
     {
       "type": "ADVISORY",
       "url": "https://security-tracker.debian.org/tracker/CVE-2026-125944"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125944"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://access.redhat.com/security/cve/CVE-2026-125944"
+    },
+    {
+      "type": "FIX",
+      "url": "https://www.cve.org/CVERecord?id=CVE-2026-125944"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/valkey-io/valkey/pull/5826"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://ubuntu.com/security/CVE-2026-125944"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "http://people.ubuntu.com/~ubuntu-security/cve/CVE-2026-125944"
     }
   ]
 }
