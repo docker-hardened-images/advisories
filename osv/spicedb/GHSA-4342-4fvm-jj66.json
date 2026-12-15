@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-14T15:49:11Z",
+  "published": "2026-12-14T15:49:10Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4342-4fvm-jj66",
+  "details": "### Summary\r\n\r\nSpiceDB can return the wrong answer for `CheckPermission`, `CheckBulkPermissions` and `LookupResources` when a schema contains a permission that subtracts a parenthesized expression, such as `a - (b + c)`, and the same definition contains another permission built from the same relations, such as `a \u0026 (b + c)`.\r\n\r\nThe two permissions are assigned the same canonical cache key, so the dispatch cache serves the result computed for one of them as the result for the other. Depending on which permission is checked first, a subject is **granted a permission it does not have**, or denied a permission it does have.\r\n\r\nThe dispatch cache is enabled by default. No special privileges are needed beyond the ability to call the permissions API; the affected schema shape is what makes a deployment vulnerable.\r\n\r\n### Details\r\n\r\n### Root cause\r\n\r\nWhen a schema is written, SpiceDB computes a *canonical cache key* for every permission, so that permissions that are logically equivalent can share cached check results. The key is the hash of a Binary Decision Diagram (BDD) built from the permission's expression, in `internal/namespace/canonicalization.go` (`convertRewriteToBdd` / `convertToBdd`).\r\n\r\nFor an exclusion, every operand after the first must be negated. The builder negates an operand that is a plain relation, permission or arrow, but appends an operand that is a nested expression without negating it.\r\n\r\nAs a result, the key is computed for a different expression than the one the permission evaluates:\r\n\r\n| Permission as written | Meaning | Expression the key was computed for | Collides with |\r\n|---|---|---|---|\r\n| `a - (b + c)` | a AND NOT (b OR c) | a AND (b OR c) | `a \u0026 (b + c)` |\r\n| `a - (b - c)` | a AND (NOT b OR c) | a AND b AND NOT c | `(a \u0026 b) - c`, `a \u0026 (b - c)` |\r\n| `a - (b \u0026 c)` | a AND (NOT b OR NOT c) | a AND b AND c | `a \u0026 b \u0026 c`, `a \u0026 (b \u0026 c)` |\r\n\r\nOnly the cache key is wrong. Evaluation of each permission is correct, which is why every answer is correct when the cache is not involved.\r\n\r\n### Conditions\r\n\r\nAll of the following must hold:\r\n\r\n1. A definition has a permission with an exclusion whose subtracted operand is a parenthesized expression: `x - (...)`. Subtracting a relation, a named permission or an arrow (`x - y`, `x - y-\u003ez`, `x - y - z`) is not affected.\r\n2. The same definition has another permission whose expression equals the mis-encoded one (see the table). Aliases and reordered operands count, since keys are canonical.\r\n3. The dispatch cache is enabled (`--dispatch-cache-enabled`, default `true`) or, on a dispatch cluster, the cluster dispatch cache (`--dispatch-cluster-cache-enabled`, default `true`).\r\n4. Both permissions are checked for the same resource and subject at the same revision, while the first result is still cached. The canonical key is only used when the resource type and subject type differ, which is the usual case (for example `document` and `user`).\r\n\r\nThe check does not have to be made directly. A check of any permission that reaches one of the colliding permissions, for example through an arrow from another definition, reads and writes the same cache entries.\r\n\r\n### Proof of concept\r\n\r\n\r\nSchema:\r\n\r\n```zed\r\ndefinition user {}\r\n\r\ndefinition doc {\r\n    relation rel_a: user\r\n    relation rel_b: user\r\n    relation rel_c: user\r\n\r\n    permission p_exc_exc   = rel_a - (rel_b - rel_c)\r\n    permission p_int_exc   = (rel_a \u0026 rel_b) - rel_c\r\n    permission p_int_exc2  = rel_a \u0026 (rel_b - rel_c)\r\n\r\n    permission p_exc_union = rel_a - (rel_b + rel_c)\r\n    permission p_int_union = rel_a \u0026 (rel_b + rel_c)\r\n}\r\n```\r\n\r\nSteps, against a default single node:\r\n\r\n```sh\r\nspicedb serve --datastore-engine memory --grpc-preshared-key k\r\n\r\nexport ZED=\"zed --endpoint localhost:50051 --token k --insecure\"\r\n$ZED schema write schema.zed\r\n\r\n# alice is only in rel_a\r\n$ZED relationship create doc:d1 rel_a user:alice\r\n$ZED relationship create doc:d2 rel_a user:alice\r\n\r\n# Expected: true, then false\r\n$ZED permission check doc:d1 p_exc_union user:alice --consistency-full   # true  (correct)\r\n$ZED permission check doc:d1 p_int_union user:alice --consistency-full   # true  (WRONG: granted)\r\n\r\n# Reverse order on a fresh resource. Expected: false, then true\r\n$ZED permission check doc:d2 p_int_union user:alice --consistency-full   # false (correct)\r\n$ZED permission check doc:d2 p_exc_union user:alice --consistency-full   # false (WRONG: denied)\r\n```\r\n\r\nResults observed on `385fa3af6`, with `user:alice` only in `rel_a`:\r\n\r\n| Checks, in order | Expected | Cache enabled (default) | `--dispatch-cache-enabled=false` |\r\n|---|---|---|---|\r\n| `p_exc_union`, `p_int_union` | true, false | true, **true** | true, false |\r\n| `p_int_union`, `p_exc_union` | false, true | false, **false** | false, true |\r\n| `p_exc_exc`, `p_int_exc`, `p_int_exc2` | true, false, false | true, **true**, **true** | true, false, false |\r\n| `p_int_exc`, `p_exc_exc` | false, true | false, **false** | false, true |\r\n\r\n`LookupResources` is affected in the same way: with the cache enabled it omitted resources the subject can access and returned resources the subject cannot access, for the same permission pairs.\r\n\r\n### Impact\r\n\r\n- **Confidentiality / integrity:** a subject can be granted a permission it does not hold. In the common \"allowed unless blocked\" shape, `readers - (blocked + suspended)` next to `readers \u0026 (blocked + suspended)`, a check of the first poisons the second and the other way round, so a blocked subject can be reported as allowed.\r\n- **Availability:** a subject can be denied a permission it holds.\r\n- The wrong answer is returned even with `fully_consistent`, as the cached entry is for the requested revision. It lasts until the entry expires or the revision changes.\r\n- An attacker cannot choose the schema, but with knowledge of it can order two ordinary API calls to obtain the wrong result. It can equally happen without intent, through normal traffic.\r\n- Deployments whose schemas never subtract a parenthesized expression, or have no second permission matching the table above, are not affected.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "spicedb",
+        "purl": "pkg:dhi/spicedb"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.57.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/authzed/spicedb"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/authzed/spicedb/security/advisories/GHSA-4342-4fvm-jj66"
+    }
+  ]
+}

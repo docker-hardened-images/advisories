@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-14T16:04:36Z",
+  "published": "2026-12-14T16:04:36Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6qhq-x5q6-h5cm",
+  "details": "### Summary\r\n\r\nWhen a permission unions two wildcards and one of them is caveated, `LookupSubjects`\r\ndrops the *other* wildcard's exclusion set and returns an unconditional `*` with no\r\nexclusions. A subject that is explicitly excluded is therefore enumerated as authorized.\r\n`CheckPermission` on the identical data returns `NO_PERMISSION`, so the two APIs\r\ndisagree and `LookupSubjects` is the fail-open side.\r\n\r\n### Reproduction\r\n\r\n```zed\r\ndefinition user {}\r\n\r\ncaveat onlyif(flag bool) {\r\n  flag\r\n}\r\n\r\ndefinition doc {\r\n  relation viewer: user:*\r\n  relation banned: user\r\n  relation shared: user:* with onlyif\r\n\r\n  permission restricted = viewer - banned\r\n  permission view = restricted + shared\r\n}\r\n```\r\n\r\n```\r\ndoc:1#viewer@user:*\r\ndoc:1#banned@user:tom\r\ndoc:1#shared@user:*[onlyif]\r\n```\r\n\r\nWith `context = {\"flag\": false}` (so `shared` contributes nothing), `view` is exactly\r\n`* - tom`:\r\n\r\n```\r\nCONTROL  CheckPermission(doc:1#view@user:tom)  -\u003e PERMISSIONSHIP_NO_PERMISSION   (correct)\r\nCONTROL  CheckPermission(doc:1#view@user:ann)  -\u003e PERMISSIONSHIP_HAS_PERMISSION  (correct)\r\n         LookupSubjects(doc:1, view, user)     -\u003e subject \"*\", excludedSubjectIds: []\r\n         expected                              -\u003e subject \"*\", excludedSubjectIds: [\"tom\"]\r\n```\r\n\r\nPositive control: with `{\"flag\": true}`, `shared` legitimately grants everyone, tom\r\nreally does have `view`, and both APIs agree on `HAS_PERMISSION` — so the divergence is\r\nspecific to the caveat-false case, not an artifact of the fixture.\r\n\r\n### Root cause\r\n\r\n`unionWildcardWithWildcard` (`internal/datasets/basesubjectset.go:319`) computes the union\r\nin two independent steps, and its own comment states the assumption that breaks:\r\n\r\n```go\r\n// Exclusion sets are intersected because if an exclusion is missing from one wildcard\r\n// but not the other, the missing element will be, by definition, in that other wildcard.\r\n//\t{*}[c1] + {*} =\u003e {*}\r\n```\r\n\r\nThat holds only when the other wildcard is **unconditionally** present. With\r\n`existing = {* - tom}` (uncaveated) and `adding = {*}[onlyif]` (caveated):\r\n\r\n1. `ShortcircuitedOr(nil, onlyif)` returns `nil` — \"if one of the expressions is nil, the\r\n   entire expression is short-circuited\" (`internal/caveats/builder.go`) — so the union\r\n   wildcard becomes **unconditional**.\r\n2. The exclusion sets are intersected: `{tom} ∩ {} = {}` — tom's exclusion is **dropped**.\r\n\r\nCorrect membership for a subject `s` excluded from A but not B is\r\n`(A.caveat \u0026\u0026 !A.excl(s)) || B.caveat`. The code yields `A.caveat || B.caveat` with no\r\nexclusion — strictly weaker, i.e. fail-open. Here that degenerates to a bare `{*}`.\r\n\r\nThe intersection twin (`intersectWildcardWithWildcard`, same file) handles this correctly.\r\nThe experimental query-plan engine was hardened for exactly this interaction in\r\n`pkg/query/intersection.go`, but only for intersection — the stable engine's union path\r\nwas not.\r\n\r\n### Impact\r\n\r\nAny application that uses `LookupSubjects` to enumerate who may access a resource — to\r\nbuild an ACL/share list, populate a UI, or fan out notifications — will include subjects\r\nthat are explicitly banned, and that `CheckPermission` correctly denies.\r\n\r\n**Severity note:** I've proposed High because it is a fail-open wrong answer on a\r\npublic API, but the practical severity depends on whether a deployment uses\r\n`LookupSubjects` for enforcement or only for display. GHSA-7p8f-8hjm-wm92 (the same\r\nwildcards-in-exclusions class) was rated High. Please rate as you see fit.\r\n\r\n### Suggested fix\r\n\r\nWhen unioning two wildcards, condition each surviving/dropped exclusion on the *other*\r\nwildcard's caveat expression rather than intersecting the exclusion sets unconditionally.\r\nAn exclusion may only be discarded when the other wildcard is unconditionally present\r\n(its caveat expression is nil *because it is genuinely unconditional*, not because\r\n`ShortcircuitedOr` collapsed it).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "spicedb",
+        "purl": "pkg:dhi/spicedb"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.57.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/authzed/spicedb"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/authzed/spicedb/security/advisories/GHSA-6qhq-x5q6-h5cm"
+    }
+  ]
+}
