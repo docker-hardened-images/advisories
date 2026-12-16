@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-16T05:28:51Z",
+  "published": "2026-12-16T05:28:51Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5hv6-p8wr-f288",
+  "details": "AMQP 1.0 SQL-type message filters evaluate arithmetic over message properties at delivery time, inside the consumer's own session process. `rabbit_amqp_filter_sql:arithmetic/3` guards operand types and the zero divisor, but not IEEE-double magnitude: `1.7976931348623157e308 * 2` raises `error:badarith`. The raise happens in the victim's session, and the session's `queue_event` catch intercepts only `exit:#'v1_0.error'{}`, so the `badarith` escapes, crashes the session gen_server, and the reader closes the victim's entire connection - every session, every link, filtered or not.\r\n\r\nOne write-only publish is enough. The attacker sets an application property to a magnitude that overflows only when the victim's filter does arithmetic on it; the victim's own filter text supplies the operation. Lanes executed: AMQP 1.0 publisher with write on the target stream; AMQP 0-9-1 publisher with a typed `double`/`long` header published to `amq.default` (write on `amq.default` is what a default-install ordinary user has), which kills AMQP 1.0 consumers cross-protocol; and the raw stream protocol (plugin-gated). All four float-capable arms (`+`, `-`, `*`, `/`) kill end to end; `/` kills through a `5e-324` subnormal denominator that passes the `Right /= 0` zero-divisor guard, and through bignum conversion.\r\n\r\nThe poison message is durable stream data, so this is a parked kill rather than a one-shot disconnect: every later victim re-attach at an offset at or below the poison dies (6/6 attach cycles, zero further attacker action), and the poison survives a data-dir-preserving broker restart. Recovery needs operator knowledge - attach past the poison offset, use a non-arithmetic filter, or wait for stream retention to expire the record. One poison record inside an uncompressed osiris sub-batch also discards delivery of the whole batch, including the benign records ordered before it.\r\n\r\nDeliberately NOT claimed: non-finite wire doubles do not crash the parser (they survive via the `as_is` fallback and map to the `undefined` arm); the sibling arms (`%`, `compare/3`, unary minus, `IN`/`LIKE`, ill-typed operands) raise nothing - the type guards from `8deb87b584` hold; there is no term-to-code sink in the filter lexer/parser/evaluator (the single `apply/2` is yecc-internal); the crash-path leak is log-file-local only (victim identity, filter text, attacker operands - no message bodies, nothing on the wire). Blast radius is bounded to the connection carrying the evaluating session: an independent connection receives the same poison intact (filterless) and the node stays healthy. Multi-node extent was not run; the vector is anchored on the demonstrated single-node behaviour.\r\n\r\n## Code\r\n\r\n`deps/rabbit/src/rabbit_amqp_filter_sql.erl` - the guards cover types and zero divisors but not magnitude; the catch-all arm shows the module's convention is that every evaluation outcome should land on a value (`undefined`), never on a raise:\r\n\r\n```erlang\r\narithmetic(_Op, Left, Right) when Left =:= undefined orelse Right =:= undefined -\u003e\r\n    undefined;\r\narithmetic('+', Left, Right) when is_number(Left) andalso is_number(Right) -\u003e\r\n    Left + Right;\r\narithmetic('-', Left, Right) when is_number(Left) andalso is_number(Right) -\u003e\r\n    Left - Right;\r\narithmetic('*', Left, Right) when is_number(Left) andalso is_number(Right) -\u003e\r\n    Left * Right;\r\narithmetic('/', Left, Right) when is_number(Left) andalso is_number(Right) andalso Right /= 0 -\u003e\r\n    Left / Right;\r\narithmetic('%', Left, Right) when is_integer(Left) andalso is_integer(Right) andalso Right =/= 0 -\u003e\r\n    Left rem Right;\r\narithmetic(_, _, _) -\u003e\r\n    undefined.\r\n```\r\n\r\n`deps/rabbit/src/rabbit_amqp_session.erl` - delivery-time filter evaluation runs inside this `try` (via `handle_queue_event/2`); only a `v1_0.error` *exit* becomes a clean session END, so a raised `error:badarith` kills the process and the reader turns that into a connection CLOSE:\r\n\r\n```erlang\r\nhandle_cast({queue_event, _, _} = QEvent, State0) -\u003e\r\n    try handle_queue_event(QEvent, State0) of\r\n        State -\u003e\r\n            noreply_coalesce(State)\r\n    catch exit:#'v1_0.error'{} = Error -\u003e\r\n              log_error_and_close_session(Error, State0)\r\n    end;\r\n```\r\n\r\n## Steps to reproduce\r\n\r\n1. Victim: attach an AMQP 1.0 receiver to a stream with the SQL filter `price * 2 \u003e 100`\r\n2. Attacker, write-only on the stream: publish one message with application property `price` set to the typed double `1.7976931348623157e308`\r\n3. The victim's whole connection closes; the crash report attributes `badarith` to `rabbit_amqp_filter_sql:arithmetic/3`\r\n4. Lockout: the victim re-attaches at the default offset and dies again, with zero attacker action; restart the broker with the data directory preserved - it dies again\r\n5. Variant: victim filter `1.0 / price`, attacker publishes `price` = `5e-324` as an AMQP 0-9-1 typed `d` header to `amq.default` - a cross-protocol kill from `amq.default` write only\r\n\r\n## Suggested fix\r\n\r\nMirror PR #17613, which fixed this exact float-overflow class in the JMS selector evaluator `sjx_evaluator`: wrap the arithmetic in `try ... catch error:badarith -\u003e undefined` (plus `error:system_limit` for bignum extremes) - the module already treats any evaluation error as `undefined`, so the parked poison becomes a silent non-match and the kill, the lockout and the sub-batch discard all disappear in one clause. Defense in depth: widen the `queue_event` catch so no filter-evaluation raise can take down a whole connection (that alone only converts the CLOSE to a session END and leaves the lockout). Upstream has already judged this class fix-worthy twice: `8deb87b584` added the type guards to this module, and PR #17613 fixed magnitudes in `sjx_evaluator` - neither touches magnitude in `arithmetic/3`.\r\n\r\n## Environment\r\n\r\n* RabbitMQ built from `main` at 1bf9f3a824, demonstrated live on a single-node broker; re-verified unfixed at 7c9feedb34 (November 9, 2026) - zero commits have touched the file since, and `origin/security-fixes` carries no magnitude guard either (its last change to the file is the earlier type-guard commit). Erlang/OTP 27.3.4.9, Linux (containerized)\r\n* Affected range: the module was introduced in 93db480bc4 and first shipped in v4.2.0; `rabbit_amqp_filter_sql.erl` is absent from 4.0.x/4.1.x. The unguarded `arithmetic/3` and the narrow `queue_event` catch were confirmed on tags v4.2.9, v4.3.7 and v4.4.0 by source reads (execution was HEAD only)\r\n* No published CVE/GHSA is known to cover this site; the nearest analog by shape is CVE-2026-67418 (MQTT 5.0 inapplicable-PUBLISH-property disconnect, Low), without the persistent lockout or the cross-protocol reach\r\n\r\nA stdlib-only Python reproduction (an AMQP 1.0 sender end; `kill`, `--divisor-prop` and `lockout` modes, verified live at discovery and again at independent triage) available on request.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "rabbitmq",
+        "purl": "pkg:dhi/rabbitmq"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.4.0"
+            },
+            {
+              "fixed": "4.4.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rabbitmq-server"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "rabbitmq",
+        "purl": "pkg:dhi/rabbitmq"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.3.0"
+            },
+            {
+              "fixed": "4.3.8"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rabbitmq-server"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "rabbitmq",
+        "purl": "pkg:dhi/rabbitmq"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.2.0"
+            },
+            {
+              "fixed": "4.2.14"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rabbitmq-server"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-5hv6-p8wr-f288"
+    }
+  ]
+}
