@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-16T00:23:13Z",
+  "published": "2026-12-16T00:07:34Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-cgpp-6xcr-2533",
+  "details": "## Description\r\n\r\n### Summary\r\n\r\nEnvoy's downstream TLS session-context digest does not include all configuration that controls whether a client is authenticated. In particular, `require_client_certificate` is omitted entirely. The default certificate validator also hashes only the first CA in a multi-CA bundle, and the SPIFFE validator omits its URI SAN matchers and other acceptance-affecting settings.\r\n\r\nWhen stateless ticket keys are retained across a configuration update, or shared by otherwise-compatible listeners, a TLS session created under a less restrictive policy can therefore resume under a stricter policy. The primary PoC demonstrates a client with no certificate obtaining a session while client certificates are optional and subsequently receiving HTTP 200 after the same listener is changed to require a client certificate. A fresh no-certificate connection after that change is rejected.\r\n\r\nThe behavior was reproduced locally with both TLS 1.2 and TLS 1.3 using Envoy 1.39.0, and was independently reproduced with Envoy 1.36.7. The same incomplete digest construction remains present in the audited `1.40.0-dev` source tree.\r\n\r\n### Details\r\n\r\nThe required invariant is that any change capable of changing peer acceptance must also change the server TLS session-context identifier, unless all old sessions are independently invalidated.\r\n\r\nThe validator interface states this requirement directly:\r\n\r\n- `source/common/tls/cert_validator/cert_validator.h:104-108` says the implementation must add all certificate-validation configuration to the digest so sessions are not resumed using different validation settings.\r\n\r\nThe digest is generated and installed here:\r\n\r\n- `source/common/tls/server_context_impl.cc:134-143`\r\n- `source/common/tls/server_context_impl.cc:196-200`\r\n\r\nHowever, `require_client_certificate` is passed only into client validation setup at `source/common/tls/server_context_impl.cc:146-151`; it is not included in `generateHashForSessionContextId()`. Its security effect is visible in `source/common/tls/cert_validator/default_validator.cc:606-659`, where it controls whether `SSL_VERIFY_FAIL_IF_NO_PEER_CERT` is enabled.\r\n\r\nTwo independently reproduced variants have the same root cause:\r\n\r\n1. **Removal of a non-first CA.** `source/common/tls/cert_validator/default_validator.cc:140-180` loads every certificate into the trust store but retains only the first certificate in `ca_cert_`. `default_validator.cc:524-541` hashes only that retained certificate. Consequently, `[retained CA, removed CA]` and `[retained CA]` have compatible session contexts, and a client authenticated only by the removed CA can resume after trust is narrowed.\r\n2. **SPIFFE matcher change.** `source/extensions/transport_sockets/tls/cert_validator/spiffe/spiffe_validator.cc:144-171` consumes URI SAN matchers and related settings, but `spiffe_validator.cc:285-304` hashes only CA certificates and one suppression flag. The matcher is enforced during a full handshake at `spiffe_validator.cc:357-375`, but a session issued under matcher A can resume under otherwise-identical matcher B.\r\n\r\nThis is not merely the expected property that TLS resumption skips a new certificate exchange. Envoy has an explicit session-context digest intended to prevent sessions from crossing validation configurations, and the digest omits security-relevant inputs.\r\n\r\nSuggested remediation is to hash a deterministic, framed representation of every acceptance-affecting downstream TLS setting, including the effective client-certificate requirement, all trust anchors, all SPIFFE URI matchers, expiry behavior, trust-domain mappings, and workload mappings. Authentication-policy changes should also invalidate existing tickets when appropriate.\r\n\r\n### PoC\r\n\r\nThe attached ZIP contains only source/configuration files. It contains no generated keys, certificates, or saved TLS sessions. All credentials are generated locally, are synthetic, and expire after two days.\r\n\r\nPrerequisites:\r\n\r\n- Docker Desktop with Linux containers\r\n- PowerShell\r\n- Docker images `envoyproxy/envoy:v1.39.0`, `composer:2`, and `ghcr.io/macbre/curl-http3:latest`\r\n\r\nPrimary same-listener policy-tightening proof:\r\n\r\n```powershell\r\ncd minimal-poc\r\n./run.ps1 -TlsVersion tls1_2\r\n./run.ps1 -TlsVersion tls1_3\r\n```\r\n\r\nExpected result for each protocol:\r\n\r\n```text\r\nbefore update, optional: 200\r\nafter update, fresh:    rejected\r\nafter update, resumed:  200\r\n```\r\n\r\nThe first Envoy instance allows a connection without a client certificate and emits a session ticket. The script then removes that instance and starts the same listener on the same address with the same server identity, CA, and ticket key, changing only `require_client_certificate` from `false` to `true`. A new no-certificate handshake is rejected, but the saved pre-update session resumes and reaches the protected HTTP handler.\r\n\r\nThe selected post-update counters include one fresh no-certificate failure and one successful resumed session:\r\n\r\n```text\r\nfail_verify_no_cert: 1\r\nno_certificate:      1\r\nssl.handshake:       1\r\nssl.session_reused:  1\r\n```\r\n\r\nThe two root-cause variants can be reproduced independently:\r\n\r\n```powershell\r\ncd minimal-poc/variants/multi-ca-removal\r\n./run.ps1\r\n\r\ncd ../spiffe-matcher-change\r\n./run.ps1\r\n```\r\n\r\nExpected multi-CA differential:\r\n\r\n```text\r\ncold restricted:     rejected\r\nfull-bundle session:  200\r\nresumed restricted:   200\r\n```\r\n\r\nExpected SPIFFE differential:\r\n\r\n```text\r\ncold B matcher: rejected\r\nA session:      200\r\nresumed at B:   200\r\n```\r\n\r\nEach runner uses unique local container/network names and removes them in a `finally` block. It makes no request to a third-party deployment.\r\n\r\n### Impact\r\n\r\nAn unauthenticated network client holding an unexpired session created while client certificates were optional can access a listener after it is tightened to mandatory mTLS, if ticket keys are retained. The same defect can preserve access after a client CA is removed or allow a SPIFFE identity authorized by one matcher to cross into a context authorizing a different identity.\r\n\r\nApplications and authorization filters that rely on Envoy's downstream TLS context to establish client-certificate presence or identity can consequently process traffic from a client that the current policy rejects on a fresh connection.\r\n\r\nThe demonstrated attack requires a retained or shared ticket key and a still-valid TLS session. Disabling both stateless and stateful resumption, or rotating ticket keys with every authentication-policy change, prevents this PoC.\r\n\r\nResearch methodology note: this source-guided review and local proof construction were performed with assistance from OpenAI Codex. The finding was manually reviewed and runtime-validated with positive and negative controls.\r\n\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "envoy-contrib",
+        "purl": "pkg:dhi/envoy-contrib"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.1.0"
+            },
+            {
+              "fixed": "1.41.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "Envoy"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/envoyproxy/envoy/security/advisories/GHSA-cgpp-6xcr-2533"
+    }
+  ]
+}
