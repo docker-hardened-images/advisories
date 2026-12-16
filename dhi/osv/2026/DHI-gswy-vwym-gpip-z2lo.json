@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-gswy-vwym-gpip-z2lo",
+  "modified": "2026-12-16T12:00:31Z",
+  "published": "2026-12-16T12:00:31Z",
+  "upstream": [
+    "GHSA-v767-q3pr-7ccx"
+  ],
+  "summary": "## Origin",
+  "details": "## Origin\r\n\r\nThis vulnerability was identified by Team RabbitMQ and/or other teams at Broadcom,\r\nnot via a responsible disclosure from an external researcher.\r\n\r\n## Summary\r\n\r\nSome LDAP query failures are converted to false or an empty group result. A surrounding not query turns that failure into an allow, potentially granting a configured resource permission or user tag.\r\n\r\n## Verification\r\n\r\nReviewed against RabbitMQ `main` at `8c180aea271f5c46d2ce8aeddab66ed6a79f5994` on 2026-11-05.\r\n\r\nOn source-compiled code, `safe_eval/3` returned false for a timeout error, which becomes true when negated. `evaluate0/4` applies `not R`; `search_groups/5` maps a search error to `[]`; `do_tag_queries/5` selects true results. Initial bind or connection failures outside query evaluation do not follow this path. An LDAP server failure was not induced.\r\n\r\nThe operator must use a negated query of a kind whose error is reduced to false. Not every LDAP error grants access; direct errors and failed binds can still deny or raise. The score models the configured authorization or tag that such a query protects.\r\n\r\n## Report\r\n\r\nThe descriptions below retain the scan's mechanism and proposed reproduction, with corrections from this review. The verification above states which component checks were run; the proposed reproductions were not run against a live broker.\r\n\r\n### rabbitmq_auth_backend_ldap: A negated query treats a directory error as allow\r\n\r\nSource: `SECURITY_RESULTS_AUTH.md:239`\r\n\r\nLocation: `deps/rabbitmq_auth_backend_ldap/src/rabbit_auth_backend_ldap.erl` `evaluate0/4`, `safe_eval/3`, `search_groups/5`, `do_tag_queries/5`\r\n\r\n`evaluate0({'not', SubQuery}, ...)` returns `not R`. `safe_eval/3` turns `{error, _}` into `false`, so `not` of an `equals` or `match` whose lookup failed is `true`. `search_groups/5` logs `{error, _}` and returns `[]`, so `in_group_nested` is false and `not` of that is `true`. A non-final clause of `'and'` that is anything other than `true` becomes `false`, and `not` of that `'and'` is `true`. `exists` and `in_group` return the `{error, _}` tuple through, and `not` of a tuple raises. `with_ldap/3` returns a connection error before `evaluate/4`. `ensure_rabbit_authz_backend_result/1` passes `{error, _}` on, and `rabbit_access_control:check_access/5` refuses that. The plugin is off unless enabled. The default queries are `{constant, true}` and do not take this path.\r\n\r\n`do_tag_queries/5` runs during `user_login_authentication/2` and keeps a tag when the query result is exactly `true`.\r\n\r\nProposed reproduction: configure a tag or an access query as `not` of `equals`, `match`, or `in_group_nested`. Bind as a user that query was meant to reject, while the directory search returns an error.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.3",
+        "purl": "pkg:deb/dhi/rabbitmq-4.3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.3.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.3.5-0",
+        "4.3.5-1",
+        "4.3.6-0",
+        "4.3.6-1",
+        "4.3.6-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4-fips",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.1-0",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.0-0",
+        "4.4.1-0",
+        "4.4.1-1",
+        "4.4.1-2",
+        "4.4.1-3",
+        "4.4.1-4",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-gswy-vwym-gpip-z2lo"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-v767-q3pr-7ccx"
+    }
+  ]
+}

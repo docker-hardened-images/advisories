@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-fm2t-pvcf-xbfh-a2oa",
+  "modified": "2026-12-16T12:00:31Z",
+  "published": "2026-12-16T12:00:31Z",
+  "upstream": [
+    "GHSA-m7cg-7rcm-24p9"
+  ],
+  "summary": "## Origin",
+  "details": "## Origin\r\n\r\nThis vulnerability was reported by the Anthropic OSS Scanner.\r\n\r\n## Summary\r\n\r\n- Evaluating `properties.subject = 'a'` raises `{case_clause,true}` at `rabbit_amqp_filter_sql.erl:285`. That offset is a permanent poison point for those consumers\r\n- The scanner names only `subject`, but the gap covers all 13 message properties. `amqp10_composite:properties/2` only maps `null` to `undefined` (`ntu/1`) and does not check types, so every property reaches `get_field_value/2` as decoded. A boolean decodes to a bare atom and a described value to a 3-tuple, and `get_field_value/2` had no clause for either. Other values (lists, maps, UUIDs) were already unwrapped to values that `compare`, `like`, `is_in` and `arithmetic` handle. `creation_time` and `priority` are read from annotations, which are type-checked\r\n- The filter is evaluated in the consumer's session process (`rabbit_stream_queue:entry_to_msg/6`), and the `queue_event` clause in `rabbit_amqp_session` catches only `exit:#'v1_0.error'{}`, as described in [GHSA-5hv6-p8wr-f288](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-5hv6-p8wr-f288). The error crashes the session and closes the consumer's connection. The node and other connections are not affected\r\n- Attacker: any publisher to a stream that consumers read with SQL filters on message properties such as `properties.subject` (new in 4.2, uncommon)\r\n- Evidence: confirmed by experiment\r\n- Related: [GHSA-5hv6-p8wr-f288](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-5hv6-p8wr-f288) (float overflow in the same module, fixed separately by `c4176945ab`, which did not cover this path), [GHSA-chxf-3hfg-j8f7](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-chxf-3hfg-j8f7) and [GHSA-59c5-553c-57m2](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-59c5-553c-57m2)\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.3",
+        "purl": "pkg:deb/dhi/rabbitmq-4.3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.3.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.3.5-0",
+        "4.3.5-1",
+        "4.3.6-0",
+        "4.3.6-1",
+        "4.3.6-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4-fips",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.1-0",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.0-0",
+        "4.4.1-0",
+        "4.4.1-1",
+        "4.4.1-2",
+        "4.4.1-3",
+        "4.4.1-4",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-fm2t-pvcf-xbfh-a2oa"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-m7cg-7rcm-24p9"
+    }
+  ]
+}
