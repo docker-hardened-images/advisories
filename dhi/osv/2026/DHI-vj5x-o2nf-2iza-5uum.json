@@ -1,0 +1,653 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-vj5x-o2nf-2iza-5uum",
+  "modified": "2026-12-16T23:29:17Z",
+  "published": "2026-12-16T23:29:17Z",
+  "upstream": [
+    "GHSA-5gr8-8wfj-3rhc"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nZITADEL lets an administrator create a project with a self-chosen project ID, through the **Project API v2** (`CreateProject`, field `projectId`) or the **Project API v2beta** (`POST /v2beta/projects`, field `id`). When such an ID was supplied, ZITADEL only checked that no project with that ID existed in the caller’s own organization. An administrator of one organization could therefore “create” a project with the ID of an existing project from *any other* organization on the same instance. The new record was attached to the existing project and assigned to the attacker’s organization, and from then on the attacker’s organization could manage that project and its applications as if it owned them.\n\nThe flaw is a missing instance-wide uniqueness check on project IDs when a project is created. The same missing check was reachable when ZITADEL generates the project ID itself, for projects created in the Console, through the Management API, through the Project API without a chosen ID, and for the project that **dynamic client registration** (`POST /oauth/v2/register`) creates. Generated IDs follow the server clock, so an organization that had created projects in advance on predicted IDs could end up sharing a project with an organization that created a project in that time window.\n\n### Impact\n\nAn attacker who can create projects in one organization (for example an organization owner, which anyone can become through self-registration of an organization, enabled by default) and who knows the project ID of a project in another organization can:\n\n- **Change the OIDC applications of that project**, including their redirect URIs and their client authentication method. A confidential client can be turned into a public client, so that the token endpoint no longer asks for a client secret. Users who sign in to such an application can then be sent to an address the attacker controls.\n- **Grant the project’s roles to the attacker’s own users.** Tokens issued to these users carry the roles of the other organization’s project, and applications that rely on these roles treat them as authorized.\n- **Add applications and roles to the project.**\n- **Rename or delete the project.** Deleting it removes its applications and all authorizations on it, which stops every login through these applications.\n- **Lock the owning organization out**: once the duplicate exists, the organization that owns the project can no longer manage it through the Project API v2 and the Application API v2.\n\nThis affects every ZITADEL deployment that exposes the Project API v2 or v2beta, independent of the login UI in use. Project IDs are not secrets: they appear in the audience of tokens, in URLs and in audit data, so knowing a target ID is a low bar.\n\nThe issue does **not** expose client secrets or keys of existing applications, and it does **not** allow generating a new client secret or a new key for an application that existed before the duplicate was created. The attacker cannot read the project through the API either. The attacker needs an account with the right to create projects in some organization on the instance. Deployments that have disabled public organization registration (`DisallowPublicOrgRegistration`) and grant this right only to trusted administrators are not reachable by anonymous attackers, but remain exposed to any such administrator. The Management API does not accept a self-chosen project ID, so it is only reachable through the route with predicted IDs. Versions before `4.15.2` are not affected: there the duplicated record stays assigned to the organization that owns the project, and nothing can be changed from another organization.\n\nThe route with predicted IDs needs the attacker to predict the moment at which another organization creates a project, and to create many projects around that moment in advance. Through dynamic client registration it only exists when that is enabled in the security settings of the instance, which it is not by default, and from version `4.17.0` on.\n\n**Scope note:** The flaw affects the creation of projects with a self-chosen ID through the Project API v2 and v2beta, and projects created with a generated ID, including the project for dynamically registered clients. This is a cross-organization flaw within a single instance and does not cross instance boundaries. It is the project counterpart to GHSA-68mv-8rxc-2rrr, which fixed the same missing check for user IDs.\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.15.2` through `4.22.0`\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases. Creating a project with a self-chosen ID now fails when that ID is in use by any project on the instance, in any organization. The same check applies to the project that ZITADEL creates for dynamically registered clients. A project ID becomes available again only after its project was deleted or the organization that owned it was removed. The patch stops new duplicates. It does not change projects that were already duplicated before the upgrade. See the Investigation section below to find such projects.\n\n* **4.x**: Upgrade to $\\ge$ [4.22.1](https://github.com/zitadel/zitadel/releases/tag/v4.22.1)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version. There is no configuration that fully closes this gap on unpatched versions.\n\nPartial mitigation: disabling public organization registration (`DisallowPublicOrgRegistration`) removes the anonymous route to an organization-owner account. It does not protect against administrators who already hold the right to create projects in any organization.\n\n### Investigation\n\nOperators can check whether a project ID was created under more than one organization by running the following read-only query against the ZITADEL database. It lists every project ID that was created by more than one organization. The query only reads the creation events of projects through the existing indexes, so its cost grows with the number of projects and not with the total number of events. It runs in a read-only transaction with a time limit of 60 seconds. If it stops on that limit, nothing is harmed and the limit can be raised. We recommend running it on a read replica where one exists, and not while a ZITADEL upgrade is in progress.\n\n```sql\nBEGIN READ ONLY;\nSET LOCAL statement_timeout = '60s';\nSET LOCAL lock_timeout = '5s';\n\nWITH instances AS (\n    SELECT instance_id,\n           bool_or(event_type = 'instance.removed') AS instance_removed\n    FROM eventstore.events2\n    WHERE aggregate_type = 'instance'\n      AND event_type IN ('instance.added', 'instance.removed')\n    GROUP BY instance_id\n),\nadded AS (\n    SELECT e.instance_id, i.instance_removed, e.aggregate_id, e.\"owner\",\n           e.\"sequence\", e.\"position\", e.in_tx_order, e.created_at\n    FROM instances i\n    CROSS JOIN LATERAL (\n        SELECT p.instance_id, p.aggregate_id, p.\"owner\", p.\"sequence\",\n               p.\"position\", p.in_tx_order, p.created_at\n        FROM eventstore.events2 p\n        WHERE p.instance_id = i.instance_id\n          AND p.aggregate_type = 'project'\n          AND p.event_type = 'project.added'\n    ) e\n),\ncandidates AS (\n    SELECT instance_id, aggregate_id\n    FROM added\n    GROUP BY instance_id, aggregate_id\n    HAVING min(\"owner\") <> max(\"owner\")\n)\nSELECT\n    a.instance_id,\n    bool_or(a.instance_removed) AS instance_removed,\n    a.aggregate_id AS project_id,\n    array_agg(a.\"owner\" ORDER BY a.\"sequence\") AS organizations,\n    count(*) FILTER (WHERE\n        NOT EXISTS (\n            SELECT 1 FROM eventstore.events2 r\n            WHERE r.aggregate_id = a.aggregate_id\n              AND r.instance_id = a.instance_id\n              AND r.aggregate_type = 'project'\n              AND r.event_type = 'project.removed'\n              AND r.\"sequence\" > a.\"sequence\"\n        )\n        AND NOT EXISTS (\n            SELECT 1 FROM eventstore.events2 o\n            WHERE o.aggregate_id = a.\"owner\"\n              AND o.instance_id = a.instance_id\n              AND o.aggregate_type = 'org'\n              AND o.event_type = 'org.removed'\n              AND (o.\"position\", o.in_tx_order) > (a.\"position\", a.in_tx_order)\n        )\n    ) AS creations_in_effect,\n    min(a.created_at) AS first_created,\n    max(a.created_at) AS last_created\nFROM added a\nJOIN candidates c\n  ON c.instance_id = a.instance_id\n AND c.aggregate_id = a.aggregate_id\nGROUP BY a.instance_id, a.aggregate_id\nORDER BY last_created DESC;\n\nCOMMIT;\n```\n\nHow to read the result:\n\n- **No rows:** no project on the instance was affected.\n- **`instance_removed` is true:** the row belongs to an instance that was removed. Its events are still stored, but the instance is no longer in use.\n- **`creations_in_effect` of 2 or more:** the project is shared between the listed organizations right now. The organizations are listed in the order in which they created the project. The first one is the legitimate owner, unless the project ID was used again after a deletion, or the project was created in advance on a predicted ID. The last organization in `organizations` is the one that can currently manage it.\n- **`creations_in_effect` of 0 or 1:** the project ID was used by more than one organization, but at most one of them still holds it. This is expected when a project was deleted, or its organization was removed, before the ID was used again. It also appears when a shared project or one of the organizations was deleted afterwards. Compare the organizations and the dates to tell the two cases apart.\n\nFor a project that is or was shared, review its applications (redirect URIs, authentication method), its roles and its authorizations. Applications that were added to the project after the second creation should be treated as fully exposed, including their client secrets and keys, and their credentials should be replaced. If you find an affected project, please contact us at security@zitadel.com.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThanks to the following people, who found and reported the vulnerability independently:\n\n- Bruno Menna ([@b-hermes](https://github.com/b-hermes))\n- F1Security Team HLML ([@HLMLSAMDO](https://github.com/HLMLSAMDO))\n- Immanuel Tikhonov ([@immanuwell](https://github.com/immanuwell))\n- Christopher McLendon from Red Barn Innovations ([@cmclendon](https://github.com/cmclendon))\n- Özgün Kültekin ([@oz9un](https://github.com/oz9un)) and wakefield ([wakefield.co](https://wakefield.co))\n- Sushant Bhardwaj ([@SushantBhardwaj16](https://github.com/SushantBhardwaj16))\n- Lewis Ardern ([@LewisArdern](https://github.com/LewisArdern))\n\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:deb/dhi/zitadel-4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-license",
+        "purl": "pkg:deb/dhi/zitadel-4-license"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4",
+        "purl": "pkg:deb/dhi/zitadel-4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.20.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-vj5x-o2nf-2iza-5uum"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-5gr8-8wfj-3rhc"
+    }
+  ]
+}
