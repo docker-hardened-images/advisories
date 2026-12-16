@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-16T05:29:21Z",
+  "published": "2026-12-16T05:29:21Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-j3gq-33x7-qp3m",
+  "details": "## Origin\r\n\r\nThis vulnerability was reported by the Anthropic OSS Scanner.\r\n\r\n## Summary\r\n\r\n- `with_transaction/3` formats an unknown `transaction` header value with `~tp`, and `cancel_subscription/3` does the same for the `UNSUBSCRIBE` destination or `id`. Both values can be up to `max_header_length` (102,400 bytes by default). `~tp` prints each non-printable byte as a decimal number, so the formatted text is several times larger than the value\r\n- The report measured this with its parser patch applied: 800 Web STOMP connections, each sending one `COMMIT` with a `transaction` header of 102,400 bytes of `\\x01` (152 bytes compressed, nothing over any limit), got an 8 GB node killed in 14 seconds. 400 connections reached 6.4 GB and set the memory alarm. Limiting the quoted value to 64 bytes brought the 800-connection run down to a peak of 485 MB\r\n- The report also says that `rabbit_web_stomp_handler:handle_data/2` uses the formatted error term as the WebSocket Close reason, and that a reason longer than 123 bytes crashes the handler. Not verified here\r\n- Precondition: any user who can log in to a virtual host. No permission on any resource is needed\r\n- Related: [GHSA-p7gq-g42h-jqqq](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-p7gq-g42h-jqqq) (the parser bypass, fixed by PR #18543; this advisory covers what that fix does not)\r\n\r\n## Affected Versions\r\n\r\nConfirmed in the code on `main` at `170a1033ff` and on `v4.4.x`, both of which include the fix for [GHSA-p7gq-g42h-jqqq](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-p7gq-g42h-jqqq).\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "rabbitmq",
+        "purl": "pkg:dhi/rabbitmq"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.4.0"
+            },
+            {
+              "fixed": "4.4.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rabbitmq-server"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-j3gq-33x7-qp3m"
+    }
+  ]
+}
