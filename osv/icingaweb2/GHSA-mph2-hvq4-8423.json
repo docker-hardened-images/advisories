@@ -1,0 +1,63 @@
+{
+  "modified": "2026-11-26T11:44:00Z",
+  "published": "2026-10-28T12:05:18Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mph2-hvq4-8423",
+  "details": "### Impact\r\n\r\nThe chart endpoints `svg/chart.php` and `png/chart.php` require no authentication. Any attacker who can reach Icinga Web over the network can exploit them without credentials or user interaction.\r\n\r\n**File read (Icinga Web 2.12.0 and later):** The endpoints pass the `colors` query parameter into chart styles, which Icinga Web compiles as LESS. An attacker can inject LESS functions that read local files, and the `svg/chart.php` response contains the file contents. This exposes every file that the PHP process of the web server can read, including the Icinga Web configuration with database and LDAP credentials, module configuration with Icinga 2 API credentials, and the process environment.\r\n\r\n**Denial of service (all versions):** The endpoints accept any number of chart slices. A single request with thousands of slices makes Icinga Web generate several hundred kilobytes of SVG. Concurrent requests of this kind exhaust the server's CPU and make Icinga Web unresponsive.\r\n\r\n### Patches\r\n\r\nIcinga Web 2.14.1 and 2.13.2 fix this issue. They remove the standalone chart endpoints and render chart styles as plain CSS without LESS evaluation. Icinga Web 2.12 and earlier receive no fix. Users of these versions should upgrade to 2.13.2 or later.\r\n\r\n#### Two Vulnerabilities, A Single Fix\r\n\r\nThese vulnerabilities are not independently fixable, since they both affect the same portion of the implementation which was entirely dropped. We cannot delete the same implementation more than once. Thus, a single CVE is sufficient.\r\n\r\n### Workarounds\r\n\r\nBlock requests to `svg/chart.php` and `png/chart.php` below the Icinga Web base URL in the web server. Icinga Web does not use these endpoints itself. For Apache with the default base URL `/icingaweb2`:\r\n\r\n```apache\r\n\u003cLocationMatch \"^/icingaweb2/(svg|png)/chart\\.php$\"\u003e\r\n    Require all denied\r\n\u003c/LocationMatch\u003e\r\n```\r\n\r\n### References\r\n\r\n- [Icinga Web 2.14.1](https://github.com/Icinga/icingaweb2/releases/tag/v2.14.1)\r\n- [Icinga Web 2.13.2](https://github.com/Icinga/icingaweb2/releases/tag/v2.13.2)\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "icingaweb2",
+        "purl": "pkg:dhi/icingaweb2"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.13.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "icingaweb2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "icingaweb2",
+        "purl": "pkg:dhi/icingaweb2"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.14.0"
+            },
+            {
+              "fixed": "2.14.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "icingaweb2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/Icinga/icingaweb2/security/advisories/GHSA-mph2-hvq4-8423"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-28T12:05:36Z",
+  "published": "2026-10-28T12:05:36Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jff6-vjrf-q9gj",
+  "details": "### Impact\n\nIcinga Web passes login names as filter values to the database and LDAP backends, where `*` acts as a wildcard. An authenticated user can log in under a name that contains `*`, such as `abc*` instead of `abc`. The group membership lookup then matches the wildcard and assigns the groups of other users whose names match the pattern, such as `abcd`. The attacker receives the roles and permissions of these groups, up to full administrative access.\n\nExploitation requires valid credentials and another user whose name matches a wildcard pattern of the attacker's name. Whether the login and the group lookup succeed depends on the backends:\n\n- LDAP user backend: Authentication removes `*` from the name, so the login succeeds with the attacker's own password.\n- Database user backend: Authentication checks the password of the first matching active user, so the login succeeds only if the database returns the attacker's account first.\n- LDAP group backend: The lookup uses the wildcard name when the group member attribute contains user names instead of DNs, for example `memberUid`. It also searches the user DN with the wildcard name when the user did not authenticate against LDAP.\n- Database group backend: The lookup always matches the wildcard.\n\nAll Icinga Web 2 versions are affected.\n\n### Patches\n\nIcinga Web 2.14.1 and 2.13.2 fix this issue. The database backends match login names literally. The LDAP backends reject login names that contain `*` and return no group memberships for them. Icinga Web 2.12 and earlier receive no fix. Users of these versions should upgrade to 2.13.2 or later.\n\n### Workarounds\n\nNo workarounds are known.\n\n### References\n\n- [Icinga Web 2.14.1](https://github.com/Icinga/icingaweb2/releases/tag/v2.14.1)\n- [Icinga Web 2.13.2](https://github.com/Icinga/icingaweb2/releases/tag/v2.13.2)\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "icingaweb2",
+        "purl": "pkg:dhi/icingaweb2"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.13.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "icingaweb2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "icingaweb2",
+        "purl": "pkg:dhi/icingaweb2"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.14.0"
+            },
+            {
+              "fixed": "2.14.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "icingaweb2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/Icinga/icingaweb2/security/advisories/GHSA-jff6-vjrf-q9gj"
+    }
+  ]
+}
