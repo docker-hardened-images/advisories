@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-12-07T09:16:25Z",
-  "last_updated": "2026-12-16T15:15:47Z",
-  "version": 121,
+  "last_updated": "2026-12-16T22:36:29Z",
+  "version": 122,
   "statements": [
     {
       "vulnerability": {
@@ -4853,60 +4853,6 @@
         },
         {
           "@id": "pkg:deb/dhi/mise@2026.9.18-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-10?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-7?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-8?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.12.0-9?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-4?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-5?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-6?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/nifi@2.13.0-7?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/nvflare@2.8.0-0?distro=dhi-13"
@@ -11266,6 +11212,73 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "RUSTSEC-2026-0649 (https://rustsec.org/advisories/RUSTSEC-2026-0649.html, report https://github.com/serde-rs/json/issues/1382): in serde_json 1.0.131 to before 1.0.157, deserializing a serde_json::value::RawValue from a serde_json::Map<String, Value>, or from a Deserializer provided by another crate, skips JSON validation, so a Map built from untrusted data can yield a RawValue whose text is not one valid JSON value, for example text containing commas that injects fields when the RawValue is embedded in a larger JSON document. The advisory states that code which deserializes RawValue directly from JSON text (serde_json::from_str, from_slice or from_reader) or from a Value (from_value) is not affected. serde_json 1.0.157 fixes it inside RawValue's own deserialization, which now checks the text it is given (commit https://github.com/serde-rs/json/commit/4cfdc2837fdaee3028d413e767c1f30e08e8f05a, release https://github.com/serde-rs/json/releases/tag/v1.0.157). RustSec lists no CVE alias for it, and the Debian security tracker has no entry for it. Scope: every miniconda3-26 package in the DHI Debian repository index on 2026-12-09, two revisions on each of amd64 and arm64 (four packages), 26.7.1-1-0 and 26.7.1-1-1; no other package there is built from the miniconda3-26 source. We downloaded all four (each SHA256 matched the index), unpacked them and byte-searched every file for serde_json. Four files in each package match: two SBOM JSON files and two Python extensions that carry compiled serde_json code, the py-rattler 0.28.1 extension opt/conda/lib/python3.14/site-packages/rattler/rattler.abi3.so, whose cargo-auditable dependency list (its .dep-v0 section) records serde_json 1.0.151 among 543 crates, and the pydantic-core 2.46.4 extension (pydantic_core/_pydantic_core.cpython-314-x86_64-linux-gnu.so, or its aarch64-linux-gnu counterpart on arm64), which carries a serde_json-1.0.149 source path. Both serde_json versions are in the advisory's affected range. Each extension has the same MD5 in both revisions of its architecture, and the amd64 and arm64 dependency lists name the same 543 crates at the same versions. The string $serde_json::private::RawValue, which serde_json defines only when its raw_value feature (the RawValue type) is compiled, occurs once in rattler.abi3.so and 0 times in the pydantic-core extension of every package (occurrence counts, grep -a -o -F | wc -l), so only rattler.abi3.so contains RawValue code. To find what this code does with serde_json we downloaded the source of all 514 crates.io crates in that dependency list, at the listed versions, from crates.io, and the 29 local crates from the py-rattler 0.28.1 source distribution on PyPI, whose crate versions match the list; for pydantic-core we downloaded its 2.46.4 source distribution from PyPI and the 103 crates.io crates its Cargo.lock names. We searched the Rust sources outside tests, benches, examples and fuzz directories with grep. Apart from serde_json itself, the RawValue type is used in only one crate, rattler_repodata_gateway 0.36.5, in src/sparse/mod.rs (its sparse feature turns on serde_json/raw_value). There the private LazyRepoData struct and its v3 sub-struct hold each repodata record as a borrowed &RawValue; LazyRepoData is deserialized only by serde_json::from_slice on the bytes of a repodata.json file (in SparseRepoData::from_file and SparseRepoData::from_bytes), neither struct uses serde's flatten, untagged or internally tagged attributes, and each record is then parsed again from its raw text with serde_json::from_str. That is the JSON-text path the advisory says is not affected. schemars 0.9.0 and 1.2.2 turn on raw_value only to describe RawValue as a JSON schema, which deserializes nothing, and the RawValues and ZipRawValues names in clap_builder 4.6.6 and zip 9.1.3 are unrelated types of those crates. As a positive control, the same search (grep -F RawValue, line counts) finds 128 lines in serde_json 1.0.151's own src directory and 20 in rattler_repodata_gateway's src/sparse/mod.rs. So no code in any published build deserializes a RawValue from a Map or from another crate's Deserializer, whatever repodata or other input it is given, and the affected code path is never executed."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-37vu-clws-5rj5-m755",
+        "aliases": [
+          "RUSTSEC-2026-0649"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.12.0-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/nifi@2.13.0-7?distro=dhi-13"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "RUSTSEC-2026-0649 (https://github.com/rustsec/advisory-db/blob/main/crates/serde_json/RUSTSEC-2026-0649.md, report https://github.com/serde-rs/json/issues/1382) is a flaw in the serde_json crate's RawValue type: deserializing a RawValue from a serde_json Map (or from another crate's Deserializer) skips JSON validation, so a RawValue can come out holding text that is not a single valid JSON value. RustSec lists serde_json 1.0.131 to before 1.0.157 as affected; the fix is commit https://github.com/serde-rs/json/commit/4cfdc2837fdaee3028d413e767c1f30e08e8f05a, released in 1.0.157. RawValue and its deserialization code exist only when serde_json is built with its optional raw_value feature: src/lib.rs declares the raw module under #[cfg(feature = 'raw_value')], and apart from raw.rs every functional change in the fix commit is under that same condition. Every published build of nifi for Debian 13 was read from the DHI Debian repository: 18 versions, 2.12.0-1 to 2.12.0-10 and 2.13.0-0 to 2.13.0-7, on each of amd64 and arm64 (36 packages, sha256 checked against the index). Every file in every package was searched for Rust build markers (cargo-auditable dependency data, /rustc/ and crates.io registry source paths, and the string serde_json), recursing into the nar, jar and zip archives; files identical by md5 to one already searched were not searched twice. Two kinds of file carry serde_json, and in neither is the raw_value feature enabled. First, the uv program at /usr/lib/nifi/.local/bin/uv, in every build. Each copy has the same md5 as the uv binary in the matching upstream release archive (https://github.com/astral-sh/uv/releases, sha256 checked): uv 0.13.7 in 2.12.0-1 and 2.12.0-2, 0.13.8 in 2.12.0-3, 0.13.9 in 2.12.0-4 to 2.12.0-9, 0.13.10 in 2.12.0-10 and 2.13.0-0, 0.13.11 in 2.13.0-1, 0.13.12 in 2.13.0-2, 0.13.13 in 2.13.0-3, 0.13.14 in 2.13.0-4 and 2.13.0-5, 0.13.15 in 2.13.0-6 and 0.13.16 in 2.13.0-7, on both architectures. Its embedded cargo-auditable dependency list gives serde_json 1.0.151 for uv 0.13.7 to 0.13.9 and 1.0.154 for 0.13.10 to 0.13.16, both inside the affected range. At each of those uv release tags the workspace declares serde_json with default-features = false and features = [std], and no uv source file names the raw_value feature or RawValue (the one raw_value match, in crates/uv-client/src/html.rs, is an HTML attribute method). The crates.io crates that depend on serde_json in uv's dependency list (ambient-id, assert-json-diff, axoasset, reqsign-aws-core, reqsign-azure-storage, reqsign-core, reqsign-google, reqwest, schemars and wiremock) do not enable raw_value, per their crates.io index entries; schemars has an optional raw_value feature, which is not among its defaults and which uv does not turn on. Second, from 2.13.0-0 on, the quiche native libraries (libnetty_quiche42 for Linux x86_64 and aarch64, macOS x86_64 and arm64, and Windows x86_64) inside the netty-codec-native-quic 4.2.21.Final jars bundled in nifi-azure-nar-2.13.0.nar, with byte-identical copies of the same jars in nifi-azure-services-api-nar-2.13.0.nar; each library has the same md5 as the one in the matching Maven Central jar. The registry source paths in the Linux and macOS libraries give serde_json 1.0.154. Netty builds quiche commit be47c5011215b9f13bad06bd7627d3ae49888a19 with the features ffi, qlog and custom-client-dcid (codec-native-quic/pom.xml at the netty-4.2.21.Final tag); at that commit quiche and its qlog crate declare serde_json with no features or with preserve_order only, serde_with is used with its macros feature only and never enables raw_value in any 3.x release, and no quiche source file names raw_value or RawValue. The 2.12.0 builds carry no quiche library, and no other file in any build carries a serde_json marker. As a check that the search reaches these files, it finds serde_json 4 times (occurrences) in every uv copy and 1,608 to 1,663 times in the Linux and macOS quiche libraries; the Windows quiche DLL holds Rust paths but no serde_json string. So no published build contains the RawValue code this advisory is about, and no build carries a fixed serde_json either, so the decision is VULNERABLE_CODE_NOT_PRESENT for every published build. The Debian security tracker has no entry for this RustSec advisory, which has no CVE alias on osv.dev."
     },
     {
       "vulnerability": {
