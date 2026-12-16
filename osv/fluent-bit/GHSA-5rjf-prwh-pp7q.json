@@ -1,0 +1,39 @@
+{
+  "modified": "2024-05-22T14:38:25Z",
+  "published": "2024-05-22T14:38:24Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5rjf-prwh-pp7q",
+  "details": "A researcher associated with Tenable has discovered a memory corruption vulnerability in Fluent Bit v3.0.3 and prior. This issue lies in the embedded http server’s parsing of trace requests and may result in remote code execution. We have reserved CVE-2024-4323 for this issue and will be assigning a CVSSv3.1 vector of AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H with a base score of 9.8.\r\n\r\nDuring the parsing of incoming requests for the “trace” api endpoint, types of input names are not properly validated before being parsed. They are incorrectly assumed to be valid MSGPACK_OBJECT_STRs. This can be seen here: https://github.com/fluent/fluent-bit/blob/master/src/http_server/api/v1/trace.c#L527\r\n\r\nBy passing non-string values in the “inputs” array of requests, such as integer values, it is possible to cause a variety of memory corruption issues that could lead to RCE. During the flb_sds_create_len() function that assigns the input_name variable, the values passed when an int is supplied happen to be a pointer to the beginning of the inputs array and the integer itself as the “size” of the value.\r\n\r\nFor some examples, passing … \r\n\r\n- … large integer values (or a negative value) can cause a crash due to a “wild copy” in a later call to memcpy() when it attempts to write to protect memory.\r\n- … negative values between 1 and 16 can cause heap overwrites of adjacent memory.\r\n- … integer values not large enough to crash can cause disclosure of adjacent memory to the client making the request.\r\n- … a value of “-17” will cause a crash due to a null pointer dereference after a failed malloc() of zero later in the code.\r\n- … smaller and more targeted integer values can trigger a variety of stack corruption and other memory corruption issues, such as corrupted chunks and broken links in the heap management mechanisms.\r\n\r\nSample proof of concept:\r\n\r\nRequest to trace endpoint:\r\n```\r\n# python3 -c 'print(\"{\\\"output\\\":\\\"stdout\\\", \\\"params\\\": {\\\"format\\\": \\\"json\\\"},\\\"inputs\\\":[\\\"\" + \"A\"*8 + \"\\\",\" + str(0xffffffff) + \", \\\"\" + \"B\"*500 + \"\\\"]}\")' \u003e test\r\n# curl -v http://\u003ctarget\u003e:2020/api/v1/traces/ -H \"Content-Type: application/json\" -H \"Expect: \" --data \"@test\"\r\n```\r\n\r\nCrashed instance:\r\n\u003cimg width=\"620\" alt=\"flbcrash\" src=\"https://github.com/fluent/fluent-bit/assets/152317477/811346a5-a6b4-4768-80b2-da2d88ac869c\"\u003e\r\n\r\n\r\nWhile we are not intimately familiar with the fluent-bit codebase, we believe that a possible solution to this issue would be to move lines 527 and 528 (https://github.com/fluent/fluent-bit/blob/master/src/http_server/api/v1/trace.c#L527) into the else block that follows them. An alternative could also be to add an additional type check prior to parsing the input_name.\r\n\r\nSample patch:\r\n```\r\n@@ -524,8 +524,6 @@ static void cb_traces(mk_request_t *request, void *data)\r\n     msgpack_pack_map(\u0026mp_pck, inputs-\u003esize);\r\n\r\n     for (i = 0; i \u003c inputs-\u003esize; i++) {\r\n-        input_name = flb_sds_create_len(inputs-\u003eptr[i].via.str.ptr, inputs-\u003eptr[i].via.str.size);\r\n-        msgpack_pack_str_with_body(\u0026mp_pck, input_name, flb_sds_len(input_name));\r\n\r\n         if (inputs-\u003eptr[i].type != MSGPACK_OBJECT_STR) {\r\n             msgpack_pack_map(\u0026mp_pck, 1);\r\n@@ -533,6 +531,9 @@ static void cb_traces(mk_request_t *request, void *data)\r\n             msgpack_pack_str_with_body(\u0026mp_pck, \"error\", strlen(\"error\"));\r\n         }\r\n         else {\r\n+            input_name = flb_sds_create_len(inputs-\u003eptr[i].via.str.ptr, inputs-\u003eptr[i].via.str.size);\r\n+            msgpack_pack_str_with_body(\u0026mp_pck, input_name, flb_sds_len(input_name));\r\n+\r\n             if (request-\u003emethod == MK_METHOD_POST || request-\u003emethod == MK_METHOD_GET) {\r\n                 ret = msgpack_params_enable_trace((struct flb_hs *)data, \u0026result, input_name);\r\n                 if (ret != 0) {\r\n```\r\n\r\nThis issue appears to have been introduced in version 2.0.7 in the following commit: https://github.com/fluent/fluent-bit/commit/60bd87708de0a0163030f6869989d6b02094a6cb\r\n\r\nTenable follows a 90-day vulnerability disclosure policy. That means, even though we prefer coordinated disclosure, we’ll issue an advisory on July 29, 2024 with or without a patch. Alternatively, any uncoordinated vendor release of a patch or advisory to any customers before the 90-day deadline will be considered public disclosure, and Tenable may release an advisory prior to the coordinated disclosure date. Please read the full details of our policy here: https://static.tenable.com/research/tenable-vulnerability-disclosure-policy.pdf\r\n\r\nThank you for taking the time to read this. We'd greatly appreciate it if you'd acknowledge receipt of this report. If you have any questions we'd be happy to address them.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "fluent-bit",
+        "purl": "pkg:dhi/fluent-bit"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.0.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/fluent/fluent-bit/security/advisories/GHSA-5rjf-prwh-pp7q"
+    }
+  ]
+}
