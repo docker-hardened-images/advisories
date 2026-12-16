@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-3i32-pd7g-acyr-s5gr",
+  "modified": "2026-12-16T11:59:11Z",
+  "published": "2026-12-16T11:59:11Z",
+  "upstream": [
+    "GHSA-2vfx-pj53-8x2c"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nomusrmsg, the built-in rsyslog output that writes messages to the terminals of\nlogged-in users (for example the common rule `*.emerg :omusrmsg:*`), did not\ncheck that the device it opened is really a terminal. A local user can make\nthe terminal name of their own login session point to an ordinary file. When\nrsyslogd runs as root and a message reaches an omusrmsg action, rsyslogd then\noverwrites the beginning of that file with the message text, even though the\nuser cannot write to the file.\n\n### Impact\n\nA local user with a login session (for example an SSH login) can overwrite the\nstart of files that rsyslogd can write, with text that is largely under the\nuser's control because the user can log the triggering message themselves.\nWhen rsyslogd runs as root, a suitable target file turns this into code\nexecution as root, that is a full local privilege escalation. The reporter\ndemonstrated this on Fedora Server 44 and 45 in the default configuration.\nSeverity: high.\n\n### Worst case\n\n- **Maximum impact:** code execution as root by any local user with a login\n  session, on systems where rsyslogd runs as root and an omusrmsg action is\n  reachable by a message the user can send.\n- **Checked and ruled out:** we found no way to write anywhere other than at\n  the start of an existing file (files are not created or truncated); remote\n  log senders alone cannot redirect the target, they need a local login on\n  the host. Exposure through network inputs exists only if a local user on\n  the same host prepares the redirection.\n- **Confirmed by us:** the complete chain on Fedora Server 44 (default image,\n  SELinux enforcing, unprivileged user without `wheel`/`utmp`): Fedora's own\n  rsyslog 8.2510.0 package, 8.2610.0 and the development version all let the\n  user run their own code with UID 0; with the fix the target file stays\n  unchanged and normal terminal delivery still works. Under SELinux enforcing\n  the code runs as root inside the confined `certmonger_t` domain (which can\n  read and change certificates and keys); with SELinux permissive or disabled\n  it would be unconfined root.\n- **Not checked:** Fedora 45 and distributions other than Fedora and Ubuntu\n  were not tested end to end.\n\n### Who is affected\n\n- **Default configuration:** affected where the distribution's default\n  configuration runs rsyslogd as root and contains an omusrmsg rule such as\n  `*.emerg :omusrmsg:*`. Checked package defaults (2026-12-09):\n  - Fedora, RHEL 9/10 and rebuilds (AlmaLinux, Rocky): `*.emerg\n    action(type=\"omusrmsg\" users=\"*\")`, rsyslogd runs as root, systemd-logind:\n    **affected** (full chain demonstrated by the reporter on Fedora 44/45).\n  - rsyslog's own RPM packages (rpms.adiscon.com): `*.emerg :omusrmsg:*`, root,\n    built with systemd support: **affected**.\n  - Ubuntu (distribution packages and the Adiscon PPA): `*.emerg :omusrmsg:*`,\n    but rsyslogd drops privileges to user `syslog` and runs under an enforced\n    AppArmor profile that allows writes only below `/var/log` (and a few device\n    and spool paths): the overwrite is limited to files the `syslog` user can\n    write there (log tampering); no root escalation through this path.\n  - Debian, openSUSE/SUSE, Gentoo: their default configurations contain an\n    omusrmsg rule for `*.emerg` and run rsyslogd as root (from published package\n    sources; not tested by us). Recent Debian and openSUSE installs may not\n    include rsyslog by default.\n  - Alpine: an omusrmsg rule is present, but musl provides no utmp records and\n    there is no systemd-logind, so omusrmsg finds no terminals: not affected in\n    practice.\n  - rsyslog container images (rsyslog/rsyslog*): no omusrmsg action, not affected.\n  - rsyslog's own minimal configuration without omusrmsg is not affected.\n- **Required for exposure:** an omusrmsg action (any `:omusrmsg:` rule or\n  `action(type=\"omusrmsg\")`), rsyslogd running with write access to the\n  target file (normally root), and a local user with a login session. On\n  systems with systemd-logind any such user suffices; on systems without\n  systemd (utmp), the user must be able to write utmp records (group `utmp`).\n- **Settings that do NOT protect:** rate limiting of omusrmsg does not help:\n  one message is enough. Requiring authenticated or TLS network inputs does\n  not help: the triggering message can come from the local user through the\n  local log socket. SELinux in enforcing mode (Fedora/RHEL default) does not\n  stop it: the rsyslogd domain `syslogd_t` may follow symlinks created by users\n  in `/dev/shm`, may manage all `cert_t` files (everything below `/etc/pki`,\n  including NSS module databases that root services load) and all log files,\n  and may write all terminals (boolean `logging_syslogd_use_tty`, on by\n  default). SELinux does limit the targets to those types; for example\n  `/etc/passwd` or `/etc/shadow` cannot be written. AppArmor protects only\n  where a profile confines rsyslogd: Ubuntu's enforced profile allows writes\n  only below `/var/log` and to a few device and spool paths.\n- **Not affected:** systems without any omusrmsg action; rsyslogd running as\n  an unprivileged user that cannot write sensitive files (the impact is then\n  limited to files that user can write).\n\n### Workarounds / mitigations\n\n- **Remove or comment out omusrmsg actions** (for example `*.emerg :omusrmsg:*`).\n  *Why it works:* the defect is only reached when omusrmsg writes a message.\n  *Limit:* emergency messages are no longer shown on users' terminals.\n  *Checked:* tested by us (no write without an omusrmsg action).\n- **Send to named users only instead of all users** (replace `:omusrmsg:*`\n  by `:omusrmsg:root` or `action(type=\"omusrmsg\" users=\"root\")`).\n  *Why it works:* omusrmsg then opens only the terminals of the listed users'\n  sessions, so other users cannot redirect the target.\n  *Limit:* every listed user can still exploit it through their own session;\n  does not remove the defect.\n  *Checked:* from the code; not tested end to end.\n- **Run rsyslogd as an unprivileged user** (`global(privilege.dropToUser=...)`)\n  where the setup allows it.\n  *Why it works:* the overwrite happens with rsyslogd's permissions.\n  *Limit:* files writable by that user remain exposed, and dropping\n  privileges may break other actions; does not remove the defect.\n  *Checked:* not tested.\n\n### Patches\n\nFixed in rsyslog 8.2612.16 (daily stable of 2026-12-16, the first build\nafter the fix is merged) and in the next scheduled stable release.\nAffected: every version with omusrmsg up to and including 8.2612.15; the\nsystemd-logind path exists since 8.2312.0, the utmp path in all earlier\nversions.\n\n### References / Credits\n\nFound independently by:\n- Anthropic (Claude OSS Scan, ANT-2026-AGPC072J), first known report 2026-11-23\n- Iwancof using OpenAI Codex (gpt-6.2-astra), first known report 2026-12-03",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-3i32-pd7g-acyr-s5gr"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-2vfx-pj53-8x2c"
+    }
+  ]
+}

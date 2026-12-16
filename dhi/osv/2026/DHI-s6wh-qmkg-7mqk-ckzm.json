@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-s6wh-qmkg-7mqk-ckzm",
+  "modified": "2026-12-16T11:59:11Z",
+  "published": "2026-12-16T11:59:11Z",
+  "upstream": [
+    "GHSA-45pg-7h3q-23xm"
+  ],
+  "summary": "## Origin",
+  "details": "## Origin\r\n\r\nThis vulnerability was identified by Team RabbitMQ and/or other teams at Broadcom,\r\nnot via a responsible disclosure from an external researcher.\r\n\r\n## Summary\r\n\r\nThe shared JSON decoder returns long unescaped strings as slices of the HTTP body. Handlers can retain one small field in queue data, metadata, caches or tracing state after ignoring other fields or padding, keeping the whole body alive.\r\n\r\n## Verification\r\n\r\nReviewed against RabbitMQ `main` at `8c180aea271f5c46d2ce8aeddab66ed6a79f5994` on 2026-11-05.\r\n\r\nOn OTP 27, source-compiled `rabbit_json:decode/1` returned an 80-byte routing key referencing a 1,048,687-byte JSON body after decoding. The current handlers pass selected values into queue arguments, messages, policies, permissions, vhost descriptions, runtime parameters, definitions, super-stream binding keys and trace rows without a detaching copy. Khepri stores the original in-memory payload on the local leader; a complete HTTP and cluster reproduction was not run.\r\n\r\nAll nine reports share the JSON decoding and retained-slice mechanism and are one record. Some entry points require administrator or policymaker privileges; queue declaration and publishing only require their normal management and resource permissions. The source's process-heap limit does not bound an off-heap backing binary. No 20 MB-per-record cluster benchmark or node crash was reproduced.\r\n\r\n## Report\r\n\r\nThe descriptions below retain the scan's mechanism and proposed reproduction, with corrections from this review. The verification above states which component checks were run; the proposed reproductions were not run against a live broker.\r\n\r\n### rabbitmq_management: A queue argument keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:419`\r\n\r\nLocation: `deps/rabbit_common/src/rabbit_json.erl` `decode/1`; `deps/rabbitmq_management/src/rabbit_mgmt_util.erl` `read_complete_body/3`, `decode_with_heap_limit/1`, `props_to_method/4`; `deps/rabbit_common/src/rabbit_misc.erl` `to_amqp_table_row/2`; `deps/rabbit/src/rabbit_amqqueue.erl` `declare/7`, `check_arguments_key/4`; `deps/rabbit/src/rabbit_db_queue.erl` `create_or_get/1`\r\n\r\n`read_complete_body/3` accepts a body up to `max_http_body_size`, default 20000000. `decode_with_heap_limit/1` sets `max_heap_size` to 8000000 words and calls `rabbit_json:decode/1`. That is `json:decode/1` with no string callback. OTP 27 `json:string/7` returns `binary_part/3` of the request body for an unescaped string. The scan reports that on its runtime a map key of 64 bytes or less is copied when the object is built. A longer key stays a sub-binary of the whole body. `props_to_method/4` drops a field whose name is not an existing atom. `arguments` is an existing atom. `to_amqp_table_row/2` stores that argument name with no `binary:copy/1`. `check_arguments_key/4` rejects a name only when it belongs to another queue type, so an unknown name is kept. `declare/7` puts the table on the queue record, and `create_or_get/1` sends that record as the Khepri payload. `khepri_tree:set_node_payload/2` stores the term it is given. The metadata-store leader applies the original command from its log mem table, so the argument name still references the request body. The heap limit does not cover that off-heap binary.\r\n\r\nThe management plugin is off unless enabled. The user needs the management tag and configure permission on the vhost. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/queues/{vhost}/{name}` for a new durable queue. In `arguments`, one unescaped name longer than 64 bytes with a small integer value. In the same object, another unescaped string of nearly 20MB whose field name is not an existing atom. Repeat with a new queue name.\r\n\r\n### rabbitmq_management: A publish routing key keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:435`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_exchange_publish.erl` `do_it/2`; `deps/rabbitmq_management/src/rabbit_mgmt_util.erl` `decode/2`; `deps/rabbit/src/mc_amqpl.erl` `message/4`, `essential_properties/1`; `deps/rabbit/src/rabbit_variable_queue.erl` `msg_status/6`\r\n\r\n`do_it/2` reads `routing_key`, `properties`, `payload`, and `payload_encoding`. `decode/2` returns those values and the publish function ignores the rest of the decoded map. `json:decode/1` leaves an unescaped string longer than 64 bytes as a sub-binary of the whole body. The scan reports that on its runtime an 80-byte `routing_key` still had `referenced_byte_size` equal to that body after the other field was removed. A 2-byte `payload` had `referenced_byte_size` 2. A 64-byte key was copied. Encoding `<<\"string\">>` returns the payload unchanged. `check_msg_size/2` measures that AMQP content.\r\n\r\n`with_channel/4` opens a direct channel on this node. `amqp_channel:cast/3` reaches `rabbit_channel` by a `gen_server` cast. `message/4` stores the routing key at the head of `?ANN_ROUTING_KEYS`. With `properties` an empty object, `delivery_mode` stays undefined, `essential_properties/1` sets `?ANN_DURABLE` to false, and the classic queue keeps the `mc` record in `#msg_status.msg` while the message is in RAM. `id/2` maps the URL name `amq.default` to `<<>>`.\r\n\r\nThe management plugin is off unless enabled. The user needs the management tag and write permission on the default exchange. The queue is on the node that accepts the request. The default `guest` user is loopback-only.\r\n\r\nProposed reproduction: a classic queue on this node whose name is 65 to 255 bytes. `POST /api/exchanges/{vhost}/amq.default/publish` with that name as `routing_key`, `payload` `\"hi\"`, `payload_encoding` `\"string\"`, `properties` `{}`, and another unescaped string of nearly 20MB on a field `do_it/2` does not read. Repeat.\r\n\r\n### rabbitmq_management: A policy pattern keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:453`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_policy.erl` `accept_content/2`; `deps/rabbit/src/rabbit_parameter_validation.erl` `regex/2`; `deps/rabbit_common/src/rabbit_re.erl` `to_binary/2`; `deps/rabbit/src/rabbit_policy.erl` `set/7`; `deps/rabbit/src/rabbit_db_rtparams.erl` `set/4`\r\n\r\n`accept_content/2` requires a policymaker or an administrator and stores the decoded `pattern` through `rabbit_policy:set/7`. The pattern is a JSON string value. `json:decode/1` leaves an unescaped string longer than 64 bytes as a sub-binary of the request body. `to_binary/2` returns a binary unchanged. `regex/2` accepts it when it compiles and is at most `?MAX_PATTERN_LENGTH` (4096). `set/7` puts that binary in the runtime-parameter term. `rabbit_db_rtparams:set/4` writes it in a Khepri transaction. `horus:to_standalone_arg/2` keeps a binary as it is, and the applied payload still references the request body. `is_within_limit/1` defaults the component limit to `-1`, which allows another parameter.\r\n\r\nThe management plugin is off unless enabled. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/policies/{vhost}/{name}` with an unescaped pattern of 65 to 4096 bytes that compiles, a definition of `{\"message-ttl\": 1}`, and another unescaped string of nearly 20MB on a field the decoder drops. Repeat with a new policy name.\r\n\r\n### rabbitmq_management: A permission regex keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:469`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_permission.erl` `accept_content/2`; `deps/rabbitmq_management/src/rabbit_mgmt_wm_topic_permission.erl` `accept_content/2`; `deps/rabbitmq_management/src/rabbit_mgmt_util.erl` `with_decode/4`, `decode/2`; `deps/rabbit/src/rabbit_auth_backend_internal.erl` `set_permissions/6`, `set_topic_permissions/6`; `deps/rabbit_common/src/rabbit_re.erl` `compile/2`; `deps/rabbit_common/src/rabbit_data_coercion.erl` `to_binary/1`; `deps/rabbit/src/rabbit_db_user.erl` `set_user_permissions/1`, `set_topic_permissions/1`\r\n\r\n`is_authorized_admin/2` accepts the `administrator` tag. Both `accept_content/2` handlers call `with_decode/4`. `read_complete_body/3` allows a body up to `max_http_body_size`, default 20000000. `decode/2` calls `rabbit_json:decode/1` and does not drop an unknown key. An unescaped string longer than 64 bytes is a sub-binary of that body. `get_or_missing/2` returns it. `set_permissions/6` checks each value with `binary_to_list/1` and `rabbit_re:compile/1`. `compile/2` rejects a pattern longer than `?MAX_PATTERN_LENGTH` (4096) and leaves the caller's binary in place. The `#permission{}` record stores `ConfigurePerm`, `WritePerm`, and `ReadPerm`. `set_topic_permissions/6` runs the same compile after `to_binary/1`, which returns a binary unchanged, then stores `WritePermRegex` and `ReadPermRegex`. `set_user_permissions/1` and `set_topic_permissions/1` `khepri_tx:put/3` that record inside `rabbit_khepri:transaction/3`. The applied payload still references the request body.\r\n\r\nThe management plugin is off unless enabled. The user and the virtual host must already exist. A topic permission also needs an exchange that exists. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/permissions/{vhost}/{user}` with `configure`, `write`, and `read` each an unescaped run of `a` from 65 to 4096 bytes, plus another unescaped string of nearly 20MB on a field the handler ignores. `PUT /api/topic-permissions/{vhost}/{user}` with `exchange` set to `amq.topic` and the same `write` and `read` pins a second body. Repeat with another user, virtual host, or exchange.\r\n\r\n### rabbitmq_management: A virtual host description keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:485`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_vhost.erl` `accept_content/2`; `deps/rabbit/src/rabbit_vhost.erl` `put_vhost/6`, `do_add/3`, `update/5`; `deps/rabbit/src/vhost.erl` `new_metadata/3`, `new/3`; `deps/rabbit/src/rabbit_db_vhost.erl` `create_or_get/3`\r\n\r\n`accept_content/2` calls `with_decode([], ...)` and takes `description` with `maps:get/3`. The body limit and `rabbit_json:decode/1` behaviour are the same as for a permission regex. `new_metadata/3` puts that binary under `description`. `put_vhost/6` sends a new virtual host through `do_add/3`. `normalize_tags/1` replaces `tags` and leaves `description`. `create_or_get/3` calls `vhost:new/3` and `rabbit_khepri:create/2`. A second `PUT` for an existing name goes through `update/5`, which builds the same metadata and merges it. The extra JSON field is absent from the metadata map. The leader's applied command still references the request body.\r\n\r\nThe management plugin is off unless enabled. `is_authorized_admin/2` requires the `administrator` tag. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/vhosts/{name}` for a new name, with `description` an unescaped string longer than 64 bytes and another unescaped string filling the rest of the body. Repeat with a new name.\r\n\r\n### rabbitmq_management: A global parameter value keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:501`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_global_parameter.erl` `accept_content/2`; `deps/rabbitmq_management/src/rabbit_mgmt_wm_parameter.erl` `accept_content/2`; `deps/rabbitmq_management/src/rabbit_mgmt_wm_cluster_name.erl` `accept_content/2`; `deps/rabbit/src/rabbit_runtime_parameters.erl` `set_global/3`, `set/5`, `set_any0/5`; `deps/rabbit/src/rabbit_db_rtparams.erl` `set/2`, `set/4`; `deps/rabbit/src/rabbit_nodes.erl` `set_cluster_name/2`\r\n\r\n`is_authorized_global_parameters/3` accepts a policymaker or an administrator. `accept_content/2` on a global parameter keeps `value` and drops every other field. A JSON string longer than 64 bytes is a sub-binary of the body. A map value is turned into a proplist with `maps:to_list/1`, which does not copy the binaries. `set_global/3` writes `#runtime_parameters{value = Term}` through `rabbit_db_rtparams:set/2`. It does not call `is_within_limit/1` and does not cap the value. `PUT /api/cluster-name` sends the `name` string through `set_cluster_name/2` into the global parameter `cluster_name`. `as_binary/1` returns a binary unchanged. `PUT /api/parameters/{component}/{vhost}/{name}` calls `set/5`. That function rejects the `policy` component. `set_any0/5` stores the same term when `Mod:validate/5` returns ok. `rabbit_shovel_parameters:validate/5` builds a proplist for the check and does not replace the stored term. The component has to be registered. `is_within_limit/1` defaults a missing component limit to -1.\r\n\r\nThe management plugin is off unless enabled. A vhost parameter also needs that component's plugin. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/global-parameters/{name}` with `value` an unescaped string longer than 64 bytes, and another unescaped string of nearly 20MB on a field the handler ignores. Repeat with a new name. A vhost parameter uses the same body shape. `cluster_name` is one key, so a second `PUT` replaces that row.\r\n\r\n### rabbitmq_management: A definitions queue name keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:517`\r\n\r\nLocation: `deps/rabbitmq_management/src/rabbit_mgmt_wm_definitions.erl` `accept_json/2`, `decode/1`, `atomise_known_keys/1`; `deps/rabbit/src/rabbit_definitions.erl` `add_queue/2`, `add_queue_int/3`, `r/2`; `deps/rabbit/src/rabbit_amqqueue.erl` `declare/6`\r\n\r\n`is_authorized_admin/2` requires the `administrator` tag. `accept_json/2` reads the body up to `max_http_body_size`, default 20000000, and `decode/1` calls `rabbit_json:decode/1` with no string callback. `atomise_known_keys/1` keeps a key only when `binary_to_existing_atom/2` succeeds and drops the rest. It does not copy values. `add_queue/2` takes `name` through `r/2` and `rabbit_misc:r/3` onto `#resource{}`. With `arguments` omitted, `args/1` stores an empty table, so this pin is the name and not an argument key. `declare/6` puts that record through `rabbit_db_queue:create_or_get/1`. An exchange name, a binding key, or a username taken from the same document is the same pin.\r\n\r\nThe management plugin is off unless enabled. The metadata store leader is the node that accepts the request. `cluster_queue_limit` defaults to `infinity`.\r\n\r\nProposed reproduction: `POST /api/definitions` with one queue whose `name` is an unescaped string longer than 64 bytes, `vhost` is `\"/\"`, `durable` is true, and `arguments` is omitted. Another unescaped string sits on a top-level key that is not an existing atom. Repeat with a new name.\r\n\r\n### rabbitmq_stream_management: A super-stream binding key keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:839`\r\n\r\nLocation: `deps/rabbitmq_stream_management/src/rabbit_stream_super_stream_mgmt.erl` `accept_content/2`, `maybe_create_super_stream/4`; `deps/rabbitmq_stream/src/rabbit_stream_utils.erl` `binding_keys/1`; `deps/rabbitmq_stream/src/rabbit_stream_manager.erl` `add_super_stream_binding/6`; `deps/rabbit/src/rabbit_binding.erl` `sort_args/1`\r\n\r\n`is_authorized_vhost/2` accepts a user with the management tag. `check_super_stream_permitted/3` requires configure on the new exchange. `check_super_stream_management_permitted/4` also requires configure on the partition streams, read on the exchange, and write on those streams. `maybe_create_super_stream/4` reads `binding-keys` from the decoded body. `to_binary/1` returns that binary unchanged. `binding_keys/1` splits on a comma and runs `string:trim/1`. With no comma and no surrounding space, both return the original binary. An unescaped value longer than 64 bytes is a sub-binary of the request body. `validate_super_stream_max_partitions/1` caps the number of keys, default 1000, and does not cap the bytes. `add_super_stream_binding/6` stores that value as `#binding.key`. `sort_args/1` replaces `args` and leaves the key. The partition name is `<<Name/binary, \"-\", K/binary>>`, a new binary, and is not this pin.\r\n\r\n`partitions`, `binding-keys`, `arguments`, and `node` are the fields the handler reads. Another unescaped string in the same object is dropped and stays reachable from the key. The body limit is `max_http_body_size`, default 20000000.\r\n\r\nThe stream management plugin is off unless enabled. The metadata store leader is the node that accepts the request.\r\n\r\nProposed reproduction: `PUT /api/stream/super-streams/{vhost}/{name}` with `binding-keys` set to one unescaped token longer than 64 bytes and no comma, and another unescaped string filling the rest of the body. Repeat with a new name.\r\n\r\n### rabbitmq_tracing: A trace pattern keeps the HTTP request body\r\n\r\nSource: `SECURITY_RESULTS_MEM.md:859`\r\n\r\nLocation: `deps/rabbitmq_tracing/src/rabbit_tracing_wm_trace.erl` `accept_content/2`, `val_create/5`; `deps/rabbitmq_tracing/src/rabbit_tracing_traces.erl` `handle_call/3`\r\n\r\n`is_authorized_admin/2` requires the `administrator` tag. `accept_content/2` calls `with_decode([format, pattern], ...)`. `val_format/5` accepts `<<\"json\">>` or `<<\"text\">>`. `val_name/5` checks the URL name. Nothing caps `pattern`. An unescaped `pattern` longer than 64 bytes is a sub-binary of the request body. `val_create/5` passes `maps:to_list(Trace)` to `rabbit_tracing_traces:create/3`. `handle_call/3` inserts that proplist into a private ETS table before starting the trace child. `pset/3` adds `vhost` and `name` and leaves `pattern`. The row stays until `stop`.\r\n\r\nAn extra JSON field is part of that proplist. Spaces around the values are not. The body limit is `max_http_body_size`, default 20000000.\r\n\r\nThe tracing plugin is off unless enabled. The metadata for this row is the local ETS table, not the Khepri store.\r\n\r\nProposed reproduction: `PUT /api/traces/{vhost}/{name}` with `format` set to `text` and `pattern` an unescaped string longer than 64 bytes, and the rest of the body filled with spaces. Repeat with a new name.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.3",
+        "purl": "pkg:deb/dhi/rabbitmq-4.3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.3.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.3.5-0",
+        "4.3.5-1",
+        "4.3.6-0",
+        "4.3.6-1",
+        "4.3.6-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4-fips",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.1-0",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.0-0",
+        "4.4.1-0",
+        "4.4.1-1",
+        "4.4.1-2",
+        "4.4.1-3",
+        "4.4.1-4",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-s6wh-qmkg-7mqk-ckzm"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-45pg-7h3q-23xm"
+    }
+  ]
+}

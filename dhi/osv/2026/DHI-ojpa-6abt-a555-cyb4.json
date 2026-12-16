@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-ojpa-6abt-a555-cyb4",
+  "modified": "2026-12-16T11:59:11Z",
+  "published": "2026-12-16T11:59:11Z",
+  "upstream": [
+    "GHSA-rq8p-wfrv-3m72"
+  ],
+  "summary": "**Affected versions:** 4.4.1, 4.4.0 (tested)",
+  "details": "**Affected versions:** 4.4.1, 4.4.0 (tested)\r\n## Summary\r\n\r\nRead access is removed from a user with `rabbitmqctl set_topic_permissions` while that user's\r\nMQTT client is connected and subscribed. The client keeps receiving messages on the now-forbidden\r\ntopic. I measured this at 2, 8, 20, 40, 60, 70, 90 and 120 s after the change (the longest delay\r\nI tested), in 50/50 valid events across MQTT 3.1.1 and 5.0.\r\n\r\nOther paths fail closed in the same experiment:\r\n- a new SUBSCRIBE is denied;\r\n- publishing after revocation disconnects the publisher;\r\n- resuming a persistent session is refused with CONNACK 0x87 / 0x05.\r\n\r\nSo the gap is limited to live subscriptions. It is a similar class to GHSA-j6hc-926v-qwq2 (STOMP\r\nconsumers retain queue access after JWT expiry).\r\n\r\n## Reproduction\r\n1. Grant user `revokee` read+write on `^rev(\\.|$)`, then connect as `revokee` and subscribe to\r\n   `rev/live` (QoS 1).\r\n2. `rabbitmqctl set_topic_permissions -p / revokee amq.topic '^public(\\.|$)' '^public(\\.|$)'`\r\n3. Wait N seconds, then publish to `rev/live` as admin. The `revokee` subscriber still receives it.\r\n\r\n## Suggested fix\r\n\r\nThe check already used for session resume, `check_existing_subscriptions_topic_access/1` in\r\n`rabbit_mqtt_processor`, could also run when topic permissions change. On\r\n`topic_permission_created` / `topic_permission_deleted` for a user, each MQTT connection of that\r\nuser would re-check its bindings. It would then unbind (or disconnect) any filter that no longer\r\npasses `check_topic_access(Filter, read, State)`, and clear the per-connection\r\n`topic_permission_cache`. The minimum fix is to document that topic-permission changes do not\r\napply to existing subscriptions until reconnect.\r\n\r\n## Reporter\r\n\r\nR.G. Bahumanya, Department of Computer Science and Engineering (Artificial Intelligence and Machine Learning), R V College of Engineering, Bangalore 560059, India. Same study and embargo as my report on `{client_id}` / `{username}` topic-permission variables.\r\n\r\n## CVE request and credit\r\n\r\nI request a CVE ID for this issue. GitHub can assign one when the advisory is published\r\n(\"Request CVE\" on the advisory page). If you decide not to request one, please tell me, so that I\r\ncan ask another CNA after the fix is released. Please credit **R.G. Bahumanya (R V College of\r\nEngineering, Bangalore)**, GitHub `bahumanyarg11`, as the reporter (finder).\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.3",
+        "purl": "pkg:deb/dhi/rabbitmq-4.3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.3.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.3.5-0",
+        "4.3.5-1",
+        "4.3.6-0",
+        "4.3.6-1",
+        "4.3.6-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4-fips",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.1-0",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.0-0",
+        "4.4.1-0",
+        "4.4.1-1",
+        "4.4.1-2",
+        "4.4.1-3",
+        "4.4.1-4",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-ojpa-6abt-a555-cyb4"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-rq8p-wfrv-3m72"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-i475-lxnj-i5d7-fs3m",
+  "modified": "2026-12-16T11:59:11Z",
+  "published": "2026-12-16T11:59:11Z",
+  "upstream": [
+    "GHSA-f56v-99rr-97cx"
+  ],
+  "summary": "## Origin",
+  "details": "## Origin\r\n\r\nThis vulnerability was identified by Team RabbitMQ and/or other teams at Broadcom,\r\nnot via a responsible disclosure from an external researcher.\r\n\r\n## Summary\r\n\r\nA stream argument mismatch builds an error explanation containing the stream name, then concatenates that explanation into a logger format string. Tilde directives in the existing name are interpreted a second time.\r\n\r\n## Verification\r\n\r\nReviewed against RabbitMQ `main` at `8c180aea271f5c46d2ce8aeddab66ed6a79f5994` on 2026-11-05.\r\n\r\nThe `#amqp_error` catch in `rabbit_stream_manager:do_create_stream/4` appends the explanation to the format string while supplying only `[Reference]`. The ordinary name validator retains tildes. A two-stage `io_lib:format/2` component check on OTP 27 demonstrated that the second formatting pass turns the retained `~n` into a newline. No live stream redeclaration or unbounded format width was tested.\r\n\r\nThe initial stream name must already contain the tilde sequence, and the redeclaration must use exactly that same name with a conflicting argument. Adding `~n` only on the second declaration would create a different stream and would not trigger this error path.\r\n\r\n## Report\r\n\r\nThe descriptions below retain the scan's mechanism and proposed reproduction, with corrections from this review. The verification above states which component checks were run; the proposed reproductions were not run against a live broker.\r\n\r\n### rabbitmq_stream: A stream redeclare splices the error text into the log format\r\n\r\nSource: `SECURITY_RESULTS_INJ.md:71`\r\n\r\nLocation: `deps/rabbitmq_stream/src/rabbit_stream_manager.erl` `do_create_stream/4`\r\n\r\nThe stream plugin is off unless enabled (`AT:P`). `enforce_correct_name/1` removes CR and LF from the stream name and leaves `~` in place. Redeclaring an existing stream with a different compared argument makes `assert_equivalence/5` exit with `#amqp_error{}`. `equivalence_fail/4` has already rendered the explanation with `io_lib:format/2`, and `rs/1` and `val/1` place the stream name and the argument value into that text through `~ts`. The `catch` in `do_create_stream/4` concatenates that text onto `\"Error while creating ~tp stream, \"` and passes the result to `?LOG_INFO/2` with only `[Reference]`. `format_msg1/3` then calls `io_lib:format/3` on that string. The `~tp` consumes the stream name. A `~` that arrived inside the name or a kept argument value is a directive. The client needs configure permission on the stream (`PR:L`).\r\n\r\nProposed reproduction: create a stream whose name already contains `~n`, then redeclare exactly that name with a different `max-length-bytes`.\r\n\r\n## Resolution Proposed by Team RabbitMQ\r\n\r\n`rabbit_stream_manager` logs the already formatted `precondition_failed` explanation with `~ts` instead of appending it to the format string. No test was added.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.3",
+        "purl": "pkg:deb/dhi/rabbitmq-4.3"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.3.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.3.5-0",
+        "4.3.5-1",
+        "4.3.6-0",
+        "4.3.6-1",
+        "4.3.6-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4-fips",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.1-0",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "rabbitmq-4.4",
+        "purl": "pkg:deb/dhi/rabbitmq-4.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.0-0",
+        "4.4.1-0",
+        "4.4.1-1",
+        "4.4.1-2",
+        "4.4.1-3",
+        "4.4.1-4",
+        "4.4.2-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-i475-lxnj-i5d7-fs3m"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-f56v-99rr-97cx"
+    }
+  ]
+}
