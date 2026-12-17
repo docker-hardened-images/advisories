@@ -1,0 +1,683 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-x3rb-cwsn-x35q-ziza",
+  "modified": "2026-12-17T18:33:03Z",
+  "published": "2026-12-17T18:33:03Z",
+  "upstream": [
+    "GHSA-5g9p-48c5-fv9h"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\r\n\r\nPolicies that use `glob.match` on user-controlled values can have rules **silently skipped** by OPA's rule index. A crafted value can make the index skip a rule that `glob.match` itself would match, so a `deny` rule keyed on a glob pattern can be **bypassed**.\r\n\r\nOPA's rule index selects the rules worth evaluating by splitting the value passed to `glob.match` into segments and comparing them with the segments of each rule's pattern. It split the value as if a backslash escaped the next character, but `glob.match` treats a backslash in the value as an ordinary character. A backslash right before a delimiter therefore merged two segments for the index while `glob.match` still saw two:\r\n\r\n* `glob.match(\"*.exe\", [], \"setup\\\\.exe\")` is `true`, but the index saw the value as one segment against the pattern's two, and skipped the rule.\r\n\r\n> [!TIP]\r\n> `glob.match` itself is not affected; only the rule index's decision which rules to evaluate is. Evaluation with rule indexing disabled (`opa eval --disable-indexing`) gives the correct result.\r\n\r\n> [!TIP]\r\n> Policies compiled to Wasm are not affected: the Wasm compiler does not use the rule index, and Wasm modules evaluate every rule.\r\n> IR-based Rego evaluators are not automatically affected either. The plan they execute contains no rule index, so unless an evaluator adds rule indexing of its own, it evaluates `glob.match` rules as written.\r\n\r\n### Details\r\n\r\nTo be affected, you need:\r\n* A rule whose body calls `glob.match` with a constant pattern on a value from `input`, directly or through a local variable assigned from it.\r\n* A value that can contain a backslash where its owner chooses: before a delimiter, in a part of the value the pattern matches with a wildcard.\r\n\r\nConversely, you are not affected, if any of these hold:\r\n* Your policies don't use `glob.match`.\r\n* The values passed to it can't contain backslashes.\r\n* The `glob.match` call is not one the index uses: its result is assigned to a variable, the pattern comes from `data` or another rule, or the value is the result of a function call.\r\n\r\nRego | Safe?\r\n---|---\r\n`deny if glob.match(\"*.exe\", [], input.filename)` | :x:\r\n`deny if { f := input.filename; glob.match(\"*.exe\", [], f) }` | :x:\r\n`deny if { m := glob.match(\"*.exe\", [], input.filename); m }` | ✅\r\n`deny if { some p in data.patterns; glob.match(p, [], input.filename) }` | ✅\r\n`deny if glob.match(\"*.exe\", [], lower(input.filename))` | ✅\r\n`deny if endswith(input.filename, \".exe\")` | ✅\r\n\r\nUntil you can upgrade, rejecting backslashes closes the bypass for an affected rule:\r\n\r\n```rego\r\ndeny contains \"backslashes are not allowed\" if contains(input.filename, \"\\\\\")\r\n```\r\n\r\n### Proof of concept\r\n\r\n`poc.rego`:\r\n```rego\r\npackage poc\r\n\r\ndeny contains \"executables are not allowed\" if glob.match(\"*.exe\", [], input.filename)\r\n```\r\n\r\nA plain file name is denied:\r\n\r\n```console\r\n$ echo '{\"filename\": \"setup.exe\"}' | opa eval -I -d poc.rego -f raw 'data.poc.deny'\r\n[\"executables are not allowed\"]\r\n```\r\n\r\nA backslash before the dot makes the `deny` disappear, although `glob.match` still matches the value, and evaluation without the index still denies:\r\n\r\n```console\r\n$ cat input.json\r\n{\"filename\": \"setup\\\\.exe\"}\r\n$ opa eval -i input.json -d poc.rego -f raw 'data.poc.deny'\r\n[]\r\n$ opa eval -i input.json -f raw 'glob.match(\"*.exe\", [], input.filename)'\r\ntrue\r\n$ opa eval --disable-indexing -i input.json -d poc.rego -f raw 'data.poc.deny'\r\n[\"executables are not allowed\"]\r\n```\r\n\r\nThe same holds for a running server:\r\n\r\n```console\r\n$ curl -s localhost:8181/v1/data/poc/deny -d '{\"input\": {\"filename\": \"setup\\\\.exe\"}}'\r\n{\"result\":[]}\r\n```\r\n\r\n### Impact\r\n\r\nA rule that should apply, by the semantics of `glob.match`, is not evaluated. Where that rule is a `deny`, an attacker who controls the matched value can bypass it by adding a backslash; whether the downstream system treats the resulting value as the one the policy meant to block depends on that system. Where it is an `allow`, the request is refused instead.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-dev",
+        "purl": "pkg:apk/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-dev",
+        "purl": "pkg:apk/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-fips-dev",
+        "purl": "pkg:apk/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-fips-dev",
+        "purl": "pkg:apk/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa-fips",
+        "purl": "pkg:apk/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa-fips",
+        "purl": "pkg:apk/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "opa",
+        "purl": "pkg:apk/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "opa",
+        "purl": "pkg:apk/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-r0",
+        "1.19.0-r0",
+        "1.19.0-r1",
+        "1.19.1-r0",
+        "1.19.1-r1",
+        "1.20.0-r0",
+        "1.20.1-r0",
+        "1.20.1-r1",
+        "1.20.2-r0",
+        "1.20.2-r1",
+        "1.21.0-r0",
+        "1.21.1-r0",
+        "1.21.1-r1",
+        "1.21.1-r2",
+        "1.21.2-r0",
+        "1.21.3-r0",
+        "1.21.3-r1",
+        "1.21.4-r0",
+        "1.21.4-r1",
+        "1.22.0-r0",
+        "1.22.1-r0",
+        "1.22.2-r0",
+        "1.22.2-r1",
+        "1.22.3-r0",
+        "1.22.3-r1",
+        "1.22.4-r0",
+        "1.22.4-r1",
+        "1.23.0-r0",
+        "1.23.0-r1",
+        "1.23.2-r0",
+        "1.23.2-r1",
+        "1.23.2-r2",
+        "1.23.3-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-dev",
+        "purl": "pkg:deb/dhi/opa-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0",
+        "1.23.2-1",
+        "1.23.2-2",
+        "1.23.3-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-fips-dev",
+        "purl": "pkg:deb/dhi/opa-fips-dev"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0",
+        "1.23.2-1",
+        "1.23.2-2",
+        "1.23.3-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa-fips",
+        "purl": "pkg:deb/dhi/opa-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0",
+        "1.23.2-1",
+        "1.23.2-2",
+        "1.23.3-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opa",
+        "purl": "pkg:deb/dhi/opa"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.18.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.18.2-0",
+        "1.19.0-0",
+        "1.19.0-1",
+        "1.19.1-0",
+        "1.19.1-1",
+        "1.20.0-0",
+        "1.20.1-0",
+        "1.20.1-1",
+        "1.20.2-0",
+        "1.20.2-1",
+        "1.21.0-0",
+        "1.21.1-0",
+        "1.21.1-1",
+        "1.21.1-2",
+        "1.21.2-0",
+        "1.21.3-0",
+        "1.21.3-1",
+        "1.21.4-0",
+        "1.21.4-1",
+        "1.22.0-0",
+        "1.22.1-0",
+        "1.22.2-0",
+        "1.22.2-1",
+        "1.22.3-0",
+        "1.22.3-1",
+        "1.22.4-0",
+        "1.22.4-1",
+        "1.23.0-0",
+        "1.23.0-1",
+        "1.23.2-0",
+        "1.23.2-1",
+        "1.23.2-2",
+        "1.23.3-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-x3rb-cwsn-x35q-ziza"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h"
+    }
+  ]
+}
