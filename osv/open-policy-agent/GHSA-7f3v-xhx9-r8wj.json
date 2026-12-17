@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-16T19:23:41Z",
+  "published": "2026-12-16T19:23:41Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-7f3v-xhx9-r8wj",
+  "details": "### Summary\r\n\r\nUsers of OPA's Wasm modules, when compiled from a policy that's feeding uncontrolled input to the `json.is_valid()` builtin, can be exposed to **memory corruption of the Wasm VM.**\r\n\r\nBooleans in OPA's Wasm modules are interned. When an OPA value is freed, booleans are exempt from that. The `json.is_valid` builtin's implementation had used the wrong method for freeing its allocated value, and thus also freed the _interned bool_ value.\r\n\r\nThe condition can be triggered only when `json.is_valid`'s argument is a _string that parses to a JSON boolean_ — i.e. `true`/`false`, optionally with surrounding JSON whitespace or trailing characters (see below). Numbers, null, strings, objects and arrays are unaffected.\r\n\r\nReported by https://orb.security.\r\n\r\n\u003e [!WARNING]\r\n\u003e The fix is in the Wasm module compiler, so if you update the version of OPA you use to compile your policies to Wasm modules, the issue would be resolved regardless of the host environment. For example, OPA v1.23.0 can safely run the Wasm module compiled with a more recent version of OPA that has the fix, even though the Wasm compiler in OPA v1.23.0 is faulty.\r\n\u003e Conversely, Wasm modules compiled with a faulty version (\u003e= v0.37.0, \u003c=v1.23.0) are **still a problem** when evaluated in OPA v1.23.1.\r\n\r\n\u003e [!TIP]\r\n\u003e All \"normal\" Rego evaluation is unaffected. Any IR-based Rego evaluators are also not affected.\r\n\r\n\u003e [!TIP]\r\n\u003e The memory space of the host program, i.e. the OPA server, **is not affected.** Only the sandboxed VM memory of the Wasm module is. The same applies to other Wasm SDKs and host systems, the memory corruption is contained within the VM.\r\n\r\n### Details\r\n\r\nTo be affected, you need\r\n* A policy that is compiled to Wasm that exposes user-controlled input to the `json.is_valid` builtin.\r\n* Any Wasm-evaluating host environment that keeps the module memory intact between evaluations: any version of OPA with a Wasm engine (Wazero in recent OPAs, Wasmtime in older versions), the NodeJS Wasm SDK or the Java Wasm SDK.\r\n\r\nConversely, you are not affected, if any of these hold:\r\n* You don't use OPA's Wasm modules.\r\n* You do, but you don't use the `json.is_valid` builtin in your policies.\r\n* You do, but you don't use it on user-controlled input, or have other means to ensure that the input is not a plain boolean.\r\n\r\n\r\nRego | Safe?\r\n---|---\r\n`json.is_valid(\"true\")` | :x:\r\n`json.is_valid(\"    true     \")` | :x:\r\n`json.is_valid(\"trueeee\")` | :x: (Wasm ignores trailing characters until OPA v1.24.0)\r\n`json.is_valid(input)` | :x:\r\n`json.is_valid(input.foo)` | :x:\r\n`[json.is_valid(input), json.is_valid(input)]` (two calls in one query) | :x: (can hang the evaluation)\r\n`json.is_valid(data.some.json_string)` | ✅ (assuming `data` isn't user-controlled)\r\n`_ = json.unmarshal(input)` | ✅\r\n\r\nSince `json.unmarshal()` subsumes `json.is_valid()`, calling `json.is_valid()` in the last row would be redundant.\r\n\r\n### Proof of concept\r\n\r\n`poc.rego`:\r\n```rego\r\npackage poc\r\nvalid := json.is_valid(input.text)\r\necho := input.text\r\n```\r\nThe memory corruption can be exhibited using `opa eval -twasm` alone:\r\n\r\n```console\r\n$ echo '{\"text\": \"true\"}' | opa eval -fpretty -t wasm -d poc.rego -I 'data.poc.valid'\r\n1 error occurred: wasm error: out of bounds memory access\r\nwasm stack trace:\r\n        opa.wasm.opa_json_writer_emit_string(i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_value(i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_object_element(i32,i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_collection(i32,i32,i32,i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_value(i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_set_element(i32,i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_collection(i32,i32,i32,i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_set_literal(i32,i32) i32\r\n        opa.wasm.opa_json_writer_emit_value(i32,i32) i32\r\n        opa.wasm.opa_json_writer_write(i32,i32) i32\r\n        opa.wasm.opa_value_dump(i32) i32\r\n        opa.wasm.opa_eval(i32,i32,i32,i32,i32,i32,i32) i32\r\n```\r\n\r\nA running OPA server with that policy returns an internal server error with the same stack trace. **However**, subsequent calls show a corrupted response:\r\n\r\n```console\r\n$ opa build -t wasm -e poc/valid -e poc/echo -o bundle.tar.gz poc.rego\r\n$ GOMAXPROCS=1 opa run -s -b bundle.tar.gz\r\n```\r\n(Note that we set GOMAXPROCS=1 to get a deterministic reproduction: with a larger pool, a single crafted request corrupts only one VM; an attacker can poison the whole pool by sending GOMAXPROCS crafted requests concurrently.)\r\n\r\nNow, sending requests shows that after the internal server error, the memory is still in a bad state:\r\n\r\n```console\r\n# 1. benign request on a clean worker -\u003e correct\r\ncurl -s localhost:8181/v1/data/poc/echo  -d '{\"input\":{\"text\":\"hello\"}}'\r\n#    {\"result\":\"hello\"}\r\n\r\n# 2. one crafted request -\u003e HTTP 500, poisons this worker\r\ncurl -s localhost:8181/v1/data/poc/valid -d '{\"input\":{\"text\":\"true\"}}'\r\n#    {\"code\":\"internal_error\",\"message\":\"wasm error: out of bounds memory access\\nwasm stack trace: ...\"}\r\n\r\n# 3. the SAME benign request, now answered incorrectly, and it stays that way\r\ncurl -s localhost:8181/v1/data/poc/echo  -d '{\"input\":{\"text\":\"hello\"}}'\r\n#    {}          \u003c- undefined; should be {\"result\":\"hello\"}\r\ncurl -s localhost:8181/v1/data/poc/echo  -d '{\"input\":{\"text\":\"hello\"}}'\r\n#    {}\r\n```\r\n\r\n\r\n### Impact\r\n\r\nWhen the memory of a running Wasm module is kept across multiple evaluations (this is the standard case), subsequent evaluations will misbehave. Most likely, it'll yield an unexpected **undefined** response.\r\n\r\n\u003e [!NOTE]\r\n\u003e While the concrete impact may vary, we have verified the persistent memory corruption in `npm-opa-wasm`, and `java-opa-wasm`, too, as well as with versions of OPA prior to the Wasmtime-to-Wazero change which happened in v1.19.0. Again, the host environments do not need updating, the Wasm compiler needs the fix from OPA v1.23.1, and your Wasm-compiled modules, such as Wasm bundles (`opa build -t wasm ...`) **need to be re-compiled**.\r\n\r\n\r\n### Checking whether a compiled Wasm module is affected\r\n\r\n\r\nThe vulnerability lives in the Wasm runtime baked into each compiled `policy.wasm`, so whether a given module is affected depends on the OPA version that compiled it — not on the OPA/SDK/host that evaluates it. You can determine this directly from the module using [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools) (`wasm-objdump` from WABT works too).\r\n\r\n\u003cdetails\u003e\u003csummary\u003eSnippet and Interpretation\u003c/summary\u003e\r\n\r\nIf you have a bundle, extract the module first:\r\n\r\n```sh\r\ntar -xzf bundle.tar.gz policy.wasm       # path per the bundle's .manifest \"wasm\" entries\r\n```\r\n\r\nThen run:\r\n\r\n```sh\r\nused=$(wasm-tools print policy.wasm | grep -cE 'call \\$opa_json_is_valid\\b')\r\nbody=$(wasm-tools print policy.wasm | awk '/\\(func \\$opa_json_is_valid[ (]/{f=1} f{print} f\u0026\u0026/^  \\)/{exit}')\r\n\r\necho \"json.is_valid is used in $used place(s)\"\r\nif [ \"$used\" -eq 0 ]; then\r\n  echo \"=\u003e NOT affected (builtin unused; its code is dead-code-eliminated)\"\r\nelif echo \"$body\" | grep -q 'call \\$opa_free'; then\r\n  echo \"=\u003e AFFECTED (runtime frees the parse result with opa_free)\"\r\nelif echo \"$body\" | grep -qE 'call \\$(__)?opa_value_free'; then\r\n  echo \"=\u003e FIXED (runtime frees the parse result with opa_value_free)\"\r\nelse\r\n  echo \"=\u003e inconclusive (see note on stripped name sections)\"\r\nfi\r\n```\r\n\r\nInterpretation:\r\n\r\n- **`json.is_valid` used in 0 places** — not affected, regardless of the compiling OPA version. The builtin's implementation is removed from the module by dead-code elimination when unused.\r\n- **Used, and `opa_json_is_valid` calls `opa_free`** — affected. Recompile the module with a patched OPA (v1.23.1 or later) and redeploy.\r\n- **Used, and `opa_json_is_valid` calls `opa_value_free`** — already built with a patched OPA.\r\n\r\nNote: this reads the module's function names (the Wasm *name* section), which OPA emits by default and `wasm-opt --debuginfo` preserves. If the names were deliberately stripped (`wasm-strip`, or `wasm-opt` without `--debuginfo`), the symbols above won't be present; identify the function structurally instead — the one that calls `opa_json_parse` and then a single free function before returning via `opa_boolean`.\r\n\r\n\u003c/details\u003e",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "open-policy-agent",
+        "purl": "pkg:dhi/open-policy-agent"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0.37.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/open-policy-agent/opa"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "open-policy-agent",
+        "purl": "pkg:dhi/open-policy-agent"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0.37.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "OPA"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/open-policy-agent/opa/security/advisories/GHSA-7f3v-xhx9-r8wj"
+    }
+  ]
+}
