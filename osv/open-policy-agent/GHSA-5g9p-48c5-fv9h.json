@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-16T19:23:18Z",
+  "published": "2026-12-16T19:23:18Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5g9p-48c5-fv9h",
+  "details": "### Summary\r\n\r\nPolicies that use `glob.match` on user-controlled values can have rules **silently skipped** by OPA's rule index. A crafted value can make the index skip a rule that `glob.match` itself would match, so a `deny` rule keyed on a glob pattern can be **bypassed**.\r\n\r\nOPA's rule index selects the rules worth evaluating by splitting the value passed to `glob.match` into segments and comparing them with the segments of each rule's pattern. It split the value as if a backslash escaped the next character, but `glob.match` treats a backslash in the value as an ordinary character. A backslash right before a delimiter therefore merged two segments for the index while `glob.match` still saw two:\r\n\r\n* `glob.match(\"*.exe\", [], \"setup\\\\.exe\")` is `true`, but the index saw the value as one segment against the pattern's two, and skipped the rule.\r\n\r\n\u003e [!TIP]\r\n\u003e `glob.match` itself is not affected; only the rule index's decision which rules to evaluate is. Evaluation with rule indexing disabled (`opa eval --disable-indexing`) gives the correct result.\r\n\r\n\u003e [!TIP]\r\n\u003e Policies compiled to Wasm are not affected: the Wasm compiler does not use the rule index, and Wasm modules evaluate every rule.\r\n\u003e IR-based Rego evaluators are not automatically affected either. The plan they execute contains no rule index, so unless an evaluator adds rule indexing of its own, it evaluates `glob.match` rules as written.\r\n\r\n### Details\r\n\r\nTo be affected, you need:\r\n* A rule whose body calls `glob.match` with a constant pattern on a value from `input`, directly or through a local variable assigned from it.\r\n* A value that can contain a backslash where its owner chooses: before a delimiter, in a part of the value the pattern matches with a wildcard.\r\n\r\nConversely, you are not affected, if any of these hold:\r\n* Your policies don't use `glob.match`.\r\n* The values passed to it can't contain backslashes.\r\n* The `glob.match` call is not one the index uses: its result is assigned to a variable, the pattern comes from `data` or another rule, or the value is the result of a function call.\r\n\r\nRego | Safe?\r\n---|---\r\n`deny if glob.match(\"*.exe\", [], input.filename)` | :x:\r\n`deny if { f := input.filename; glob.match(\"*.exe\", [], f) }` | :x:\r\n`deny if { m := glob.match(\"*.exe\", [], input.filename); m }` | ✅\r\n`deny if { some p in data.patterns; glob.match(p, [], input.filename) }` | ✅\r\n`deny if glob.match(\"*.exe\", [], lower(input.filename))` | ✅\r\n`deny if endswith(input.filename, \".exe\")` | ✅\r\n\r\nUntil you can upgrade, rejecting backslashes closes the bypass for an affected rule:\r\n\r\n```rego\r\ndeny contains \"backslashes are not allowed\" if contains(input.filename, \"\\\\\")\r\n```\r\n\r\n### Proof of concept\r\n\r\n`poc.rego`:\r\n```rego\r\npackage poc\r\n\r\ndeny contains \"executables are not allowed\" if glob.match(\"*.exe\", [], input.filename)\r\n```\r\n\r\nA plain file name is denied:\r\n\r\n```console\r\n$ echo '{\"filename\": \"setup.exe\"}' | opa eval -I -d poc.rego -f raw 'data.poc.deny'\r\n[\"executables are not allowed\"]\r\n```\r\n\r\nA backslash before the dot makes the `deny` disappear, although `glob.match` still matches the value, and evaluation without the index still denies:\r\n\r\n```console\r\n$ cat input.json\r\n{\"filename\": \"setup\\\\.exe\"}\r\n$ opa eval -i input.json -d poc.rego -f raw 'data.poc.deny'\r\n[]\r\n$ opa eval -i input.json -f raw 'glob.match(\"*.exe\", [], input.filename)'\r\ntrue\r\n$ opa eval --disable-indexing -i input.json -d poc.rego -f raw 'data.poc.deny'\r\n[\"executables are not allowed\"]\r\n```\r\n\r\nThe same holds for a running server:\r\n\r\n```console\r\n$ curl -s localhost:8181/v1/data/poc/deny -d '{\"input\": {\"filename\": \"setup\\\\.exe\"}}'\r\n{\"result\":[]}\r\n```\r\n\r\n### Impact\r\n\r\nA rule that should apply, by the semantics of `glob.match`, is not evaluated. Where that rule is a `deny`, an attacker who controls the matched value can bypass it by adding a backslash; whether the downstream system treats the resulting value as the one the policy meant to block depends on that system. Where it is an `allow`, the request is refused instead.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "open-policy-agent",
+        "purl": "pkg:dhi/open-policy-agent"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/open-policy-agent/opa"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "open-policy-agent",
+        "purl": "pkg:dhi/open-policy-agent"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "OPA"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h"
+    }
+  ]
+}
