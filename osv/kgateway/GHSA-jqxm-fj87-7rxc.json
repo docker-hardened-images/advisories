@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-17T20:47:49Z",
+  "published": "2026-12-17T20:47:49Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jqxm-fj87-7rxc",
+  "details": "### Summary\r\n\r\nA tenant who can create Backends and BackendConfigPolicies in their own namespace could take over another namespace's HTTP CONNECT tunnel (`BackendConfigPolicy` `spec.tunnel`) on a shared Gateway. Depending on which listener Envoy loaded first, either the victim's upstream requests, credentials included, were sent through a forward proxy the attacker controls, or the attacker's routes left through the victim's forward proxy, authenticated with the `Proxy-Authorization` value from the victim's Secret. No ReferenceGrant, HTTPRoute or admission to the victim's Gateway was needed, and both policies reported `Accepted=True`.\r\n\r\n### Impact\r\n\r\nInterception of another tenant's tunneled upstream traffic, or use of another tenant's forward proxy credentials. The attacker needs write access to Backends and BackendConfigPolicies in one namespace served by the same proxy, and the victim's namespace and Backend name. The takeover is deterministic when the attacker's objects exist before the victim's tunnel; otherwise it happens on some proxy restarts, or after the victim's policy is briefly removed. TLS to the destination prevents reading the traffic only if the victim's policy verifies the server's subject alternative names.\r\n\r\n### Details\r\n\r\n`translateTunnelResources` in `pkg/kgateway/extensions2/plugins/backendconfigpolicy/tunnel_resources.go` placed each tunneled Backend's generated CONNECT listener, and that cluster's only endpoint, on the abstract Unix socket `@tunnel_\u003cFNV-1a 64 of the cluster name\u003e`. The cluster name (`backend_\u003cnamespace\u003e_\u003cname\u003e_\u003cport\u003e`) is mostly chosen by the Backend's owner, FNV-1a is not collision resistant, and nothing checked for duplicate socket paths across namespaces. A tenant could therefore choose a Backend name whose socket path equals another namespace's. Envoy keeps the listener it loads first for a path, and both clusters then connect to it.\r\n\r\n### Patches\r\n\r\nThe fix derives the socket path from the SHA-256 digest of the cluster name, so paths no longer collide. Every tunnel's socket path changes once on upgrade. The patched versions will be the next v2.5.x patch release; this advisory will be updated with them and the fix before publication.\r\n\r\nThe tunnel feature was introduced in v2.5.0 (#14794), so earlier release lines are not affected.\r\n\r\n### Workarounds\r\n\r\nDo not use `BackendConfigPolicy` tunnels on a Gateway whose proxy serves namespaces that do not trust each other.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/14794\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-jqxm-fj87-7rxc"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:54:17Z",
+  "published": "2026-12-17T20:54:17Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-cpgm-9h5q-h5cq",
+  "details": "### Summary\r\n\r\nA `BackendConfigPolicy` whose `tls` block names no usable root CA is reported `Accepted=True`, but kgateway configured Envoy's upstream TLS without a validation context, so Envoy accepted any certificate the backend presented. Two policy shapes that the CRD admitted reach this path:\r\n\r\n- `tls.wellKnownCACertificates` set to any value other than `System` (for example `example.com/corporate-roots`). The value was only logged as an error.\r\n- `tls.insecureSkipVerify: false` on its own. The one-of rule left no way to also name a CA, so it behaved exactly like `true`.\r\n\r\n### Impact\r\n\r\nAn attacker who can answer on the backend's address, either on the network path between the proxy and the backend or by controlling DNS for a static Backend host, can terminate the proxy's TLS connection with any certificate and read and modify requests and responses, including credentials such as the client's `Authorization` header. No Kubernetes permissions are needed. Only the traffic to backends covered by such a policy is exposed, and the policy's status gives no indication that verification is off.\r\n\r\n### Details\r\n\r\n`buildValidationContext` in `pkg/kgateway/extensions2/plugins/backendconfigpolicy/tls.go` returned no validation context and no error when no root CA and no subject alternative names were configured. The unsupported `wellKnownCACertificates` value fell through the `default:` case of the CA switch after being logged.\r\n\r\n### Patches\r\n\r\nFixed on `main` by [#14780](https://github.com/kgateway-dev/kgateway/pull/14780) and [#15056](https://github.com/kgateway-dev/kgateway/pull/15056), and on the `v2.5.x` and `v2.4.x` branches by [#15143](https://github.com/kgateway-dev/kgateway/pull/15143) and [#15144](https://github.com/kgateway-dev/kgateway/pull/15144). The patched versions will be the next v2.5.x and v2.4.x patch releases.\r\n\r\nAfter upgrading:\r\n\r\n- `insecureSkipVerify: false` is rejected at admission. Existing policies with it are validated against the system CA certificates.\r\n- `wellKnownCACertificates` values other than `System` are rejected at admission. Existing policies with one report `Accepted=False` instead of connecting without verification.\r\n- When validating against the system CA certificates with `sni` set and no `verifySubjectAltNames`, the backend certificate must also be valid for the `sni`, except on dynamic forward proxy Backends, which check the certificate against each request's host.\r\n\r\nRelease lines older than v2.4.x have not been patched.\r\n\r\n### Workarounds\r\n\r\nConfigure a trust source explicitly: `wellKnownCACertificates: System`, or a `secretRef` or `files` that includes the root CA. Do not use `insecureSkipVerify: false` or a `wellKnownCACertificates` value other than `System`.\r\n\r\nA `secretRef` Secret without `ca.crt`, or `files` without `rootCA`, also does not verify the backend certificate. That behaviour is documented and is not changed by this fix.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/14780\r\n- https://github.com/kgateway-dev/kgateway/pull/15056\r\n- https://github.com/kgateway-dev/kgateway/pull/15143\r\n- https://github.com/kgateway-dev/kgateway/pull/15144\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-cpgm-9h5q-h5cq"
+    }
+  ]
+}

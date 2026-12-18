@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:52:53Z",
+  "published": "2026-12-17T20:52:53Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-658g-53qg-498q",
+  "details": "### Summary\r\n\r\nWhen a TrafficPolicy's `apiKeyAuth.secretSelector` matches on a label with an empty value (a marker label such as `keys.example.com/gold: \"\"`), kgateway also selects Secrets in the policy's namespace that do not carry that label at all. Their values are accepted as valid API keys for the route.\r\n\r\n### Impact\r\n\r\nA client holding an API key issued for a different route or tier, or knowing any value stored in another selected Secret, passes the route's API key check and is forwarded upstream under that Secret's client id. The policy reports `Accepted=True`, and `kubectl get secrets -l` with the same selector lists only the intended Secrets, so the over-match is not visible.\r\n\r\nOnly policies whose `secretSelector` uses an empty-valued label are affected.\r\n\r\n### Details\r\n\r\n`SecretIndex.GetSecretsBySelector` in `pkg/krtcollections/secrets.go` compared `objLabels[key] != value`, so a missing label read as `\"\"` and satisfied an empty-valued selector entry. Kubernetes label selectors require the key to be present.\r\n\r\n### Patches\r\n\r\nFixed on `main` by [#15050](https://github.com/kgateway-dev/kgateway/pull/15050), and on the `v2.5.x` and `v2.4.x` branches by [#15085](https://github.com/kgateway-dev/kgateway/pull/15085) and [#15091](https://github.com/kgateway-dev/kgateway/pull/15091). The patched versions will be the next v2.5.x and v2.4.x patch releases; this advisory will be updated with them before publication.\r\n\r\nRelease lines older than v2.4.x have not been patched.\r\n\r\n### Workarounds\r\n\r\nUse labels with non-empty values in `apiKeyAuth.secretSelector`.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/15050\r\n- https://github.com/kgateway-dev/kgateway/pull/15085\r\n- https://github.com/kgateway-dev/kgateway/pull/15091\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-658g-53qg-498q"
+    }
+  ]
+}
