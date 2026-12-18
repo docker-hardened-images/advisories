@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-17T09:59:22Z",
+  "published": "2026-12-17T09:59:22Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-rxmr-m2mw-855x",
+  "details": "### Summary\r\nWhen code-server was set up with `password` rather than `hashed-password`, it passed the session cookie to Argon2 as the stored hash without checking it first. Argon2 reads its memory and time cost from that value, so an unauthenticated client could choose how much memory the server used to check the cookie.\r\n\r\n### Impact\r\nAnyone who could reach code-server could send one or a few requests with a crafted cookie and make the server use gigabytes of memory. A container with a memory limit can be killed and keep restarting, closing every open editor session. On a host without a memory limit, the effect depends on how much memory is available.\r\n\r\n\u003e No login or user interaction is needed. This affects the default setup, where the password is set with `password` in `config.yaml` or the `PASSWORD` environment variable. It only affects availability. It does not give access to the editor or any data. Deployments using `hashed-password` or `--auth none` are not affected.\r\n\r\n### Patches\r\ncode-server now rejects a session cookie before checking it unless its Argon2 settings match the ones code-server uses itself.\r\n\r\nThis issue is fixed in v4.151.0. Please upgrade to that version or later.\r\n\r\n### Workarounds\r\nSet `hashed-password` instead of `password`, or limit network access to code-server to trusted users.\r\n\r\n### References\r\n- https://github.com/coder/code-server/pull/8203\r\n\r\n### Credits\r\nWe'd like to thank @MAYASEVEN and @curryadmin for reporting this issue.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kubeflow-codeserver-python",
+        "purl": "pkg:dhi/kubeflow-codeserver-python"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.11.0"
+            },
+            {
+              "fixed": "4.151.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "npm",
+        "source_package": "code-server"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/coder/code-server/security/advisories/GHSA-rxmr-m2mw-855x"
+    }
+  ]
+}

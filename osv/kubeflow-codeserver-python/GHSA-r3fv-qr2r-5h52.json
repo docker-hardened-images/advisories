@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-17T10:13:39Z",
+  "published": "2026-12-17T10:13:39Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-r3fv-qr2r-5h52",
+  "details": "### Summary\r\ncode-server did not set the `Secure` attribute on its login cookie. If a signed-in user's browser made a plain `http://` request to the code-server host, it sent the cookie unencrypted, even when code-server was served over HTTPS. Someone who could see that traffic could copy the cookie and use it to sign in.\r\n\r\n### Impact\r\nThe login cookie gives full access to code-server, which includes the terminal and the files of the user running it. code-server accepts a copied cookie until the password is changed.\r\n\r\n\u003e The attacker must be able to see the victim's network traffic, for example on the same Wi-Fi or through a proxy they control. The victim's browser must also make a plain `http://` request to the host, for example by typing `http://` or loading a link the attacker injects. When code-server uses `--cert`, it redirects plain HTTP to HTTPS, but the browser has already sent the cookie by then. Deployments that use `--auth none` do not set this cookie.\r\n\r\n### Patches\r\ncode-server now sets `Secure` on the login cookie when the browser connects over HTTPS, either directly with `--cert` or through a proxy that sends `X-Forwarded-Proto` or `Forwarded`. Plain HTTP logins, for example on localhost, still work without `Secure`. If code-server runs behind a proxy, make sure the proxy sends one of these headers.\r\n\r\nThis issue is fixed in v4.151.0. Please upgrade to that version or later. Cookies set before the upgrade do not have `Secure`, so users should log out and log in again after upgrading. If you think a cookie may have been copied, change the password.\r\n\r\n### Workarounds\r\nPut code-server behind a TLS proxy that sends `Strict-Transport-Security` and does not accept plain HTTP, or use `--auth none` behind a proxy that handles authentication.\r\n\r\n### References\r\n- https://github.com/coder/code-server/pull/8202\r\n\r\n### Credits\r\nWe'd like to thank @curryadmin for reporting this issue.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kubeflow-codeserver-python",
+        "purl": "pkg:dhi/kubeflow-codeserver-python"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "4.151.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "npm",
+        "source_package": "code-server"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/coder/code-server/security/advisories/GHSA-r3fv-qr2r-5h52"
+    }
+  ]
+}
