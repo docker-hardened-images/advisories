@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-17T20:53:35Z",
+  "published": "2026-12-17T20:53:35Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hhxv-rjjx-xrq4",
+  "details": "### Summary\r\n\r\nTwo defects in how kgateway merges several ListenerPolicies that apply to the same Gateway port:\r\n\r\n1. **Settings leak across namespaces.** The per-port merge wrote into the first policy's shared, cached IR. When a platform ListenerPolicy in the global policy namespace uses `perPort[].listener.httpSettings` and selects Gateways by a label that tenants can set on their own Gateways, a tenant's ListenerPolicy merged on the same port writes its HTTP listener settings into the platform policy. Every other Gateway that the platform policy selects is then translated with the tenant's settings, for example an access logger that sends the victim Gateway's request logs, including chosen headers such as `Authorization`, to the tenant's backend. The settings persist after the tenant deletes their policy, until the platform policy is rebuilt.\r\n2. **Defaults silently dropped.** A `perPort` entry in any ListenerPolicy, even an empty one, discarded the `default` section of every other ListenerPolicy on that port, including a higher-priority `sectionName` policy. Settings such as `earlyRequestHeaderModifier`, `useRemoteAddress`/XFF trust, header and connection limits, timeouts and PROXY protocol stopped applying while the affected policy still reported `Accepted=True` and `Attached=True`.\r\n\r\n### Impact\r\n\r\nDefect 1 is a cross-namespace issue. It requires `KGW_GLOBAL_POLICY_NAMESPACE` to be set (it is off by default) and a global ListenerPolicy with `perPort` HTTP settings and a tenant-settable selector.\r\n\r\nDefect 2 crosses no namespace boundary: both policies must be written by someone with ListenerPolicy rights in the Gateway's namespace. It matters where a backend trusts a header or client address because a ListenerPolicy enforces it.\r\n\r\n### Details\r\n\r\nBoth are in `mergePerPort` in `pkg/kgateway/extensions2/plugins/listenerpolicy/merge.go`. The first policy's per-port entry was stored by value, but its `http` field pointed into that policy's IR, so merging a second policy wrote through to it. And when the higher-priority policy had no entry for a port, it adopted the other policy's `perPort` entry without its own `default`.\r\n\r\n### Patches\r\n\r\nFixed in v2.5.0 by [#14859](https://github.com/kgateway-dev/kgateway/pull/14859). Fixed on the `v2.4.x` branch by [#15145](https://github.com/kgateway-dev/kgateway/pull/15145); the patched version will be the next v2.4.x patch release, and this advisory will be updated with it before publication.\r\n\r\nRelease lines older than v2.4.x have not been patched.\r\n\r\n### Workarounds\r\n\r\nLeave `KGW_GLOBAL_POLICY_NAMESPACE` unset, or do not use `perPort` HTTP settings in global ListenerPolicies whose selectors tenants can satisfy. Avoid combining a `perPort` entry in one ListenerPolicy with `default` settings in another on the same port.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/14859\r\n- https://github.com/kgateway-dev/kgateway/pull/15145\r\n\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-hhxv-rjjx-xrq4"
+    }
+  ]
+}

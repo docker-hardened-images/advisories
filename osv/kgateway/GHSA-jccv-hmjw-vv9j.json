@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:55:08Z",
+  "published": "2026-12-17T20:55:08Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jccv-hmjw-vv9j",
+  "details": "### Summary\r\n\r\nThe Rustformation template functions `get_cookie()` and `get_cookie_i()` strip Unicode whitespace (such as U+00A0) from cookie names, and the first cookie with a given name wins. A client can send a padded cookie like `\u003cU+00A0\u003etenant=acme` before the real `tenant` cookie, and `get_cookie(\"tenant\")` then returns `acme`. Other components that read the same `Cookie` header still see the real cookie. If one of them checks the cookie and the transformation forwards it to a backend that trusts it, the backend receives a value that was never checked.\r\n\r\n### Details\r\n\r\nRust's `str::trim()` removes all Unicode whitespace, including U+00A0, U+2000–U+200A and U+3000, none of which is whitespace in HTTP. As a result, `\u003cU+00A0\u003etenant` and `tenant\u003cU+00A0\u003e` are both stored as `tenant`. Because the first occurrence wins, a padded cookie placed first hides the real one. Standard cookie parsers, such as Go's `net/http`, don't do this.\r\n\r\n`get_cookie_i()` also lowercases names with `to_lowercase()`, which maps U+212A KELVIN SIGN to `k`. A cookie named `to\u003cU+212A\u003een` therefore collides with `token`.\r\n\r\nThis matters only when a transformation copies a cookie with `get_cookie()` or `get_cookie_i()` and sends it to a backend that trusts it because another component, such as an authorization service, has already checked that cookie.\r\n\r\n### Workarounds\r\n\r\n- Don't use `get_cookie()` / `get_cookie_i()` to forward a value that an ext auth service authorizes. Instead, have the auth service return the approved value as a response header and forward it to the backend.\r\n\r\n### Impact\r\n\r\nInterpretation conflict. On routes where a transformation extracting cookie value with `get_cookie()` or `get_cookie_i()` and forward to a backend may contain the shadow value instead.\r\n\r\n## For More Information\r\n\r\nIf you have any questions or comments about this advisory, please reach out in slack https://cloud-native.slack.com/archives/C080D3PJMS4",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-jccv-hmjw-vv9j"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:55:57Z",
+  "published": "2026-12-17T20:55:57Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-vhjv-jqpm-4gr6",
+  "details": "### Summary\r\n\r\nA GRPCRoute's `RequestMirror` filter is checked against ReferenceGrants as if the route were an HTTPRoute. A ReferenceGrant whose `from.kind` names only `HTTPRoute` therefore lets a GRPCRoute in the granted namespace mirror request copies to a Service or Backend in the granting namespace, although the same grant correctly refuses that GRPCRoute's `backendRefs`.\r\n\r\n### Impact\r\n\r\nA user who can write GRPCRoutes, but not HTTPRoutes, in a namespace that holds an HTTPRoute-only grant can send one-way copies of their own requests to a target in the granting namespace. Mirrored responses are discarded, so nothing is read back.\r\n\r\nThe mismatch also works the other way: a grant that correctly names `GRPCRoute` admits the route's `backendRefs` but not its mirror, which is dropped silently while the route reports `ResolvedRefs=True`.\r\n\r\n### Details\r\n\r\n`resolveExtension` in `pkg/krtcollections/policy.go` resolves built-in filters for both HTTPRoutes and GRPCRoutes but hard-coded the referring kind as `HTTPRoute` when checking ReferenceGrants for `RequestMirror`.\r\n\r\n### Patches\r\n\r\nFixed on `main` by [#14915](https://github.com/kgateway-dev/kgateway/pull/14915), and on the `v2.5.x` and `v2.4.x` branches by [#15086](https://github.com/kgateway-dev/kgateway/pull/15086) and [#15092](https://github.com/kgateway-dev/kgateway/pull/15092). The patched versions will be the next v2.5.x and v2.4.x patch releases; this advisory will be updated with them before publication.\r\n\r\nRelease lines older than v2.4.x have not been patched.\r\n\r\n### Workarounds\r\n\r\nScope ReferenceGrants to specific target names, and avoid HTTPRoute grants in namespaces where users who may not write HTTPRoutes can write GRPCRoutes.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/14915\r\n- https://github.com/kgateway-dev/kgateway/pull/15086\r\n- https://github.com/kgateway-dev/kgateway/pull/15092\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-vhjv-jqpm-4gr6"
+    }
+  ]
+}

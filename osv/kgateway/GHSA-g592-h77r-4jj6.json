@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:49:01Z",
+  "published": "2026-12-17T20:49:01Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-g592-h77r-4jj6",
+  "details": "### Summary\r\n\r\nWhen a `TrafficPolicy` transformation parses the request body as JSON (`body.parseAs: AsJson`), top-level JSON fields are copied into the template context after kgateway's internal state. A client can name a field after an internal key and change what the template functions `header()`, `request_header()` and `get_cookie()` return.\r\n\r\n### Details\r\n\r\nThe Rust transformation filter (Rustformation) renders templates with minijinja. Built-in functions read their data from reserved keys in the template context.\r\n\r\nIn `transform_request` (and `transform_response`), these keys are inserted first. With `parseAs: AsJson`, `add_context_from_json_body` then inserts every top-level JSON field into the same map.\r\n\r\nResponse transformations with `parseAs: AsJson` behave the same way. There the body comes from the upstream, so only a compromised or untrusted upstream can forge values.\r\n\r\n### Impact\r\n\r\nOn routes whose transformation sets body.parseAs: AsJson, a client can add JSON body fields with reserved internal names. These fields override the values that header(), request_header(), get_cookie() and get_cookie_i() return inside the transformation template.\r\n\r\nThis only matters when the transformation builds a header from a value the gateway set (not the client), and that header is then used by other filters, by Envoy or by the upstream. In that case an authenticated client can control the produced header's value. Authentication is not bypassed, and the original request headers are not modified.\r\n\r\n### Workarounds:\r\n\r\n- Don't combine `body.parseAs: AsJson` with `header()`, `request_header()` or `get_cookie()` in a transformation whose output upstream services trust.\r\n\r\n## For More Information\r\n\r\nIf you have any questions or comments about this advisory, please reach out in slack https://cloud-native.slack.com/archives/C080D3PJMS4",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-g592-h77r-4jj6"
+    }
+  ]
+}

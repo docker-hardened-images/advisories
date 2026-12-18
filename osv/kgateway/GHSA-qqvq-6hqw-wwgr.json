@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:51:27Z",
+  "published": "2026-12-17T20:51:27Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-qqvq-6hqw-wwgr",
+  "details": "### Summary\r\n\r\nThe `substring()` function in kgateway's Rust transformation filter (rustformation) panics when one of its offsets falls inside a multi-byte UTF-8 character. If a TrafficPolicy transformation template calls `substring()` on a value the client controls, such as a request header or cookie, an unauthenticated client can trigger the panic with one crafted header. Depending on the kgateway version, the Envoy proxy process crashes, or the request is forwarded with part of the header transformation silently skipped.\r\n\r\n### Details\r\n\r\n`substring(input, start, len)` uses `start` and `len` as byte offsets and slices the input string at those positions ([`jinja.rs`](https://github.com/kgateway-dev/kgateway/blob/v2.5.2/internal/envoy_modules/lib/transformation/src/jinja.rs#L70-L84)). In Rust, slicing a string at a position that is not a character boundary panics. Header and cookie values that are valid UTF-8 reach templates unchanged, so a client can choose a value where a multi-byte character straddles the template's offset. An overflowing `start + len` can panic the same way, but the length comes from the template, so that is not normally reachable by a client.\r\n\r\nThe filter does not catch the panic itself. What happens next depends on the Envoy dynamic-module SDK bundled with each release line:\r\n\r\n- **v2.4.x**: the SDK does not catch panics at the FFI boundary, so the panic aborts the Envoy process.\r\n- **v2.5.x**: the SDK catches the panic and stops the filter chain, but rustformation keeps no record of it. On routes where rustformation does not buffer the body (`body.parseAs: None`, or WebSocket upgrade requests), the next body callback returns `Continue`, and Envoy forwards the request with the header map left half-transformed. Every `set` and `add` entry after the panicking template, every `remove` entry, and the dynamic metadata are not applied. The response direction behaves the same way. On buffering routes (the default), the affected request hangs without a reply until Envoy's stream timeout fires.\r\n\r\nPreconditions:\r\n- A TrafficPolicy transformation whose template applies `substring()` to client-controlled input (a request header or cookie). This is not part of the default configuration.\r\n- The attacker needs no credentials, only the ability to send HTTP requests to the affected route.\r\n- For the header-bypass effect on v2.5.x, the route also sets `parseAs: None` or serves WebSocket upgrades.\r\n\r\n### Impact\r\n\r\n- **Denial of service (v2.4.x)**: one request crashes the Envoy proxy serving the Gateway. Repeated requests keep it down for all routes on that Gateway.\r\n- **Policy bypass (v2.5.x)**: headers the policy should remove or overwrite, such as an identity header that backends trust, reach the backend with the values the client sent. In the response direction, headers the policy should strip reach the client.\r\n- **Stalled requests (v2.5.x, buffering routes)**: the affected request gets no reply until the stream times out. Legitimate clients with non-ASCII header values can hit this by accident.\r\n\r\nOnly users whose TrafficPolicy transformation templates apply `substring()` to client-controlled values are affected.\r\n\r\n## For More Information\r\n\r\nIf you have any questions or comments about this advisory, please reach out in slack https://cloud-native.slack.com/archives/C080D3PJMS4",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-qqvq-6hqw-wwgr"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:46:56Z",
+  "published": "2026-12-17T20:46:56Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4fjp-h2h7-87cv",
+  "details": "### Summary\r\n\r\nWhen a TrafficPolicy replaces a request or response body (`transformation.request.body.value` / `transformation.response.body.value`), kgateway's rustformation filter rewrites only the part of the body Envoy has already buffered. If the body arrives in more than one HTTP/2 DATA frame, the last frame (the one carrying END_STREAM) is not read or drained. It is forwarded unchanged after the rewritten body, outside the new `content-length`. An unauthenticated client can use this to smuggle arbitrary HTTP/1.1 requests to the backend, bypassing every policy the Gateway attaches to the backend's other routes (authentication, authorization, rate limiting). A response transformation can also leak the backend data it was configured to replace.\r\n\r\n### Details\r\n\r\n### Root cause\r\n\r\nrustformation, the Envoy dynamic module that implements TrafficPolicy `transformation`, buffers the body before it rewrites it. When a body arrives in several HTTP/2 DATA frames and the final frame (the one carrying END_STREAM) also contains body bytes, the filter reads and replaces only the buffered frames. The final frame is forwarded unchanged after the rendered body, outside the new `content-length`.\r\n\r\n### Preconditions\r\n\r\n- A route to the target backend has a TrafficPolicy with a non-empty `transformation.request.body.value` (`parseAs` `AsString` or `AsJson`), or `transformation.response.body.value` for the response case.\r\n- The client uses HTTP/2, which listeners accept by default.\r\n- No credentials or Kubernetes permissions are needed.\r\n\r\n### Impact\r\n\r\n**Who is affected:** kgateway deployments where a route has a TrafficPolicy that replaces the request or response body. Any client that can reach the Gateway can exploit it, without credentials.\r\n\r\n**Consequences:**\r\n- An attacker can send requests to the backend that skip the policies the Gateway applies to its other routes, such as authentication, authorization and rate limits.\r\n- These requests can absorb other users' requests, including their credentials, and can cause errors for other clients.\r\n- With a response body transformation, clients may receive part of the original response the policy was meant to replace.\r\n\r\n### Patches\r\n\r\nFixed on `main` by [kgateway-dev/kgateway#15118](https://github.com/kgateway-dev/kgateway/pull/15118). At end of stream, the filter now reads and drains both the buffered body and the final received frame. \r\n\r\n### Workarounds\r\n\r\n- Remove request and response body replacement (`transformation.request.body.value`, `transformation.response.body.value`) from TrafficPolicies on routes to backends that rely on Gateway-level authentication or authorization, until you can upgrade.\r\n\r\n## For More Information\r\n\r\nIf you have any questions or comments about this advisory, please reach out in slack https://cloud-native.slack.com/archives/C080D3PJMS4",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-4fjp-h2h7-87cv"
+    }
+  ]
+}

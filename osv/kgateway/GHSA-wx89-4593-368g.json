@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:44:49Z",
+  "published": "2026-12-17T20:44:49Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-wx89-4593-368g",
+  "details": "### Summary\r\n\r\nA `ListenerPolicy` that sets `clientCertificateValidation` (for example `mode: Require`) and targets a whole Gateway, through a `targetRefs` entry without `sectionName` or a `targetSelectors` match, never reaches Envoy. Clients that present no client certificate are accepted on the Gateway's HTTPS and TLS-terminating listeners, while the policy reports `Accepted=True` and `Attached=True`.\r\n\r\n### Impact\r\n\r\nOperators who rely on a Gateway-wide ListenerPolicy to require mutual TLS get no client certificate check at all. Any client that can reach the Gateway reaches the routes and backends behind those listeners without a certificate. Nothing in status or logs shows that the requirement is missing.\r\n\r\nDeployments that name each listener with `sectionName`, or that configure client certificate validation with `Gateway.spec.tls.frontend`, are not affected.\r\n\r\n### Details\r\n\r\n`translateTLSConfig` in `pkg/kgateway/translator/listener/gateway_listener_translator.go` read `clientCertificateValidation` only from the policies attached to an individual listener by `sectionName`. Policies that target the whole Gateway are stored separately (`AttachedListenerPolicies` on the Gateway IR) and were never read by the listener translator, although status and merge metadata did include them. Other fields of the same policy were applied.\r\n\r\n### Patches\r\n\r\nFixed on `main` by [#15033](https://github.com/kgateway-dev/kgateway/pull/15033), and on the `v2.5.x` and `v2.4.x` branches by [#15089](https://github.com/kgateway-dev/kgateway/pull/15089) and [#15094](https://github.com/kgateway-dev/kgateway/pull/15094). The patched versions will be the next v2.5.x and v2.4.x patch releases; this advisory will be updated with them before publication.\r\n\r\nRelease lines older than v2.4.x have not been patched.\r\n\r\n### Workarounds\r\n\r\nTarget each listener with `sectionName` in the ListenerPolicy, or require client certificates with `Gateway.spec.tls.frontend`.\r\n\r\n### References\r\n\r\n- https://github.com/kgateway-dev/kgateway/pull/15033\r\n- https://github.com/kgateway-dev/kgateway/pull/15089\r\n- https://github.com/kgateway-dev/kgateway/pull/15094\r\n- Related public issue: https://github.com/kgateway-dev/kgateway/issues/14280\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-wx89-4593-368g"
+    }
+  ]
+}

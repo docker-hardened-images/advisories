@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T20:44:04Z",
+  "published": "2026-12-17T20:44:03Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6r6j-r4gr-q3p6",
+  "details": "### Summary\r\n\r\nThe rustformation transformation filter buffers the body by default and only applies the transform at end of stream, when a DATA frame carries it. A request or response ended by HTTP trailers never delivers that frame, and the filter implements no trailer callback, so the transform is skipped and the original untransformed message is forwarded.\r\n\r\nThe issue is in kgateway's code, the rustformation dynamic module under internal/envoy_modules, not in the Envoy base image. The missing trailer callbacks are part of kgateway Rust code.\r\n\r\n### Details\r\n\r\nBy default the filter buffers the body, `skip_buffering` is false unless the policy sets `body.parseAs: None` or the request is an upgrade.\r\n\r\nOn the request side, when a body is expected and buffering is on `on_request_headers` returns `StopIteration` before any transform runs. `on_request_body` then returns `StopIterationAndBuffer` for every chunk that is not end of stream, and only runs `transform_request` once end of stream is set.\r\n\r\nIf the stream ends with trailers instead of a DATA frame carrying end of stream, `on_request_body` never reaches that branch. Since the filter has no `on_request_trailers`, the Envoy SDK default runs, which returns Continue, and Envoy forwards the original headers and buffered body with no transform applied.\r\n\r\nThe response side does the same, `on_response_headers` returns `StopIteration`, `on_response_body` buffers and only transforms at end of stream and there is no `on_response_trailers`.\r\n\r\n### Impact\r\n\r\nIt's a security policy bypass if transformation is used for security purpose. The configured transformation silently does not run, with no error, NACK, or metric.\r\n\r\nAnyone relying on a transformation policy for a trust boundary, such as stripping an identity header, redacting a response, or setting dynamic metadata for authz or access logs. On the request side any unauthenticated HTTP/2 client can trigger it. On gRPC routes, response transforms never run, with no attacker needed.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.5.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "kgateway",
+        "purl": "pkg:dhi/kgateway"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.4.0"
+            },
+            {
+              "fixed": "2.4.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/kgateway-dev/kgateway/v2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/kgateway-dev/kgateway/security/advisories/GHSA-6r6j-r4gr-q3p6"
+    }
+  ]
+}
