@@ -1,0 +1,63 @@
+{
+  "modified": "2026-06-26T08:32:17Z",
+  "published": "2026-06-26T08:32:17Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-46rp-pcq2-rpmr",
+  "details": "The uncompressed-codec **encoder** writes past its output buffer when encoding an\r\nRGB image whose chroma format is `heif_chroma_interleaved_RRGGBB_LE` or\r\n`…_RRGGBB_BE` and whose interleaved bit-depth is ≤ 8. (This is a self-inconsistent\r\ninput — the RRGGBB layouts imply 16-bit-per-channel storage — but `can_encode`\r\ncurrently accepts it.)\r\n\r\nIn `unc_encoder_rgb_block_pixel_interleave::encode_tile`, the per-pixel size is\r\n\r\n```cpp\r\nuint16_t nBits = 3 * bpp;                       // bpp = interleaved bit depth\r\nm_bytes_per_pixel = (nBits + 7) / 8;            // = 3 when bpp == 8\r\n```\r\n\r\nand the output buffer is sized accordingly:\r\n\r\n```cpp\r\nuint64_t out_size = height * width * m_bytes_per_pixel;   // 3 bytes/pixel at bpp=8\r\ndata.resize(out_size);\r\n```\r\n\r\nbut the write loop always emits **four** bytes per pixel (five only when\r\n`m_bytes_per_pixel \u003e 4`):\r\n\r\n```cpp\r\nif (m_bytes_per_pixel \u003e 4) {                     // 5-byte case only\r\n    *p++ = (combined_pixel \u003e\u003e 32) \u0026 0xFF;\r\n}\r\n*p++ = (combined_pixel \u003e\u003e 24) \u0026 0xFF;            // \u003c-- always written\r\n*p++ = (combined_pixel \u003e\u003e 16) \u0026 0xFF;            // \u003c-- always written\r\n*p++ = (combined_pixel \u003e\u003e  8) \u0026 0xFF;            // \u003c-- always written\r\n*p++ =  combined_pixel        \u0026 0xFF;            // \u003c-- always written\r\n```\r\n\r\n`can_encode` accepts `bpp \u003c 14`, so for `bpp ≤ 8` (`m_bytes_per_pixel ∈ {1,2,3}`)\r\nthe loop writes 4 bytes into a ≤3-byte/pixel buffer — a linear heap out-of-bounds\r\nwrite of `(4 − m_bytes_per_pixel) · width · height` bytes of attacker-supplied pixel\r\ndata past the allocation:\r\n\r\n| interleaved bpp | `m_bytes_per_pixel` | bytes written/px | result |\r\n|---|---|---|---|\r\n| 1–8 | 1–3 | 4 | **out-of-bounds write** |\r\n| 9–10 | 4 | 4 | ok |\r\n| 11–13 | 5 | 5 | ok |\r\n\r\nA secondary out-of-bounds **read** exists in the same path: the RRGGBB encoder reads\r\neach interleaved sample as a `uint16` (16-bit storage) while the supplied plane is\r\nonly ≤8-bit (3 bytes/pixel), over-reading the source plane.\r\n\r\n### Impact\r\n\r\nA heap out-of-bounds write of attacker-controlled bytes during encoding (CWE-787).\r\nUnlike the decode-path issues, this is **not reachable from a crafted input file** —\r\nthe decoder never produces `interleaved_RRGGBB` at ≤8-bit (8-bit RGB decodes to\r\n`interleaved_RGB`), so it cannot be reached by a simple decode→encode transcode.\r\nExposure is limited to applications that build an `interleaved_RRGGBB` pixel image\r\nwith bit-depth ≤ 8 from caller-controlled data and encode it with the uncompressed\r\ncodec. Valid RRGGBB at 9–13 bit is unaffected. Hence the local vector and medium\r\nscore, despite being a genuine memory-corruption primitive.\r\n\r\n### Proof of concept\r\n\r\nReproduced against a clean **v1.22.0** build with `-fsanitize=address,undefined`\r\n(clang-20, x86-64 Linux). Minimal driver (uses the internal encoder entry the\r\npublic encode path also reaches):\r\n\r\n```cpp\r\nauto img = std::make_shared\u003cHeifPixelImage\u003e();\r\nimg-\u003ecreate(64, 64, heif_colorspace_RGB, heif_chroma_interleaved_RRGGBB_LE);\r\nimg-\u003eadd_channel(heif_channel_interleaved, 64, 64, /*bit_depth=*/8, \u0026global_security_limits);\r\n\r\nheif_encoding_options opts{}; opts.version = 1;\r\nauto enc = *unc_encoder_factory::get_unc_encoder(img, opts);\r\nenc-\u003eencode(img, opts);            // \u003c-- AddressSanitizer fires here\r\n```\r\n\r\nASan output (v1.22.0):\r\n\r\n```\r\nERROR: AddressSanitizer: heap-buffer-overflow ... WRITE\r\n  #0 unc_encoder_rgb_block_pixel_interleave::encode_tile(...)  unc_encoder_rgb_block_pixel_interleave.cc:116\r\n  #1 unc_encoder::encode(...)                                  unc_encoder.cc:241\r\n0x... is located 0 bytes after 12288-byte region          (12288 = 64*64*3)\r\n```\r\n\r\n### Suggested fix\r\n\r\n1. In the RRGGBB block-pixel (and the analogous bytealign-pixel) encoder, write\r\n   exactly `m_bytes_per_pixel` bytes per pixel — emit the low `m_bytes_per_pixel`\r\n   bytes of `combined_pixel` in big-endian order via a length-generic loop instead\r\n   of the hard-coded 4/5-byte tail.\r\n2. And/or reject `m_bytes_per_pixel \u003c 4` (interleaved bit-depth ≤ 8) for the RRGGBB\r\n   formats in `can_encode`, since that configuration is self-inconsistent.\r\n3. Add an encode round-trip test covering `interleaved_RRGGBB_{LE,BE}` at bit-depths\r\n   8–13.\r\n\r\nA patch implementing (1)+(2) is attached (`LIBHEIF-0007-encoder-rrggbb.patch`);\r\nrebuilt with ASan/UBSan, the PoC no longer fires and valid RRGGBB at 9–13 bit still\r\nencodes (no regression).\r\n\r\n## Credit\r\nAriel Koren\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c++",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c++",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-46rp-pcq2-rpmr"
+    }
+  ]
+}

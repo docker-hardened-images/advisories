@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:36:23Z",
+  "published": "2026-10-05T16:36:23Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-8p2c-9wv4-rx4p",
+  "details": "### Summary\r\n\r\nA crafted HEIF image sequence whose `stsc` box maps a chunk to a `stsd` entry that is not a\r\n`VisualSampleEntry` (for example an `mp4a` audio sample entry) produces a `Chunk` object with\r\n`m_decoder == nullptr`. `Track_Visual::decode_next_image_sample()` guards that pointer only\r\nwith `assert()`, so on any build compiled with `NDEBUG` — which includes every `Release`,\r\n`RelWithDebInfo` and `MinSizeRel` build, and therefore essentially every distribution package —\r\nthe null pointer is dereferenced through a virtual call and the process terminates with SIGSEGV.\r\n\r\nThe condition is reached by simply decoding the file with the public sequence API and the\r\ndefault security limits. The reproducer is 816 bytes.\r\n\r\n**Build prerequisite, stated up front:** the reproducer is a `unci` sequence, so it needs\r\n`WITH_UNCOMPRESSED_CODEC=ON`. That option defaults to `OFF` (`CMakeLists.txt:327`) but is `ON`\r\nin three of the five presets in the project's own `CMakePresets.json` (`develop`, `release`,\r\n`testing`). Packaging varies and the reporter does not claim it is universal — the Homebrew\r\nbuild on the reporting host has it `OFF` — so the transcript below invokes `heif-dec` by\r\nexplicit path from the build tree under test. The defect itself is in the track/chunk plumbing\r\nand is codec-independent: any sequence whose `stsd` carries a second, non-visual entry reaches\r\nit. No security limit is changed, and `ENABLE_EXPERIMENTAL_FEATURES` is `OFF`.\r\n\r\n### Details\r\n\r\n`Track::load()` constructs one `Chunk` per `stco` entry and only attaches a decoder when the\r\nchunk's sample description is a visual sample entry (`libheif/sequences/track.cc:430-449`):\r\n\r\n```cpp\r\nif (auto visualSampleDescription = std::dynamic_pointer_cast\u003cconst Box_VisualSampleEntry\u003e(sample_description)) {\r\n  if (chunk_idx \u003e 0 \u0026\u0026 (int32_t) sampleToChunk.sample_description_index == previous_sample_description_index) {\r\n    chunk-\u003eset_decoder(m_chunks[chunk_idx - 1]-\u003eget_decoder());\r\n  }\r\n  else {\r\n    auto decoder = Decoder::alloc_for_sequence_sample_description_box(visualSampleDescription);\r\n    if (!decoder) {\r\n      return { heif_error_Invalid_input, ... };   // only this case is rejected\r\n    }\r\n    chunk-\u003eset_decoder(decoder);\r\n  }\r\n}\r\n\r\nm_chunks.push_back(chunk);                        // pushed unconditionally\r\n```\r\n\r\nWhen the cast fails, no error is returned and no decoder is attached; the chunk is still\r\nappended to `m_chunks`. Nothing else in `Track::load()` rejects a `pict`/`vide` track that\r\nmixes visual and non-visual sample entries, and `Box_stsd` accepts unknown four-character\r\ncodes as generic sample entries.\r\n\r\nThe decode loop then dereferences the missing decoder\r\n(`libheif/sequences/track_visual.cc:205-214`):\r\n\r\n```cpp\r\nconst std::shared_ptr\u003cChunk\u003e\u0026 chunk = m_chunks[chunk_idx];\r\n\r\nauto decoder = chunk-\u003eget_decoder();\r\nassert(decoder);                                  // compiled out under NDEBUG\r\n\r\nif (m_next_sample_to_be_decoded != 0) {\r\n  Result\u003cstd::shared_ptr\u003cHeifPixelImage\u003e \u003e getFrameResult = decoder-\u003eget_decoded_frame(options,\r\n                                                                                       \u0026decoded_sample_idx,\r\n                                                                                       m_heif_context-\u003eget_security_limits());\r\n```\r\n\r\n`get_decoded_frame()` is virtual, so the dereference is a load from the null vtable pointer.\r\nThe same unchecked `decoder` variable is used again further down the loop\r\n(`decoder-\u003eset_data_extent()` / `decoder-\u003edecode_sequence_frame_from_compressed_data()`,\r\n`libheif/sequences/track_visual.cc:251,263`). In practice that site is never reached with a null\r\npointer: `Track_Visual::load()` validates the sample description of chunk 1 only\r\n(`m_stsc-\u003eget_chunk(1)`, `track_visual.cc:61-87`), so an affected chunk is always a later one,\r\nits samples always have `m_next_sample_to_be_decoded != 0`, and the crash therefore always\r\nhappens first at the `get_decoded_frame()` call above. Both sites are listed because a fix that\r\nonly null-checks the first one would leave the second unguarded.\r\n\r\nPublic entry point: `heif_track_decode_next_image()` →\r\n`libheif/api/libheif/heif_sequences.cc:201` → `Track_Visual::decode_next_image_sample()`.\r\n\r\nNote for the fix: the same `get_decoder()` / `assert()` / dereference sequence exists at\r\n`libheif/sequences/track_metadata.cc:107-110`, but that function is currently inside an\r\n`#if 0` block. Rejecting the file (or the chunk) in `Track::load()` covers both sites.\r\n\r\n### PoC\r\n\r\n[poc.zip](https://github.com/user-attachments/files/32558987/poc.zip)\r\n\r\nReproducer file: `poc/mp4a_entry.heifs` (816 bytes).\r\n\r\nStructure: a single `pict` track whose `stsd` carries two entries — entry 1 is a valid `uncv`\r\nvisual sample entry with `cmpd` and `uncC`, entry 2 is an `mp4a` audio sample entry. `stts`\r\ndeclares two samples, `stsz` gives both a size, `stco` gives two chunk offsets, and `stsc`\r\nmaps chunk 1 to `sample_description_index` 1 and chunk 2 to `sample_description_index` 2.\r\nChunk 2 therefore gets no decoder.\r\n\r\nBuild (stock Release configuration, default security limits):\r\n\r\n```sh\r\ncmake -S libheif -B build-rel -DCMAKE_BUILD_TYPE=Release \\\r\n      -DWITH_UNCOMPRESSED_CODEC=ON -DBUILD_SHARED_LIBS=OFF \\\r\n      -DENABLE_PLUGIN_LOADING=OFF -DWITH_EXAMPLES=ON\r\ncmake --build build-rel -j8\r\n```\r\n\r\nDriver (`harnesses/seqdec.c`): opens the file, takes track 0 and calls\r\n`heif_track_decode_next_image()` in a loop.\r\n\r\n```c\r\nheif_context* ctx = heif_context_alloc();\r\nheif_context_read_from_file(ctx, argv[1], NULL);          /* succeeds */\r\nheif_track* tr = heif_context_get_track(ctx, 0);\r\nheif_track_get_image_resolution(tr, \u0026w, \u0026h);              /* prints 4x4 */\r\nheif_track_decode_next_image(tr, \u0026img, heif_colorspace_undefined,\r\n                             heif_chroma_undefined, NULL); /* SIGSEGV */\r\n```\r\n\r\nResult on v1.23.5 (commit `5c7b41f`), Release build, macOS 26.6 / arm64, Apple clang 17:\r\n\r\n```\r\n$ ./seqdec poc/mp4a_entry.heifs\r\ntrack 4x4\r\nSegmentation fault: 11          (exit status 139)\r\n```\r\n\r\nDebugger backtrace:\r\n\r\n```\r\n* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_ACCESS (code=1, address=0x0)\r\n    frame #0: 0x000000010010c334 seqdec`Track_Visual::decode_next_image_sample(heif_decoding_options const\u0026) + 220\r\nseqdec`Track_Visual::decode_next_image_sample:\r\n-\u003e  0x10010c334 \u003c+220\u003e: ldr    x8, [x0]        ; x0 == nullptr, load of the vtable pointer\r\n    0x10010c338 \u003c+224\u003e: ldr    x10, [x8, #0x58]\r\n```\r\n\r\nIt also crashes a binary the project ships, with no harness at all:\r\n\r\n```\r\n$ LH=/path/to/libheif        # libheif source tree, configured+built in $LH/build-rel\r\n$ $LH/build-rel/examples/heif-dec -S poc/mp4a_entry.heifs out.png\r\n$ echo $?\r\n139\r\n```\r\n\r\n**One-variable control:** `poc/ctrl_same_file_sdi1.heifs` is the PoC with a single byte changed\r\n— the second `stsc` entry's `sample_description_index` at file offset `0x290`, from `2` (the\r\n`mp4a` entry) to `1` (the `uncv` entry). Still 816 bytes, `cmp -l` reports exactly one differing\r\nbyte, and it decodes both frames and returns `heif_error_End_of_sequence` cleanly\r\n(`heif-dec -S` exit 0). That isolates the non-visual `stsd` entry as the cause with nothing else\r\nvarying.\r\n\r\n`poc/minimal.heifs` (700 bytes) is also included as a plain sanity file — a single-chunk,\r\nsingle-`stsd`-entry sequence that decodes cleanly. It is _not_ a matched control: it differs\r\nfrom the PoC in 116 bytes (one chunk instead of two, no `vmhd`/`dinf`, fixed-size `stsz`,\r\ndifferent brands and durations). Use `ctrl_same_file_sdi1.heifs` for the causal argument.\r\n\r\nOn an assert-enabled build the PoC aborts at `track_visual.cc:208` instead.\r\n\r\n### Impact\r\n\r\nDenial of service (process crash) in any application that decodes untrusted HEIF image\r\nsequences through `heif_track_decode_next_image()`. No authentication is required and the\r\ndefault security limits are in force; the only build requirement is the codec that the\r\nreproducer happens to use (see the build prerequisite in the Summary). The dereference is of a\r\nnull pointer at a fixed small offset, so this is a crash, not a memory-corruption primitive.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.20.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.20.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-8p2c-9wv4-rx4p"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:55:43Z",
+  "published": "2026-10-26T11:55:43Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jx54-6rm6-2cgj",
+  "details": "## Summary\n\nA crafted AVIF file can bypass libheif's pre-decode AV1 coded-size check and cause excessive memory allocation when the libaom decoder backend is used. The file can declare a small image in its `ispe` property while placing bytes for a much larger AV1 picture after an OBU header without a size field.\n\nlibheif's AV1 scanner stopped at that unsized OBU and accepted the small coded size found earlier. libaom interpreted the same input differently: after a complete frame it skipped a zero-byte unsized OBU header and continued decoding a later sequence header and frame. The later coded dimensions therefore reached libaom without being checked against libheif's security limits.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-OSGR5L95.\n\n## Impact\n\nAn attacker who can make an application decode an untrusted AVIF can cause denial of service through excessive memory allocation. A 718-byte file declaring a 64x64 image caused approximately 884 MB peak RSS when its hidden picture was 8192x8192; a roughly 2 kB variant with a 16384x16384 hidden picture reached approximately 3.5 GB. The allocation occurs inside libaom before libheif rejects the decoded frame. No memory corruption has been observed.\n\nThe confirmed affected configuration is libheif using libaom for AV1 decoding. This includes builds without dav1d, the default configuration where libaom is selected, and applications that explicitly select the `aom` decoder. dav1d and FFmpeg treat the unsized OBU as extending to the end of the sample and do not decode the apparent later picture.\n\n## Affected versions\n\nThe incomplete AV1 OBU scan was introduced by commit `6ce2bba558a2`, first released in libheif 1.23.5. Released versions 1.23.5 and 1.23.6 are affected.\n\n## Fix\n\nBefore scanning or decoding an AV1 sample, libheif now normalizes a terminal OBU without a size field by setting `obu_has_size_field` and inserting a LEB128 size covering the remaining sample bytes. The security scanner and decoder therefore receive identical, unambiguous framing. Configuration OBUs remain required to carry explicit sizes, and malformed streams that cannot be scanned completely are rejected.\n\nFix commit: [bbf8e3abd60038e8867bf2673d694313f97c6c3a](https://github.com/strukturag/libheif/commit/bbf8e3abd60038e8867bf2673d694313f97c6c3a).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-jx54-6rm6-2cgj"
+    }
+  ]
+}

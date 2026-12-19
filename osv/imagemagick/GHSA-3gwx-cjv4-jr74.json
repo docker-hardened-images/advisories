@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:39:53Z",
+  "published": "2026-10-05T16:39:53Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-3gwx-cjv4-jr74",
+  "details": "### Summary\r\n\r\nDecoding a `grid` image whose tiles have an alpha plane with more than 16 bits per sample triggers an assertion in libheif. In builds that have assertions enabled, a crafted file aborts the process (denial of service). In builds without assertions, the same code performs a shift by 64 bits, which is undefined behaviour.\r\n\r\n### Details\r\n\r\n`ImageItem_Grid::decode_and_paste_tile_image()` in `libheif/image-items/grid.cc` creates the canvas of the grid as a clone of the first decoded tile, including the tile's alpha plane. It then fills the alpha plane with the opaque value, in case some tiles have no alpha:\r\n\r\n    uint16_t alpha_bpp = grid_image-\u003eget_bits_per_pixel(heif_channel_Alpha);\r\n    assert(alpha_bpp \u003c= 16);\r\n\r\n    auto alpha_default_value = static_cast\u003cuint16_t\u003e((1UL \u003c\u003c alpha_bpp) - 1UL);\r\n    grid_image-\u003efill_channel(heif_channel_Alpha, alpha_default_value);\r\n\r\nSince version 1.22.0, the uncompressed codec (`unci`, ISO/IEC 23001-17) decodes components with 32, 64 and 128 bits. A tile of that type can therefore have an alpha component with more than 16 bits, and the assumption of the assertion no longer holds. The bit depth is taken from the file.\r\n\r\nOnly builds with the uncompressed codec are affected (`WITH_UNCOMPRESSED_CODEC`, disabled in the default build configuration).\r\n\r\n### Proof of concept\r\n\r\nA 6 KB file is sufficient: a `grid` item of two `unci` tiles of 16x16 pixels, whose `cmpd` and `uncC` boxes declare the components R, G and B with 8 bits and an alpha component with 64 bits.\r\n\r\n    heif-dec grid_alpha64.heif out.png\r\n\r\nIn a build with assertions:\r\n\r\n    heif-dec: libheif/image-items/grid.cc:567: Error ImageItem_Grid::decode_and_paste_tile_image(...) const: Assertion `alpha_bpp \u003c= 16' failed.\r\n    Aborted\r\n\r\nIn a release build with UndefinedBehaviorSanitizer:\r\n\r\n    libheif/image-items/grid.cc:569:63: runtime error: shift exponent 64 is too large for 64-bit type 'long unsigned int'\r\n\r\n### Impact\r\n\r\nReachable assertion (CWE-617). An application that decodes an untrusted file is terminated if its libheif has assertions enabled. This is the case for debug builds and for builds that do not define `NDEBUG`, which includes the packages of some distributions.\r\n\r\nIn builds without assertions, the shift is undefined behaviour (CWE-1335). No out-of-bounds access was observed in such a build with AddressSanitizer; decoding ends with a regular error.\r\n\r\n**Fix.** The opaque value of the alpha plane is now computed and filled in for unsigned integer planes of up to 64 bits. For an alpha plane of another kind (signed, float or complex samples, or more than 64 bits) no opaque value is defined: the plane stays zero where a tile has no alpha, and the decoded image carries a warning.\r\n\r\n**Workarounds.** Build libheif with `-DWITH_UNCOMPRESSED_CODEC=OFF`, or with `NDEBUG` defined (for example `-DCMAKE_BUILD_TYPE=Release`).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-3gwx-cjv4-jr74"
+    }
+  ]
+}

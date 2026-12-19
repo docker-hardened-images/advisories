@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:54:30Z",
+  "published": "2026-10-26T11:54:30Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hpg4-g2gc-pq42",
+  "details": "## Summary\n\nA heap out-of-bounds write can occur when an application uses libheif to re-encode a sequence whose frames have different dimensions. The confirmed file-triggered path is an application that decodes an untrusted sequence and passes its frames to the x265 HEVC or x264 AVC sequence encoder. The same underlying flaw can be triggered by a direct call to `heif_image_extend_padding_to_size()` when the requested minimum is larger than the image in one dimension but smaller in the other.\n\n## Root cause and trigger\n\nThe sequence encoders configure their coded dimensions from the first frame. Before encoding later frames, x265 and x264 called `heif_image_extend_padding_to_size()` with those dimensions without checking whether the later frame had the same size. The decoder can return each frame at the dimensions declared by that frame's own bitstream, so an input file can supply a narrower but taller second frame.\n\nIn the vulnerable `HeifPixelImage::extend_padding_to_size()`, a plane was reallocated if it needed padding in either dimension. The new allocation used exactly the requested width and height, even when the old plane was larger in the other dimension. The function then copied every row of the old plane at its original width. For example, with a 512×64 first frame followed by a 64×512 frame, the x265 path requested a 512×64 padded plane for the second frame but copied 512 rows from it. Rows after the new plane's 64-row allocation were written out of bounds.\n\nThe public padding API exposed the same problem independently of sequence encoding. Its former documentation described the dimensions as minimum sizes, so a caller could reasonably request a minimum larger in one direction and smaller in the other.\n\n## Impact and exposure\n\nA crafted 1,155-byte Motion-JPEG sequence using those two frame sizes produced an AddressSanitizer heap-buffer-overflow (`WRITE of size 64`) immediately beyond a 36,879-byte allocation. In a release build, the same input corrupted a pointer later used by x265 and the process crashed with SIGSEGV. Heap corruption is confirmed; code execution has not been demonstrated.\n\nExploitation through a file requires an application that both accepts untrusted mixed-size image sequences and re-encodes their frames with a vulnerable fixed-size sequence encoder. The repository's `heif-enc -S` tool rejects mixed-size input, and its decoder tools do not re-encode sequences. Default libheif security limits do not prevent this path because it is a mismatch between otherwise permitted frame dimensions during encoding. Applications that call the public padding API on images of untrusted dimensions can also reach it directly.\n\n## Affected versions\n\nThe public `heif_image_extend_padding_to_size()` API first shipped in libheif 1.15.0, and that release contains the vulnerable reallocate-and-copy logic. The demonstrated file-triggered x265 sequence path first shipped in 1.21.0. Accordingly, the affected range for the public API is 1.15.0 through 1.23.6; 1.23.7 is the planned patched release.\n\n## Fix and guidance\n\nThe padding function now rejects a requested size smaller than the image or any existing plane, checks all planes before changing them, and preserves each plane's logical dimensions when only padding grows. Fixed-configuration sequence encoder plugins now reject a later frame whose dimensions differ from the first frame. Until an application can update to 1.23.7, it should reject mixed-size frames before passing them to these sequence encoders and avoid padding requests below an image's dimensions in either direction.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-QL0PMTMT.\n\nFix commit: [9ec655f76b6fe298092aaeb063f821f53b8eb901](https://github.com/strukturag/libheif/commit/9ec655f76b6fe298092aaeb063f821f53b8eb901).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.15.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.15.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-hpg4-g2gc-pq42"
+    }
+  ]
+}

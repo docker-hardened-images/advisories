@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-21T18:24:46Z",
+  "published": "2026-09-21T18:24:46Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-v8qw-hwjv-44hw",
+  "details": "## Summary\r\n\r\nA crafted AVIF can cause excessive memory allocation before libheif rejects mismatched coded image dimensions. The AVIF declares a 64x64 image in its `ispe` property, but an in-band AV1 Sequence Header declares a much larger frame. With the libaom AV1 decoder backend selected, memory is allocated according to the in-band dimensions before libheif rejects the image.\r\n\r\nThis is a resource-exhaustion denial of service. The report is limited to the confirmed `libheif + libaom` configuration.\r\n\r\n## Details\r\n\r\nThe crafted AVIF contains a 64x64 `ispe` property, a small AV1 Sequence Header in `av1C`, and an in-band AV1 Sequence Header in `mdat` declaring a larger frame. The input passes the container-level checks based on the declared dimensions, but libaom subsequently allocates buffers based on the in-band dimensions.\r\n\r\nThis is reported as a libheif limit-enforcement issue: libheif's default security limits did not prevent the allocation on the libaom path. This report does not claim an independent defect in libaom, nor does it claim that other AV1 decoders are affected.\r\n\r\nThe finding was initially reproduced with libheif commit `4e14f594` and libaom `3.12.1`, with default `heif_security_limits`. It is reachable in the reporter's Python application through pyheif.\r\n\r\nObserved with the libaom backend:\r\n\r\n- `poc_av1_huge-frame-8192.avif` (about 351 bytes): approximately 882 MB additional RSS.\r\n- `poc_av1_huge-frame-16384.avif` (about 351 bytes): approximately 3.5 GB additional RSS.\r\n- `poc_av1_huge-frame-26624.avif` (about 351 bytes): approximately 9.27 GB additional RSS.\r\n- `poc_av1_huge-frame-27648.avif` requests more than 10.5 GB; the test process reached its virtual-memory limit before decoding completed.\r\n\r\n## PoC\r\n\r\n[poc_av1_huge.zip](https://github.com/user-attachments/files/32072176/poc_av1_huge.zip)\r\n\r\nAttach a minimal AV1-only archive containing the generated AVIF reproducer files. Start with `poc_av1_huge-frame-8192.avif` for a lower-risk confirmation. The larger files should be used only in an isolated environment with a process memory limit.\r\n\r\nBuild the latest libheif release with the libaom AV1 decoder enabled and retain the default security limits. Decode the attached AVIF using the normal public libheif API and select the libaom decoder backend.\r\n\r\nExpected result: libaom allocates based on the in-band AV1 dimensions before libheif rejects the image, despite the AVIF retaining 64x64 `ispe` dimensions.\r\n\r\n## Impact\r\n\r\nAn attacker who can make a service decode an untrusted AVIF can cause substantial memory pressure with a very small upload. The confirmed affected configuration is libheif using libaom to decode AV1.\r\n\r\nLikely impact is denial of service: severe latency, memory pressure affecting other workloads, application termination by the OOM killer, or process crash. This is especially relevant to image conversion, thumbnail generation, upload validation, and other internet-facing services that process attacker-controlled AVIF files.\r\n\r\n------\r\n\r\n## Scope\r\n\r\nThe reproducers target AV1 with the libaom backend, but the underlying weakness\r\nis general. libheif's pre-decode size checks used the container 'ispe'\r\ndimensions, while a decoder allocates according to the coded size carried in the\r\nbitstream. The same class of issue applies to every codec that declares its\r\ncoded size in the bitstream:\r\n\r\n  - AV1 / AVIF — OBU sequence header (max_frame_width/height)\r\n  - H.264/AVC, H.265/HEVC, H.266/VVC — SPS, including an SPS placed in the item\r\n    data, not only in the avcC/hvcC/vvcC configuration record\r\n  - JPEG — SOF marker\r\n  - JPEG 2000 / HTJ2K — SIZ reference grid (Xsiz, Ysiz)\r\n\r\nWhether the flaw was actually reachable depended on the decoder backend. libheif\r\nalready forwards its (per-decode, ispe-tightened) max_image_size_pixels limit to\r\nsome backends, which enforce it internally and were therefore not affected:\r\ndav1d for AV1 and libde265 for HEVC. The issue was reached on backends that\r\naccept no such limit — libaom for AV1 (the reported case) and the ffmpeg backend\r\ngenerally — or that relied on their own separate check (OpenJPEG for JPEG 2000,\r\nsee GHSA-q492-cfcm-895h). This backend dependency is why the original report\r\nreproduced only with libaom.\r\n\r\nUncompressed (ISO/IEC 23001-17) images are decoded by libheif itself from the\r\ncontainer dimensions and are not affected.\r\n\r\n## Fix\r\n\r\nlibheif now enforces the coded image size at the codec-independent decode path,\r\nbefore any bytes are handed to a decoder plugin, so the mitigation no longer\r\ndepends on whether the selected decoder enforces a size limit of its own. The\r\ncheck scans the exact combined configuration + bitstream buffer that is about to\r\nbe pushed and rejects sizes exceeding the (ispe-derived) security limits.\r\n\r\n\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "libheif",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "libheif",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-v8qw-hwjv-44hw"
+    }
+  ]
+}

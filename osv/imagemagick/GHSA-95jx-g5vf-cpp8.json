@@ -1,0 +1,63 @@
+{
+  "modified": "2026-05-19T18:43:48Z",
+  "published": "2026-05-19T18:43:48Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-95jx-g5vf-cpp8",
+  "details": "## Summary\r\n\r\n`SampleAuxInfoReader::get_sample_info()` in `libheif/sequences/track.cc` computes the file offset for sample auxiliary information using `sample_idx * size` as a `uint32_t` multiplication. When a sequence file has more than ~16.8 million samples (permitted by the security limit of 18 million), the multiplication wraps, producing a wrong file offset. Subsequent reads retrieve auxiliary data from an unintended file position, causing wrong content IDs or metadata to be associated with decoded samples.\r\n\r\n## Vulnerable Code\r\n\r\n### track.cc:161-168\r\n\r\n```c\r\nResult\u003cstd::vector\u003cuint8_t\u003e\u003e SampleAuxInfoReader::get_sample_info(\r\n    const HeifFile* file, uint32_t sample_idx)\r\n{\r\n  uint64_t offset;\r\n  uint8_t size;\r\n\r\n  if (m_contiguous_and_constant_size) {\r\n    size = m_saiz-\u003eget_sample_size(0);\r\n    offset = m_singleChunk_offset + sample_idx * size;  // OVERFLOW\r\n  }\r\n```\r\n\r\n`sample_idx` is `uint32_t` and `size` is `uint8_t` (promoted to `uint32_t` for the multiplication). The result wraps at `UINT32_MAX` before being widened to `uint64_t` and added to `m_singleChunk_offset`.\r\n\r\n### Overflow threshold\r\n\r\nWith `size = 255` (maximum uint8_t value): overflow occurs when `sample_idx \u003e UINT32_MAX / 255 = 16,843,009`.\r\n\r\nThe security limit `max_sequence_frames = 18,000,000` permits sample indices up to ~18 million, exceeding the overflow threshold.\r\n\r\n## Data Flow\r\n\r\n```\r\nHEIF sequence file with saiz box (constant_size=255, sample_count=18000000)\r\n  -\u003e Box_saiz::parse()\r\n  -\u003e SampleAuxInfoReader()\r\n  -\u003e Track::get_next_sample_raw_data() or decode_next_image_sample()\r\n    -\u003e get_sample_info(file, sample_idx=16843010)\r\n      -\u003e offset = base + (16843010 * 255)       [uint32_t: wraps to 254]\r\n      -\u003e append_data_from_file_range(data, base+254, 255)  [reads wrong position]\r\n```\r\n\r\n## Impact\r\n\r\nThe resulting `offset` points near the beginning of the auxiliary data instead of the correct far position. The read is bounds-checked against the file size (no crash), but returns data from the wrong file location, causing wrong auxiliary data to be applied to decoded samples.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.22.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.22.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-95jx-g5vf-cpp8"
+    }
+  ]
+}

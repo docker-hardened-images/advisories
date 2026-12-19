@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-06T14:51:13Z",
+  "published": "2026-09-06T14:51:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-xrp2-63fq-jm8q",
+  "details": "### Summary\r\n\r\n`Box_iref::parse` puts no cap on the total number of reference entries, and\r\n`HeifFile::check_for_ref_cycle_recursion` walks the resulting graph with no depth bound. \r\nA linear chain of references in an 810 KB file exhausts the stack and terminates the process with\r\n`SIGSEGV` inside `heif_context_read_from_*`, before any decode. The file needs no image items\r\nat all: its `iinf` declares zero.\r\n\r\n### Relationship to published advisories\r\n\r\nGHSA-x8xm-cm2c-cfc8 (fixed 1.23.2) changed this same function, adding the `finished_items` memo\r\nso shared subtrees are not re-visited exponentially. That bounds the number of paths walked, not\r\nthe depth of any one path, so a linear chain still exhausts the stack. The reproducer below was\r\nrun against 1.23.3, which contains that memo.\r\n\r\n### Details\r\n\r\n`check_for_ref_cycle_recursion` (`libheif/file.cc:661-694`, recursive call at `:685`) is a\r\nnon-tail depth-first walk of the `dimg` graph. It is reached during parsing from\r\n`libheif/file.cc:626` as soon as the file carries both a `pitm` and an `iref` box, so it runs on\r\nthe read call and not on decode.\r\n\r\nTwo guards exist and neither bounds depth. `parent_items` holds the current DFS path and rejects\r\na revisit of an ancestor, which catches cycles. `finished_items` memoises subtrees already proven\r\nacyclic. On a chain of pairwise-distinct IDs the first never matches, because no ID repeats, and\r\nthe second is only populated on the way back up, which never happens. Recursion depth equals\r\nchain length.\r\n\r\nThe chain length is bounded only by file size. The entry loop in `Box_iref::parse`\r\n(`libheif/box.cc:3886`) runs to the end of the box, and the only limit applied is the per-entry\r\nreference count `nRefs` against `max_items` (`:3905`). A chain spends one reference per entry, so\r\nthat check never fires. At roughly 18 bytes per entry, 45000 entries fit in 810 KB.\r\n\r\n`MAX_BOX_NESTING_LEVEL` (`libheif/security_limits.h:37`) bounds box nesting during parsing, not\r\nthis post-parse walk. The `exception_guard` wrappers in `libheif/api_structs.h` convert escaping\r\nC++ exceptions into `heif_error` values, which a `SIGSEGV` is not.\r\n\r\nTwo things are worth fixing separately: `Box_iref::parse` needs a cap on the total entry count in\r\nthe same style as `Box_iloc::parse` (`libheif/box.cc:1612`), and the walk needs an explicit depth\r\nlimit or conversion to an explicit worklist. Either alone stops this input; both together also\r\nbound the cost of legitimate deep derived-image graphs.\r\n\r\n### PoC\r\n\r\nSave as `gen_chain.py`; needs only Python 3.\r\n\r\nAttached: [gen_chain.py](https://github.com/user-attachments/files/31846247/gen_chain.py)\r\n\r\n```\r\npython3 gen_chain.py 45000 chain.heif        # 810,167 bytes\r\npython3 gen_chain.py  2500 chain_small.heif  #  45,167 bytes\r\n```\r\n\r\nBuild 1.23.3 with `cmake -B build -DCMAKE_BUILD_TYPE=Release -DWITH_EXAMPLES=ON`:\r\n\r\n```\r\n$ build/examples/heif-info chain.heif ; echo \"exit=$?\"\r\nexit=139\r\n```\r\n\r\nAn AddressSanitizer build names the site, with the recursive frame repeating to the truncation\r\nlimit:\r\n\r\n```\r\n==11977==ERROR: AddressSanitizer: stack-overflow on address 0xffffe2aa...\r\n    #0 HeifFile::check_for_ref_cycle_recursion(...) libheif/file.cc:685\r\n    #1 HeifFile::check_for_ref_cycle_recursion(...) libheif/file.cc:685\r\n    ...\r\n```\r\n\r\n`heif-dec` and `heif-thumbnailer` die the same way, and so does a harness calling only\r\n`heif_context_read_from_memory_without_copy`, which is the entry point the gdk-pixbuf loader uses\r\nat `gdk-pixbuf/pixbufloader-heif.c:96`.\r\n\r\nSmaller stacks need proportionally smaller files. `chain_small.heif` parses cleanly on the default\r\n8 MB main stack and returns a normal error, but terminates a thread created with\r\n`pthread_attr_setstacksize(\u0026attr, 512 * 1024)` before that thread prints anything.\r\n\r\n### Impact\r\n\r\nAvailability. Reachable from `heif_context_read_from_file`, `_from_memory`,\r\n`_from_memory_without_copy` and `_from_reader`, before any decode call, with no authentication, no\r\nuser interaction on a server path, no codec plugin and no non-default build option. Any process\r\nthat parses an untrusted HEIF or AVIF file is affected, including server-side thumbnail and\r\ntranscode pipelines, the shipped CLI tools, and the gdk-pixbuf loader that a Linux desktop invokes\r\non downloaded files without the user opening them.\r\n\r\nThe failure is a clean guard-page `SIGSEGV`. The recursing frames hold no large stack arrays, so\r\nthere is no controllable stack-pointer displacement and no write primitive. Applications that run\r\nthe parse on a worker thread with a reduced stack fail on a proportionally smaller file, which is\r\nthe common shape for server-side image processing.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.16.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.16.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-xrp2-63fq-jm8q"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:54:46Z",
+  "published": "2026-10-26T11:54:46Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-xwcv-cp39-m2w4",
+  "details": "## Summary\n\nA crafted AVC-coded HEIF file can make libheif pass an SPS to OpenH264 after libheif's own coded-size scanner has rejected that SPS as unparseable. OpenH264 can accept specially constructed cropping offsets whose sum wraps a signed 32-bit check and return image-plane pointers far outside its decoded frame buffer. The libheif OpenH264 plugin then copies from those pointers into the output image.\n\n`Decoder_AVC::get_max_coded_image_size()` parsed each SPS before decoding but discarded parsing errors with `continue`. Consequently, an SPS whose dimensions and cropping had not passed libheif's validation still reached the decoder backend. The equivalent HEVC path already rejected such errors, while AVC and VVC retained the fail-open behavior.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-W4QT31RS.\n\n## Impact\n\nAn attacker who can make an application decode an untrusted AVC-coded HEIF can cause an out-of-bounds read. Depending on the process memory layout and coded dimensions, the application can crash or return decoded image planes containing mapped process memory, including shared-library data and relocated pointers. This can disclose address-space layout and other process memory to a caller that receives the decoded image or thumbnail.\n\nThe confirmed affected backend is OpenH264. It is the AVC decoder enabled by libheif's default CMake options when FFmpeg is unavailable. If FFmpeg is built, it normally has higher priority and rejects the malicious SPS, although applications can explicitly select OpenH264.\n\n## Affected versions\n\nThe fail-open coded-size scan was introduced by commit `6ce2bba558a2`, first released in libheif 1.23.5. Released versions 1.23.5 and 1.23.6 are affected.\n\n## Fix\n\nlibheif now rejects an AVC SPS when its coded-size scanner cannot parse it, preventing unchecked dimensions and cropping offsets from reaching the decoder plugin. The scan also covers AVC subset SPS NAL units. The equivalent VVC scanner was changed to fail closed as defensive hardening because it contained the same error-handling pattern.\n\nFix commit: [2a407685a835186f3028119e2e4a4c8e30356bf6](https://github.com/strukturag/libheif/commit/2a407685a835186f3028119e2e4a4c8e30356bf6).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-xwcv-cp39-m2w4"
+    }
+  ]
+}

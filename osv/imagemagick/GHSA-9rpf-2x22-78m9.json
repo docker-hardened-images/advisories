@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:52:33Z",
+  "published": "2026-10-26T11:52:33Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-9rpf-2x22-78m9",
+  "details": "## Impact\nWhen an application calls `heif_context_encode_thumbnail()` for an image whose width and height already fit within the requested bounding box, libheif returns success without assigning the output image handle. An application that follows the documented API contract may then inspect or release an uninitialized or stale pointer. The bundled `heif-enc -t` command and libheif's C++ wrapper both had such call sites. Depending on stack contents, this can cause a use-after-free, double free, invalid free, or process crash. The supplied image only needs dimensions at or below the chosen thumbnail bound; the pointer value itself is not attacker controlled, and code execution has not been demonstrated. This matters to services that generate thumbnails while encoding untrusted images.\n\n## Root cause\n`HeifContext::encode_thumbnail()` used `return Error::Ok` to indicate that no thumbnail was needed. Since v1.21.0, its `Result\u003cstd::shared_ptr\u003cImageItem\u003e\u003e` return type stores either a value or an `Error` in a variant. An `Error::Ok` alternative therefore tests as failure even though its error code is success. The public C API returned that success code before writing `*out_image_handle`, contrary to its documented promise to return a null handle for this case. In a reproducer, encoding a larger image followed by an image fitting the thumbnail bound caused `heif-enc` to release the earlier thumbnail handle twice under AddressSanitizer.\n\n## Remediation\nThe no-thumbnail path now returns an empty image value. The C API initializes the output handle to null and returns success for that value. The in-tree command-line and C++ callers also initialize their local handles, and a regression test covers both the no-thumbnail case and normal thumbnail encoding. The fix is planned for v1.23.7; it will reach the v1.24.x branch through the normal merge from master.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-F9U9FFM3.\n\n## Fix commits\n\n- v1.23.x (`master`): `b294f091ed822599ae782722eda2b8cb4aa7db42`\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-9rpf-2x22-78m9"
+    }
+  ]
+}

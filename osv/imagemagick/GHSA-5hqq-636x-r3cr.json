@@ -1,0 +1,13 @@
+{
+  "modified": "2026-05-25T16:09:25Z",
+  "published": "2026-05-25T16:09:25Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5hqq-636x-r3cr",
+  "details": "Security report for libheif, finding F-6.\r\n\r\nSummary:\r\nThe public inline-mask region API sizes the destination mask buffer from the declared region dimensions but indexes writes using the source mask image dimensions. When an application passes an attacker-controlled or otherwise untrusted source mask image that is larger than the declared region, the write index can exceed the allocated region-sized mask buffer and corrupt heap memory.\r\n\r\nAffected code observed in local checkout:\r\n- Repository: strukturag/libheif\r\n- Commit tested: b12b733d1716595483413ccd7e2dfb73c44a8d69\r\n- File: libheif/api/libheif/heif_regions.cc\r\n- Relevant locations from verification: line 462 derives the mask byte from the source pixel index; line 725 writes by source pixel index into a region-sized mask buffer.\r\n\r\nImpact:\r\nA caller that accepts or constructs region masks from untrusted image data can trigger an out-of-bounds heap write through the public API. This is memory corruption in process context and is reportable as high severity.\r\n\r\nVerification:\r\nFinal verification replay confirmed the API contract mismatch and ran a bounded ASan model of the same indexed write. The replay reproduced a heap-buffer-overflow when the source mask dimensions were larger than the declared region. No hosted target was contacted.\r\n\r\nMinimal reproduction shape:\r\n1. Build libheif with AddressSanitizer.\r\n2. Construct a region with small declared dimensions.\r\n3. Pass a larger source mask image into the inline mask path.\r\n4. The source pixel index is used to write past the region-sized mask buffer.\r\n\r\nSuggested remediation:\r\nValidate that the source mask dimensions match or fit the declared region before copying, and compute destination indexes relative to the allocated destination buffer. Reject masks whose source dimensions exceed the declared region, or allocate the destination according to the full indexed source domain and enforce bounds on every write.\r\n\r\nI can provide the bounded ASan harness details privately if helpful.",
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-5hqq-636x-r3cr"
+    }
+  ]
+}

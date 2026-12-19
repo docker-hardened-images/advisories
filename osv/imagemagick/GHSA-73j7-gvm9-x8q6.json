@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:52:15Z",
+  "published": "2026-10-26T11:52:15Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-73j7-gvm9-x8q6",
+  "details": "## Impact\n\nA HEIF image sequence can keep a single call to `heif_track_decode_next_image()` busy for seconds or minutes without returning an image. An application that opens an untrusted sequence to display only its first frame is affected: limiting the number of frames it intends to display does not limit the work inside that call. Setting `ignore_sequence_editlist` also did not prevent the repeated work. The demonstrated result is CPU exhaustion of the decoding process or worker, followed eventually by a `Did not decode all frames` error. The test did not show memory corruption or growing memory use (peak RSS was about 27 MB).\n\nThis affects applications that decode image sequences through `heif_track_decode_next_image()`, including `heif-dec -S` and `heif-dec -S --ignore-editlist`. Still-image decoding, `heif-thumbnailer`, and the gdk-pixbuf loader do not use this sequence-decoding function. The demonstrated decoder is libde265 for HEVC; another decoder plugin would be affected if it accepts a nonempty sample without producing an image.\n\n## Demonstrated behavior\n\nThe measurements below used a libheif release build at commit `f223c23c5863cd9e7f29c48438c4da3b308a17aa`, libde265 as the HEVC decoder, default security limits, and a two-CPU test machine. A small test application opened each file, set `ignore_sequence_editlist = 1`, and called `heif_track_decode_next_image()` **once**. CPU time was measured around that call.\n\nThe 100,604-byte test file contains one 64×64 HEVC image-sequence track and one compressed sample. That sample is a length field followed by a type-35 HEVC access-unit delimiter NAL unit with 100,000 bytes of payload; it contains no picture. libde265 accepts the sample but returns no frame. The edit list repeats this one-sample media segment, as an edit list written by `heif-enc --repetitions` would. The media duration is one unit. The files in the table differ only in the movie-duration field, which determines how many times libheif repeats the segment.\n\n| Movie duration | CPU time in one API call | Result |\n| --- | ---: | --- |\n| 1 (control) | 0.001 s | `Did not decode all frames` |\n| 10,000 | 1.35 s | same error |\n| 100,000 | 13.5 s | same error |\n| `0xFFFFFFFF` (indefinite) | 2,464 s (about 41 minutes, measured in a full run) | same error |\n\nFor the indefinite case, the default `max_sequence_frames` limit eventually stops decoding after 18 million submissions; it does not keep the single call responsive. The same test with a 7-byte sample is only 605 bytes on disk and takes about 25 seconds. A 10-kB sample costs about 14.3 seconds per million repetitions. A debugger run with movie duration 5,000 observed one call to `heif_track_decode_next_image()` and 5,000 calls to `de265_push_NAL`. A valid, endlessly repeating 1280×854 sequence produced by `heif-enc -S --repetitions infinite` returned its first frame in 0.08 seconds in the same test program.\n\nThe result is reproducible with `heif-dec -S --ignore-editlist`: the 100,000-duration file used about 13.6 seconds of CPU; without `--ignore-editlist`, it used about 13.5 seconds. A frame-count cap in the application does not help because the first call has not returned a frame. `cancel_decoding` is not checked in this loop.\n\nThere was a second excessive-work case with `ignore_sequence_editlist`: a 45-kB file with one real picture followed by 4,000 picture-less samples caused approximately 16 million submissions and 26 seconds of CPU across calls. Doubling that sample count quadrupled the work. This case came from using the repetition-expanded sample count even after the caller had requested that the edit list be ignored.\n\n## Cause and affected versions\n\nSequence decoding submitted samples until the decoder produced a frame. If a nonempty sample contained no picture, the decoder could accept it without returning a frame; the loop then submitted the next sample. With a repeating edit list, the sample index wrapped around and submitted the same picture-less sample repeatedly. The existing `max_sequence_frames` limit capped total repetitions, but one API call could consume the entire allowance. This is a residual variant of [GHSA-xw34-mjcp-jqh8](https://github.com/strukturag/libheif/security/advisories/GHSA-xw34-mjcp-jqh8), whose limit made the process terminate eventually. The separate `ignore_sequence_editlist` bug used the repeated count instead of the original sample count when deciding whether to submit more data.\n\nThe repeat-aware decoding loop was introduced in commit `5096b74e53a4` and first released in v1.21.0. Versions v1.21.0 through v1.23.6 are affected.\n\n## Fix\n\nlibheif now limits accumulated sample submissions that do not yield enough decoded frames. The work budget persists across calls and is tracked separately for each compression format, so occasional non-displayed samples remain possible but a long run of them is rejected promptly. Each submitted sample adds one unit of debt; each returned frame removes up to two, with the balance never going below zero. The limit is 32 for video formats and 1 for JPEG, JPEG 2000, HTJ2K, uncompressed, and mask formats. Exceeding it returns a security-limit error and stops further decoding of that track. When `ignore_sequence_editlist` is set, decoding now stops submitting samples after the original media samples have been consumed.\n\nThe fix is commit [`ea536da34ea423ed4daa47fac0801bc6b93a00ad`](https://github.com/strukturag/libheif/commit/ea536da34ea423ed4daa47fac0801bc6b93a00ad), planned for v1.23.7. Applications processing untrusted HEIF image sequences should upgrade to that release.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-4HMHRLYL.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-73j7-gvm9-x8q6"
+    }
+  ]
+}

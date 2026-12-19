@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:51:56Z",
+  "published": "2026-10-26T11:51:56Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hhg3-fxg7-3gxw",
+  "details": "## Impact\n\nOpening a crafted HEIF file can consume seconds or minutes of CPU before an application selects or decodes an image. The work occurs in `heif_context_read_from_file()`, `heif_context_read_from_memory()`, `heif_context_read_from_memory_without_copy()`, and `heif_context_read_from_reader()`. Applications that open untrusted files with libheif—including thumbnailers and `heif-dec`—can have a worker tied up even when the visible image is only 8×8 pixels. The demonstrated effect is CPU exhaustion; the files eventually open and produce the expected thumbnail. No memory corruption was observed.\n\n## Demonstrated behavior\n\nThe measurements below used a release build of libheif at commit `f223c23c5863cd9e7f29c48438c4da3b308a17aa`, default security limits, and `heif-thumbnailer -s 64 FILE out.png`. CPU time covers the thumbnailer process. Each file contains one visible 8×8 uncompressed RGB image and hidden identity (`iden`) image items, which need not be decoded to trigger the issue. The attack and control files in each row have the same size and both write the same thumbnail. They differ only in the property index named by the hidden items' associations: the attack names the last `colr` property; the control names the small `ispe` property.\n\nThe principal 1,250,370-byte file has 999 hidden items. Each item lists the last `colr` property 255 times. The shared property container holds 97 distinct ICC `colr` boxes, each carrying a 10,000-byte profile. The profiles differ only in their last four bytes, forcing comparisons to scan their contents. These counts fit the default limits of 1,000 items and 100 children per box, and the on-disk association count is one byte.\n\n| Hidden items × associations | ICC boxes × profile size | File size | Attack CPU | Same-size control CPU |\n| --- | --- | ---: | ---: | ---: |\n| 200 × 255 | 97 × 450 bytes | 101,099 bytes | 1.1 s | 0.09 s |\n| 500 × 255 | 97 × 1,700 bytes | 306,049 bytes | 4.2 s | 0.14 s |\n| 999 × 255 | 97 × 10,000 bytes | 1,250,370 bytes | 27 s | 0.4 s |\n| 999 × 255 | 97 × 20,000 bytes | 2,220,370 bytes | 70 s | 0.6 s |\n| 999 × 255 | 97 × 100,000 bytes | 9,980,370 bytes | still running after 29 min | 2.2 s |\n\nThe 1.25 MB pair demonstrates about 67 times more CPU for identical output. The issue does not require carrying many large ICC profiles: replacing the first 96 boxes with 19-byte `nclx` boxes and retaining one 100-kB ICC box produces a 381,042-byte file that took **16 min 39 s CPU** to open, versus 0.2–0.3 s for its same-size control. Peak memory was about 89 MB. Even with only one `colr` association per hidden item, a 127-kB variant of that layout took about 4 s versus less than 0.1 s for its control; rejecting repeated associations alone would therefore not fix the underlying problem.\n\nThe same 1.25 MB input and control were also tested locally with the patched libheif test build. Both completed in about 0.13–0.16 s CPU and produced byte-identical PNGs. These timings are observations from specific builds and machines, not a guaranteed runtime on every platform.\n\n## Cause\n\nDuring file open, libheif passes every associated `colr` property of every image item to an `ImageItem` color-profile setter. Those virtual setters are intended for **encoding**: in addition to storing the profile, they create a new `colr` property and ask the file model to add it. The property already exists in the input file. Finding that duplicate requires comparing the newly constructed box against existing `colr` boxes, serializing and copying profile data for each comparison. The work grows with the product of item count, associations per item, candidate boxes, and profile size. The file's limits bound each factor but allow their product to be very large. The matching association is then found to exist already, so the work does not change the output.\n\nThis read-time behavior was introduced by commit `1dee79673b6c` and first released in v1.21.0. Versions v1.21.0 through v1.23.6 are affected.\n\n## Fix\n\nThe initial patch separated reading an existing `colr` association from adding a property during encoding. A follow-up refactor makes the `ImageDescription` color-profile setters nonvirtual and storage-only. File reading uses those setters directly, including when a grid inherits its first tile's profile. Encoding adds `colr` boxes explicitly through `ImageItem::add_color_profile_property()`. Opening a file therefore no longer regenerates and compares a color-profile property for each association, while newly encoded images still retain their profiles. Regression tests check that reading leaves the original property count intact and that encoding writes the intended profile.\n\nThe fix was introduced in commit [`abc39f6121805dd7eeee03cf90d2ea911775aedf`](https://github.com/strukturag/libheif/commit/abc39f6121805dd7eeee03cf90d2ea911775aedf) and refined in commit [`1dade6187e50a05e870eeb369d7817a2f7c54bf1`](https://github.com/strukturag/libheif/commit/1dade6187e50a05e870eeb369d7817a2f7c54bf1). Both are planned for v1.23.7. Applications that open untrusted HEIF files should upgrade when that release is available.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-H7YE4FE8.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-hhg3-fxg7-3gxw"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-01T23:28:25Z",
+  "published": "2026-09-01T23:28:25Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mw6f-29j3-76f4",
+  "details": "## Summary\r\n\r\nThis report groups findings that do not share a single root cause with any other cluster. They span the public C API (`heif_aux_images`), the heifio input codecs (TIFF, PNG), the Go language binding, and the example tools (`heif_view`). Each finding is independent; the list below gives one line per finding. Seven of the eighteen independent findings identified during the audit are packaged here with evidence and POC; the remainder (AVIF `ispe` size missing, uncompressed tile shift UB, `unc_decoder` uint64 multiplication overflow, mask image `processed_ids`, `RegionItem` encode, and others) are tracked separately and will be reported individually.\r\n\r\nPackaged findings:\r\n\r\n| Component | CWE | CVSS | One-line description |\r\n| --- | --- | --- | --- |\r\n| C API, depth | CWE-476 | 7.5 | `heif_image_handle_get_depth_image_handle()` and `get_depth_image_representation_info()` dereference a null `shared_ptr` from `get_depth_channel()` for any HEIF/AVIF file without a depth auxiliary image (heif_aux_images.cc:79-81,116-121); sibling functions null-check, so this is an oversight. |\r\n| C API, depth | CWE-476 | 5.5 | Same null-deref as above, specifically in `heif_image_handle_get_depth_image_representation_info()` at line 117 on the non-depth-channel branch (heif_aux_images.cc:114,117). |\r\n| heifio, TIFF | CWE-369 | 0.0 | `getYCbCrInfo()` reads `YCBCRSUBSAMPLING` without validation; `horiz_sub`/`vert_sub == 0` causes integer divide-by-zero (SIGFPE) in `readPixelInterleaveRGB`/`readTiledContiguous` (decoder_tiff.cc:414,981); standard libtiff blocks subsampling=0 at `TIFFOpen`, so not exploitable in practice. |\r\n| heifio, TIFF | CWE-789 | 5.5 | `ExifTags::Parse` reads `tag-\u003elen` (uint32) with no upper bound; `len=0xFFFFFFFF` triggers ~4 GB `tag-\u003edata.resize()` with no try-catch, so `std::bad_alloc` propagates to `std::terminate` (decoder_tiff.cc:195,207-210); multiple large-len tags accumulate beyond 4 GB. |\r\n| heifio, PNG | CWE-617, CWE-125 | 6.3 | In NDEBUG builds `assert(false)` in the libpng `setjmp`/`longjmp` error path is a no-op; execution continues with null `png_ptr`/`info_ptr`, `malloc(0)` row pointers, and a heap over-read whose data is written to the HEIF output (decoder_png.cc:113,117,236,250); information leak, exit code 0. |\r\n| Go binding | CWE-190 | 7.5 | `GetPlane()` uses the deprecated `heif_image_get_plane()` (int stride) instead of `heif_image_get_plane2()` (size_t); `stride * height` overflows `int32` for large multi-byte images, so `C.GoBytes(ptr, negative_size)` panics (heif.go:1181,1188,1190); a 2.8 MB unci+zlib HEIF triggers it. |\r\n| example tool | CWE-130 | 6.1 | `heif_view` initializes the SDL texture from attacker-controlled track resolution (`VisualSampleEntry`) but never verifies the decoded frame dimensions; `display420()` uses the larger track resolution for `memcpy` length, reading past the decoded frame buffer (heif_view.cc:286,322,382; sdl.cc:131,140). |\r\n\r\nTracked separately (not packaged here, no evidence directory yet): AVIF `ispe` size missing, uncompressed tile shift UB, `unc_decoder` uint64 multiplication overflow, mask image `processed_ids`, `RegionItem` encode, and additional independent findings.\r\n\r\nWe assess the cluster maximum at roughly CVSS 3.1 7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H), driven by the depth-API null deref and the Go-binding overflow. CVSS scores are automated estimates from our analysis and are provided for reference; the final scores are for the maintainer to confirm.\r\n\r\n## Tested versions\r\n\r\n| Version / revision | Build | Result |\r\n| --- | --- | --- |\r\n| v1.23.1 (v1.23.1-7-g1a3583bc) | ASan | affected (confirmed findings); code defects present (downgraded findings). |\r\n| v1.23.1 | non-ASan | affected: SIGSEGV / SIGFPE / OOM / heap over-read / panic confirmed per finding. |\r\n\r\nSource was not modified. heifio findings (TIFF, PNG) affect the `heif-enc`/`heif-gen-bayer` tools via the heifio static library. The Go-binding finding affects the `go/heif` binding. The `heif_view` finding affects the example viewer.\r\n\r\n## Root cause\r\n\r\nEach finding has an independent root cause; the one-line descriptions above and the affected files below state each. The common theme is missing input validation at trust boundaries: the public C API does not null-check a returned `shared_ptr` (depth), heifio trusts file-supplied lengths/subsampling values without bounds (TIFF/PNG), the Go binding uses a deprecated C API known to overflow (Go), and the example tool trusts container-declared dimensions over codec-decoded dimensions (heif_view).\r\n\r\nAffected files and functions:\r\n- `libheif/api/libheif/heif_aux_images.cc` — `heif_image_handle_get_depth_image_handle`, `heif_image_handle_get_depth_image_representation_info`\r\n- `libheif/image-items/image_item.h` — `get_depth_channel`, `m_depth_channel`, `is_depth_channel`\r\n- `heifio/decoder_tiff.cc` — `getYCbCrInfo`, `ExifTags::Parse`, `readPixelInterleaveRGB`, `readTiledContiguous`\r\n- `heifio/decoder_png.cc` — `loadPNG`\r\n- `go/heif/heif.go` — `GetPlane`, `GetImage`\r\n- `libheif/api/libheif/heif_image.h` — `heif_image_get_plane` (deprecated), `heif_image_get_plane2`\r\n- `examples/heif_view.cc` — `main`\r\n- `examples/sdl.cc` — `SDL_YUV_Display::display420`\r\n- `libheif/sequences/track_visual.cc`, `libheif/sequences/seq_boxes.cc` — `VisualSampleEntry::parse`\r\n\r\n## Security boundary and prerequisites\r\n\r\n- **Depth-API findings (R104-C10-A2-H1/H2)**: any HEIF/AVIF file without a depth auxiliary image (the common case) triggers the null deref if the application calls the depth API without first checking `has_depth_image()`; the header does not document this precondition.\r\n- **TIFF ExifTags (R136-C14-A4-H1)**: attacker sends a crafted TIFF to `heif-enc`/heifio; the malicious EXIF IFD with `len=0xFFFFFFFF` is parsed after the image decodes successfully.\r\n- **PNG assert (R144-C15-A2-H1)**: attacker sends a PNG with a valid signature/IHDR but corrupted IDAT compression; triggers in NDEBUG builds during server-side transcode, exit code 0 with heap data written to output.\r\n- **Go binding (R153-C17-A2-H1)**: attacker uploads a 2.8 MB unci+zlib HEIF to a Go service using `image.Decode()`; C-side allocation succeeds (~3 GB, within limits) but the Go-side `stride * height` overflows `int32`.\r\n- **heif_view (R153-C18-A2-H3)**: attacker opens a crafted HEIF sequence whose `VisualSampleEntry` declares a large resolution but whose codec frames are small.\r\n- **TIFF divide-by-zero (R136-C14-A1-H2)**: downgraded; standard libtiff blocks subsampling=0, so not reachable in practice.\r\n\r\n## Impact\r\n\r\n- **Availability**: SIGSEGV (depth API), SIGFPE (TIFF divide-by-zero), OOM/SIGABRT (TIFF ExifTags), Go panic (Go binding), OOB read/crash (heif_view). A:H.\r\n- **Confidentiality**: PNG assert finding leaks heap data into the HEIF output (up to ~48 MB for a 4096x4096 image), recoverable in lossless encode. C:M.\r\n- **Remote**: depth-API, TIFF ExifTags, PNG assert, Go binding, and heif_view findings are remotely reachable where the application accepts uploaded files.\r\n\r\n## PoC highlights\r\n\r\n### #1: AVIF sequence ispe size bypass\r\n\r\nConstruct a HEIF sequence file where the track's `VisualSampleEntry` declares 320×240, but the AV1 bitstream in `mdat` contains a 4096×4096 or 8192×8192 frame. The sequence decode path (`Track_Visual::decode_next_image_sample`) does not call `tighten_image_size_limit_for_ispe()`, so the security limit `max_image_size_pixels` uses the un-tightened root limits. The AV1 decoder allocates a frame at the bitstream's declared size, consuming uncontrolled memory.\r\n\r\n### #2: Go binding GetPlane() integer overflow\r\n\r\nCreate a large image (32768×21846 RGB). `GetPlane()` calls deprecated `heif_image_get_plane()` which returns `int` stride. `stride * height` overflows `int32` (2,147,549,184 \u003e INT32_MAX). `C.GoBytes(ptr, negative_size)` triggers Go panic: `runtime error: gobytes: length out of range`.\r\n\r\n### #3: Depth image API NULL deref\r\n\r\nCall `heif_image_handle_get_depth_image_handle()` on any HEIF/AVIF file without a depth auxiliary image. The function dereferences a null `shared_ptr` from `get_depth_channel()`. Sibling functions null-check, so this is an oversight.\r\n\r\n### #5: PNG decoder assert(false) no-op in NDEBUG\r\n\r\nFeed a PNG file with corrupted IDAT data to `heif-enc` (NDEBUG build). `libpng` calls `png_error` → `longjmp` back to `setjmp` point. `png_ptr` and `info_ptr` are destroyed and set to NULL. `assert(false)` is a no-op in NDEBUG, so execution continues. `png_get_rowbytes(NULL, NULL)` returns 0 → `malloc(0)` → `memcpy` from a 0-byte allocation reads `width*3` bytes past the buffer → heap OOB read. The function returns `heif_error_ok` (success), so the caller receives corrupted data without error.\r\n\r\n### #6: TIFF ExifTags unbounded allocation\r\n\r\nConstruct a 149-byte TIFF file with an EXIF IFD containing a tag with `len=0xFFFFFFFF`. After `TIFFOpen` succeeds and image data is decoded, `ExifTags::Parse` reads `tag-\u003elen` without upper bound check, computes `size = 0xFFFFFFFF * 1 = 4294967295`, calls `tag-\u003edata.resize(4294967295)` → ~4GB allocation → `std::bad_alloc` → `std::terminate()` → SIGABRT (exit 134). No try/catch in the call chain.\r\n\r\n### #7: Mask image deadlock\r\n\r\nConstruct a 381-byte HEIF file with:\r\n- Item 1: `mski` (mask image, primary)\r\n- Item 2: `iden` (identity, alpha auxiliary of Item 1)\r\n- `iref`: `auxl` 2→1 (Item 2 is alpha aux of Item 1), `dimg` 2→1 (Item 2 derives from Item 1)\r\n\r\nThis creates a circular reference: decoding Item 1 requires its alpha (Item 2), which derives from Item 1. `ImageItem_mask::decode_compressed_image()` ignores `processed_ids`, so the circular reference is not detected. The decode thread re-enters `decode_image()` on the same thread and attempts to lock a non-recursive `std::mutex` it already holds → permanent deadlock.\r\n\r\n## Suggested fix\r\n\r\n- **Depth API**: add a null check on the `shared_ptr` returned by `get_depth_channel()` in `heif_image_handle_get_depth_image_handle()` and `heif_image_handle_get_depth_image_representation_info()` (return `heif_error_Handle_null_or_invalid` or equivalent), matching the sibling functions; document the precondition or make the API safe-by-default.\r\n- **TIFF**: validate `YCBCRSUBSAMPLING` values are non-zero in `getYCbCrInfo()`; bound `tag-\u003elen` in `ExifTags::Parse` against a maximum and wrap the `resize`/parse in try-catch.\r\n- **PNG**: replace `assert(false)` in the `longjmp` error path with an unconditional error return (never rely on `assert` for control flow); validate `png_ptr`/`info_ptr` are non-null before subsequent libpng calls.\r\n- **Go binding**: switch `GetPlane()` to `heif_image_get_plane2()` (size_t stride) and compute the slice length in 64-bit arithmetic; cap the plane size against `max_image_size_pixels` in bytes, not just pixels.\r\n- **heif_view**: after `heif_track_decode_next_image()`, verify the decoded frame dimensions equal the track resolution used to initialize the SDL texture; abort display with an error if they differ. Add the missing `check_decoded_image_size()` validation to the sequence decode path.\r\n\r\n## Reporter and coordination\r\n\r\n- Reporter(s): Yuqi Qiu \u0026 Xiang Li\r\n- Affiliation: Nankai University, AOSP Lab",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-mw6f-29j3-76f4"
+    }
+  ]
+}

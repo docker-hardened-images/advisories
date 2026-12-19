@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:40:51Z",
+  "published": "2026-10-05T16:40:51Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-vv35-6hxg-95x8",
+  "details": "### Summary\r\n\r\nThe bit depth that libheif reports for an image handle could differ from the bit depth of the image that is then decoded from it. A crafted file controls both values. An application that reads the planes of the decoded image with the bit depth it got from the handle, for example 16-bit samples from a plane that holds 8-bit samples, reads out of bounds.\r\n\r\nThere are three ways to cause the difference: a codec configuration box that contradicts the bitstream, a `grid` image whose tiles have different bit depths, and an overlay image (`iovl`) whose first input image has more than 8 bits per sample.\r\n\r\n### Details\r\n\r\n**Configuration box.** `heif_image_handle_get_luma_bits_per_pixel()` and `heif_image_handle_get_chroma_bits_per_pixel()` take the bit depth from the configuration of the image item, for example the `hvcC` or `av1C` box. The decoded image gets its bit depth from the bitstream. libheif verified that the decoded image has the size signaled in the file, but not that it has the signaled bit depth. This does not depend on optional codecs.\r\n\r\n**Grid images.** `ImageItem_Grid::decode_and_paste_tile_image()` in `libheif/image-items/grid.cc` creates the canvas as a clone of the first decoded tile and copies every tile into it with `HeifPixelImage::copy_image_to()`. That function refuses a tile with another bit depth, but the caller discarded the returned error (since version 1.19.0). The tile was left out, its area stayed zero, and decoding reported success. Because the tiles are decoded in parallel, the canvas was created by the thread that finished first, so the bit depth of the decoded image changed from run to run, while the handle always reports the bit depth of the first tile. The interface for decoding a single tile returned a tile of another bit depth without any check.\r\n\r\n**Overlay images.** For an overlay image (`iovl`), the handle reports the bit depth of the first image that the overlay is composed of (since version 1.4.0). The canvas that `ImageItem_Overlay::decode_overlay_image()` in `libheif/image-items/overlay.cc` composes the images on always had 8 bits per sample. An overlay of a 10-bit image therefore reported 10 bits and decoded to planes with 8 bits. This needs no crafted file: every overlay of images with more than 8 bits behaves like this, for example one written with `heif_context_add_overlay_image()`. In addition, `HeifPixelImage::overlay()` composed the samples byte by byte, so the decoded picture of such an overlay was wrong.\r\n\r\n### Proof of concept\r\n\r\nThe following program prints the bit depth of the image handle and of the decoded image:\r\n\r\n````c\r\n    #include \u003clibheif/heif.h\u003e\r\n    #include \u003cstdio.h\u003e\r\n\r\n    int main(int argc, char** argv)\r\n    {\r\n      struct heif_context* ctx = heif_context_alloc();\r\n      struct heif_error err = heif_context_read_from_file(ctx, argv[1], NULL);\r\n      if (err.code) { printf(\"read: %s\\n\", err.message); return 1; }\r\n\r\n      struct heif_image_handle* handle = NULL;\r\n      heif_context_get_primary_image_handle(ctx, \u0026handle);\r\n      int handle_bits = heif_image_handle_get_luma_bits_per_pixel(handle);\r\n\r\n      struct heif_image* img = NULL;\r\n      err = heif_decode_image(handle, \u0026img, heif_colorspace_undefined, heif_chroma_undefined, NULL);\r\n      if (err.code) { printf(\"handle reports %d bit, decode: %s\\n\", handle_bits, err.message); return 0; }\r\n\r\n      printf(\"handle reports %d bit, decoded image has %d bit\\n\",\r\n             handle_bits, heif_image_get_bits_per_pixel_range(img, heif_channel_Y));\r\n      return 0;\r\n    }\r\n````\r\n\r\nFor an 8-bit HEVC image in which `bitDepthLumaMinus8` and `bitDepthChromaMinus8` of the `hvcC` box are set to 2:\r\n\r\n    handle reports 10 bit, decoded image has 8 bit\r\n\r\nFor a `grid` of two monochrome `unci` tiles, the first with 16 bits and the second with 8 bits per sample, 30 runs give:\r\n\r\n    21  handle reports 16 bit, decoded image has 16 bit\r\n     9  handle reports 16 bit, decoded image has 8 bit\r\n\r\nFor an overlay image of a 10-bit AVIF image, written with `heif_context_add_overlay_image()` (the decoded overlay is an RGB image, so the program has to read `heif_channel_R` instead of `heif_channel_Y`):\r\n\r\n    handle reports 10 bit, decoded image has 8 bit\r\n\r\n### Impact\r\n\r\nlibheif reports a property of an image that the decoded image contradicts. Inside libheif nothing is read or written out of bounds. The out-of-bounds read happens in an application that decodes without requesting a specific colorspace and chroma format and uses the bit depth of the handle to read the planes. Depending on the application, this crashes it or exposes memory contents through the processed image.\r\n\r\nFor grid images, the decoded image was in addition incomplete, without an error.\r\n\r\n**Fix.** After decoding, libheif now checks that the decoded image has the bit depth that the image handle reports, and returns an error otherwise. The tiles of a grid image have to have the same format: colorspace, chroma format, and the same components with the same datatypes and bit depths. A tile that differs is an error, both when the whole image is decoded and when single tiles are decoded.\r\n\r\nThe canvas of an overlay image now has the bit depth of its first input image, which is the bit depth that the handle reports, and images with up to 16 bits per sample are composed correctly. An overlay that cannot be composed (more than 16 bits per sample, or a later input image with a higher bit depth than the first one) is an error.\r\n\r\n**Workarounds.** Read the bit depth from the decoded image (`heif_image_get_bits_per_pixel_range()`), not from the image handle, or request a specific colorspace and chroma format when decoding.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-vv35-6hxg-95x8"
+    }
+  ]
+}

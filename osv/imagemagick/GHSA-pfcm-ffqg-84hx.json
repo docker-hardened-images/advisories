@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:53:42Z",
+  "published": "2026-10-26T11:53:42Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-pfcm-ffqg-84hx",
+  "details": "## Summary\n\nA crafted Exif block in a HEIC or AVIF file can cause `heif-thumbnailer` and `heif-dec` to consume excessive CPU while searching for Exif tags. The same Exif structure in JPEG or PNG input can affect `heif-enc`. The affected code is in the `heifio` helper used by these tools; applications that use only the libheif library, including the gdk-pixbuf loader, do not execute this path.\n\n## Details\n\n`find_exif_tag_in_ifd()` follows every ExifIFD pointer entry (tag `0x8769`) it encounters. Before the fix, traversal had a recursion-depth limit of five but no limit on the total number of entries scanned or repeated visits to the same IFD. An IFD with many entries that all point back to itself causes approximately N^5 entry reads per lookup. The PNG, JPEG, and WebP output paths perform multiple lookups per file.\n\nIn the reporter's release-build test, a 1,874-byte HEIC with 100 self-referencing entries consumed about 182 seconds of CPU in `heif-thumbnailer`, versus about 0.03 seconds for an otherwise identical file whose entries were not ExifIFD pointers. File-manager thumbnail generation or a conversion service that accepts untrusted images can trigger the issue. The observed impact is availability loss through CPU exhaustion; no memory corruption or data disclosure was found.\n\nThe fix replaces recursive traversal with an iterative walk and charges each visited IFD's complete table size against a budget initialized from the Exif data size. The charge includes the entry count, all entries, and the next-IFD pointer, so repeated visits and empty-IFD cycles also consume the budget. The fix is scheduled for v1.23.7.\n\nThe vulnerable traversal was introduced in commit `697cf59e2b33` and first shipped in v1.18.2. Affected versions are v1.18.2 through v1.23.6.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-TKUGU4GZ.\n\n## Fix commit\n\nThe fix is in commit [`6fb37974726abde6de7fe2206386d4a6d9ce1c39`](https://github.com/strukturag/libheif/commit/6fb37974726abde6de7fe2206386d4a6d9ce1c39).\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.2"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.2"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-pfcm-ffqg-84hx"
+    }
+  ]
+}

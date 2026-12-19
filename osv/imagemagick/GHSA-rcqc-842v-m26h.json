@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:51:38Z",
+  "published": "2026-10-26T11:51:38Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-rcqc-842v-m26h",
+  "details": "## Impact\n\nA crafted HEIF file can make `heif_decode_image()` block indefinitely when an application decodes a grid image with the default, non-strict decoding options and parallel tile decoding. A blocked call cannot be cancelled through libheif's decode cancellation callback after the workers deadlock. The demonstrated effect is denial of service: a thumbnailer process or a server worker processing the file remains stuck until it is killed externally. No memory corruption or information disclosure was observed. The affected paths include `heif-thumbnailer`, `heif-dec`, and the gdk-pixbuf loader when they decode untrusted images.\n\nParallel grid decoding is enabled by default, with four decoding threads. The hang needs at least two tile-decoding threads. Strict decoding rejects the malformed tile before dispatching jobs, and single-threaded decoding does not produce this lock-order deadlock.\n\n## Demonstrated behavior\n\nThe 13,001-byte HEIF test file has a primary 4×4 grid. Its first tile is valid; its other 15 tile references name a grid item with an unsupported header version. In non-strict mode, libheif skips those tiles with warnings. The file also contains an unreferenced, hidden grid with item ID 0. That grid has two inputs which are each other's alpha image. The file is accepted by affected libheif versions even though the use of item ID 0 for this non-primary image is not the normal HEIF convention.\n\nWith a release build at commit `f223c23c5863cd9e7f29c48438c4da3b308a17aa`, `heif-thumbnailer -s 128` did not return after 20 seconds and used only about 0.06 seconds of CPU. A control file that differed only by assigning the unreferenced grid ID 6 rather than 0 completed in about 0.04 seconds. Debugger backtraces showed two tile worker threads each holding one image item's decode mutex and waiting for the other. The same attack file hung `heif-dec` and the gdk-pixbuf thumbnailer. The file uses uncompressed images for easy construction; a variant using HEVC-coded (`hvc1`) images also hung in testing, so the issue does not depend on the uncompressed codec being enabled.\n\n## Cause\n\n`ImageItem_Grid::decode_full_grid_image()` pre-sizes a queue to one entry per tile. Before the fix, an unfilled entry was value-initialized with tile ID 0. When non-strict decoding skipped a tile that failed to initialize, its queue entry remained unfilled, but the dispatch loop still started a job for it. That job decoded item 0 even though the primary grid did not reference it. If item 0 was absent, these jobs merely added spurious \"Missing grid image\" warnings. If item 0 existed, its pixels could be pasted over the real image at the canvas origin; the job also bypassed the normal tile checks.\n\nThe existing decode-reference cycle check examines the graph reachable from the requested primary image. It does not visit the unrelated item 0, so the cyclic alpha references beneath that item are not rejected. Separate worker threads can then take the two per-item decode mutexes in opposite orders and wait forever. This is a separate entry path around the protection added for GHSA-prgh-72vc-3xmc.\n\nThe skipped-tile handling was introduced by commit `0f17e1cd25ee94d4b96a9db1db1f77b6f6d43cb0` and first released in v1.21.0. Released versions v1.21.0 through v1.23.6 are affected.\n\n## Fix\n\nThe parallel tile queue now uses `std::optional\u003cheif_item_id\u003e` to distinguish an unfilled entry from a real item with ID 0. The dispatch loop skips unfilled entries, so a tile skipped during validation cannot start a decode job for an unrelated item. A regression test verifies that a skipped tile does not decode or paste an unreferenced item 0; another verifies that an explicitly referenced item 0 is still distinguishable from an empty entry. With the fix, both the attack and control files complete thumbnailing and produce byte-identical PNGs.\n\nThe fix is in commit [`4b12fc8d6e0ee8b52f100ade37d2f179ce821aaa`](https://github.com/strukturag/libheif/commit/4b12fc8d6e0ee8b52f100ade37d2f179ce821aaa) and is planned for v1.23.7. Applications that decode untrusted HEIF files should upgrade when that release is available.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-OTCOV03Y.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-rcqc-842v-m26h"
+    }
+  ]
+}

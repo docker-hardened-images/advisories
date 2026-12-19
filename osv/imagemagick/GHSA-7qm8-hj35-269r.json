@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:53:20Z",
+  "published": "2026-10-26T11:53:20Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-7qm8-hj35-269r",
+  "details": "## Impact\n\nA crafted HEIF file can make one `heif_decode_image()` call spend seconds or minutes repeatedly rotating, mirroring, or cropping the same image. Applications that decode untrusted images, including thumbnailers and image-loading services, can have a worker's CPU occupied with a small input file. The issue is CPU exhaustion; no memory-safety impact is known. In a release-build measurement with `heif-thumbnailer -s 128` and default security limits, a 28,588-byte HEIF file with a 4096×4096 image, 40 `iden` items, and 254 `imir` associations per item consumed 72.9 seconds of CPU; an otherwise equivalent file with one `imir` association per item consumed 0.46 seconds.\n\n## Root cause\n\n`ImageItem::decode_image()` applies every `irot`, `imir`, and `clap` association in an item's `ipma` list. The parser accepted repeated associations of the same property (or multiple properties of one transform type), giving an attacker up to 255 full-image passes per item. Derived images such as `iden` can each add their own transforms along the same decode path. The existing derived-image budget counts item decodes, not these pixel passes, and therefore did not stop the amplification.\n\n## Fix\n\nReject items with more than one association of each `irot`, `imir`, or `clap` type, as required by HEIF. Also limit the number of transformations applied along a decode path to 32 before decoding derived inputs. This limit is active with default security limits in the v1.23.x fix; v1.24.x adds a configurable security limit. The first patched release is expected to be 1.23.7.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-8VYSUBRQ.\n\n## Fix commits\n\n- v1.23.x (`master`): `fa7487659c1c2d36941c00aa9c99b3c813f44904`\n- v1.24.x: `0ecc499e63d6436ead5b05352ee404e7d4315b6f` (fix), `e37faee73ce168d5807f27e8e0d91eb3abe1259c` (configurable limit)\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-7qm8-hj35-269r"
+    }
+  ]
+}

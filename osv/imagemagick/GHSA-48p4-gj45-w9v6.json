@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:51:11Z",
+  "published": "2026-10-26T11:51:11Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-48p4-gj45-w9v6",
+  "details": "## Impact\n\nA crafted HEIF file of a few kilobytes can make one `heif_decode_image()` call spend tens of seconds to minutes of CPU, because it makes libheif build a large image again and again and keep only a few pixels of it each time. The decode then succeeds and returns a small, correct image, so the application does not see that anything unusual happened. Thumbnailers, image loaders, and services that decode untrusted HEIF files are affected, and so is `heif_image_handle_decode_image_tile()`. The issue is CPU exhaustion; no memory-safety impact is known, and the memory use stays at that of one large image.\n\nMeasured with release builds and default security limits on a 2,643-byte file whose primary image is a 33×20 grid of 1×1 tiles, each cropped from an 8192×8192 overlay canvas:\n\n| Command | CPU time |\n|---|---:|\n| `heif-thumbnailer -s 256`, attack file | 26.2 s |\n| `heif-dec --tiles`, attack file | 24.8 s |\n| `heif-thumbnailer -s 256`, same file with a 1×1 canvas (control) | 0.02 s |\n| `heif-thumbnailer -s 256`, one tile from the 8192×8192 canvas (control) | 0.04 s |\n\nWith larger canvases the time grows to about 2 minutes (16384×16384) and 7.5 minutes (32768×32768). A 263 kB file whose grid tiles are a coded 16384×16384 image cropped to the cell size took about 17 minutes.\n\n## Root cause\n\nThe fix for [GHSA-x8xm-cm2c-cfc8](https://github.com/strukturag/libheif/security/advisories/GHSA-x8xm-cm2c-cfc8) limits one top-level decode to 2 × `max_items` item decodes. It counts the decodes only. Each of them may produce an image of up to `max_image_size_pixels`, however little of it the referencing item uses. This can be exploited in several ways while staying below the limit on the number of decodes:\n\n- Grid tiles whose `clap` keeps only a few pixels of a large overlay canvas or coded image. The file above has 660 tiles that all reference one `iden` item with a 1×1 `clap` of an 8192×8192 overlay; the canvas is built 660 times in 1981 decodes. Using 660 distinct tile items has the same effect.\n- Grid tiles that lie completely outside of the grid image. They were decoded in full before being discarded.\n- Nested `iovl` overlays that list a large hidden canvas several times.\n- Grid tiles with an alpha image much larger than the tile. The alpha image was decoded in full and scaled down for every tile.\n\nDecoding single tiles with `heif_image_handle_decode_image_tile()` started a new budget with each call, so fetching all tiles of such a grid one by one cost the same.\n\nThe amplification exists since overlay support was added in v1.0.0. Since v1.23.5, one item may also be listed repeatedly in a single `dimg` reference, which makes the files more compact; the variant with distinct tile items works in all versions.\n\n## Fix\n\n- Each top-level decode now has a pixel budget next to the number of decodes. Before an item is decoded, the size of the image it is about to produce is charged against it. The allowance is twice the summed size of the distinct items that take part in the decode, but at least 2048×2048 and at most `max_image_size_pixels` pixels. A file that decodes each of its items about once is not affected; repeated decodes of large items are refused with `heif_suberror_Security_limit_exceeded`.\n- When a single tile is decoded, each item counts toward the allowance with at most the size of one tile, and the minimum is divided among the tiles. A tile thus only gets its share of the budget of the whole image.\n- An exceeded security limit in a grid tile is now an error also without strict decoding. Previously, failing tiles were left blank and the image was returned with warnings.\n- Grid tiles that lie completely outside of the image are no longer decoded.\n\nThe first patched release is expected to be 1.23.7.\n\n## Fix commits\n\n- v1.23.x (`master`): `748ee134c75b467cee61128e09a7c025c6953fc8`\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-XHT9G07S.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-48p4-gj45-w9v6"
+    }
+  ]
+}

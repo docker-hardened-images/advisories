@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-01T23:27:13Z",
+  "published": "2026-09-01T23:27:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4h82-g446-83fm",
+  "details": "### Summary\r\n\r\nlibheif's uncompressed (`uncv`) HEIF sequence decoding path contains an out-of-bounds read when decoding YCbCr 4:2:0 sequence frames with an odd declared luma height.\r\n\r\n`UncompressedImageCodec::create_image()` allocates the Cb/Cr chroma planes using floor division of the luma dimensions by the chroma subsampling factor. The RGB conversion path (`Op_YCbCr420_to_RGB24::convert_colorspace()`) indexes those planes using the full logical image height, which effectively requires a ceiling-rounded chroma height.\r\n\r\nFor an odd-height 4:2:0 frame, the stored chroma plane can therefore be one row shorter than the RGB conversion path expects. This results in a heap-buffer-overflow read.\r\n\r\nThe issue was dynamically confirmed with AddressSanitizer on unmodified released versions v1.20.0 and v1.21.2 through the public `heif_track_decode_next_image()` API.\r\n\r\nThe trigger file remains structurally accepted by libheif and reaches the public sequence-decoding path. The relevant condition is a mismatch between an odd declared luma height and floor-sized 4:2:0 chroma sample geometry. The deterministic reproducer adjusts the sample payload and corresponding container size fields consistently so that the sequence remains parseable.\r\n\r\nNo information disclosure, code execution, or exploitation beyond the observed out-of-bounds read has been demonstrated.\r\n\r\n### Details\r\n\r\nRepresentative affected release:\r\n\r\n- libheif v1.21.2\r\n- tag commit: `62f1b8c76ed4d8305071fdacbe74ef9717bacac5`\r\n- unmodified source\r\n- `WITH_UNCOMPRESSED_CODEC=ON`\r\n- ASan + UBSan build\r\n\r\nA valid 128x130 YCbCr 4:2:0 `uncv` HEIF image sequence decodes correctly:\r\n\r\n- Y: 128x130\r\n- Cb: 64x65\r\n- Cr: 64x65\r\n- RGB conversion succeeds\r\n- ASan clean\r\n- UBSan clean\r\n\r\nA deterministic 128x129 test file remains structurally accepted by libheif and reaches the same public sequence decoding path.\r\n\r\nFor the 128x129 case:\r\n\r\n- Y geometry: 128x129\r\n- stored Cb/Cr geometry: 64x64\r\n- conversion-side required chroma geometry: 64x65\r\n- chroma stride: 64 bytes\r\n- allocation size: 4111 bytes (`64 * 64 + 15`)\r\n- predicted first true out-of-bounds offset: 4111\r\n\r\nAddressSanitizer reports a 1-byte heap-buffer-overflow READ exactly at that allocation boundary.\r\n\r\nRepresentative vulnerable location:\r\n\r\n`Op_YCbCr420_to_RGB24::convert_colorspace()`  \r\n`libheif/color-conversion/yuv2rgb.cc:407`\r\n\r\nThe relevant allocation originates from:\r\n\r\n`UncompressedImageCodec::create_image()`  \r\n`libheif/codecs/uncompressed/unc_codec.cc:495`\r\n\r\nRepresentative AddressSanitizer result:\r\n\r\n```text\r\nERROR: AddressSanitizer: heap-buffer-overflow\r\nREAD of size 1\r\n#0 Op_YCbCr420_to_RGB24::convert_colorspace(...) yuv2rgb.cc:407\r\n\r\n... located 0 bytes after 4111-byte region ...\r\n\r\n#3 UncompressedImageCodec::create_image(...) unc_codec.cc:495\r\n#7 Track_Visual::decode_next_image_sample(...)\r\n#8 heif_track_decode_next_image(...)\r\n```\r\n\r\nThe observed access type, access size, allocation size, and fault offset match the source-derived arithmetic calculated before execution.\r\n\r\nThe complete deterministic reproducer, transformation script, public-API harness, exact build/run commands, SHA-256 hashes, and raw AddressSanitizer output are available privately on request.\r\n\r\n### Affected versions\r\n\r\nDynamically confirmed affected:\r\n\r\n- v1.20.0\r\n- v1.21.2\r\n\r\nCode-history analysis supports the affected range:\r\n\r\n- v1.20.0 through v1.21.2\r\n\r\nIntermediate releases v1.20.1, v1.20.2, v1.21.0, and v1.21.1 were not individually dynamically tested, but the relevant reachable code is unchanged across this range.\r\n\r\nv1.19.8 and earlier are outside the identified mechanism boundary because the relevant sequence decode path was not yet implemented.\r\n\r\nFor v1.22.0 through current upstream, static inspection shows that the floor/ceiling mismatch remains present. However, an independent component-mapping defect disrupts the coherent three-component YCbCr sequence path required by this reproducer.\r\n\r\nThese later versions should therefore not be considered fixed. This report does not claim that the same out-of-bounds read is dynamically reachable through the same path on those versions in their current state. If the independent masking defect is corrected, the underlying chroma-geometry mismatch should be reviewed at the same time.\r\n\r\n### PoC / Reproduction\r\n\r\nRepresentative reproduction uses unmodified libheif v1.21.2.\r\n\r\n1. Build libheif v1.21.2 with:\r\n\r\n   - `WITH_UNCOMPRESSED_CODEC=ON`\r\n   - AddressSanitizer\r\n   - UndefinedBehaviorSanitizer\r\n\r\n2. Decode a valid 128x130 YCbCr 4:2:0 `uncv` HEIF image sequence through `heif_track_decode_next_image()` while requesting RGB output.\r\n\r\n   Expected control result:\r\n\r\n   - parser accepts the sequence\r\n   - Y: 128x130\r\n   - Cb: 64x65\r\n   - Cr: 64x65\r\n   - RGB conversion succeeds\r\n   - ASan clean\r\n   - UBSan clean\r\n\r\n3. Decode the deterministic 128x129 odd-height variant through the same public API.\r\n\r\n   The variant keeps width at 128 and represents the 4:2:0 chroma payload using floor-sized 64x64 Cb/Cr planes. The sample payload and corresponding `stsz`/`mdat` size fields are adjusted consistently.\r\n\r\n   Observed result:\r\n\r\n   - parser accepts the sequence\r\n   - reported resolution: 128x129\r\n   - Y: 128x129\r\n   - Cb: 64x64\r\n   - Cr: 64x64\r\n   - RGB conversion is reached\r\n   - AddressSanitizer reports a 1-byte heap-buffer-overflow READ\r\n   - process aborts under AddressSanitizer\r\n\r\nThe v1.21.2 control SHA-256 is:\r\n\r\n`f771bccedf3ad6968c3be67e2825a8177e2c4c360274b809e6d2375770e3472c`\r\n\r\nThe v1.21.2 odd-height variant SHA-256 is:\r\n\r\n`e8a3db2f2ef72e1b0630784d8b85db806a6a8502940813131e48108226dca921`\r\n\r\nThe exact reproducer files, deterministic transformation script, public-API harness, raw sanitizer log, and exact commands can be provided privately to the maintainers on request.\r\n\r\n### Expected result\r\n\r\nThe decoder should either:\r\n\r\n- decode the image safely using chroma-plane dimensions consistent with the declared luma geometry, or\r\n- reject the inconsistent geometry cleanly before RGB conversion.\r\n\r\n### Actual result\r\n\r\nOn the affected releases tested, RGB conversion performs a 1-byte read immediately beyond the allocated chroma-plane buffer.\r\n\r\nAddressSanitizer reports:\r\n\r\n- `heap-buffer-overflow`\r\n- `READ of size 1`\r\n- fault 0 bytes after a 4111-byte allocation\r\n\r\n### Root cause\r\n\r\nThe sequence decode path allocates 4:2:0 Cb/Cr planes using integer floor division of the luma dimensions.\r\n\r\nFor an odd luma height, this produces:\r\n\r\n`floor(height / 2)`\r\n\r\nThe RGB conversion path indexes chroma using `y / 2` for every luma row, which requires:\r\n\r\n`ceil(height / 2)`\r\n\r\nFor height 129:\r\n\r\n- allocated chroma height: 64\r\n- required chroma height: 65\r\n\r\nThe final chroma row is therefore accessed beyond the allocated Cb/Cr plane.\r\n\r\nThe sequence decode path does not have an equivalent of the still-image path's `primary_planes_have_size()` validation before conversion.\r\n\r\n### Impact\r\n\r\nConfirmed:\r\n\r\n- CWE-125 Out-of-Bounds Read\r\n- 1-byte heap-buffer-overflow READ\r\n- reachable through the public sequence decoding API\r\n- decoder abort under AddressSanitizer\r\n\r\nNot demonstrated:\r\n\r\n- information disclosure\r\n- arbitrary memory disclosure\r\n- code execution\r\n- arbitrary read beyond the observed offset\r\n- exploitation in a non-instrumented production build\r\n\r\nThe behavior of a non-instrumented production build was not tested.\r\n\r\n### Relationship to issue #1796\r\n\r\nThis appears related but distinct from #1796.\r\n\r\n#1796 concerns component-size validation originating from JPEG-2000 codec metadata on a still-image decoding path.\r\n\r\nThis report concerns an `uncv` HEIF sequence, reaches `heif_track_decode_next_image()`, and originates from libheif's own chroma-plane allocation geometry for odd-height 4:2:0 sequence frames.\r\n\r\nThe trigger, entry path, and root-cause layer are different. A related RGB conversion sink does not make these the same vulnerability.\r\n\r\n### Duplicate search\r\n\r\nI reviewed the published libheif GitHub Security Advisories and searched GitHub issues using terms related to `uncv`, sequence decoding, chroma, odd height, `Track_Visual`, and `heif_track_decode_next_image`.\r\n\r\nI did not find a public report matching this specific root cause.\r\n\r\nSeveral related issues exist around odd-dimension 4:2:0 processing, but the identified triggers, code paths, and root causes are different.\r\n\r\n### Suggested remediation direction\r\n\r\nThe root cause should be addressed by ensuring that 4:2:0/4:2:2 chroma allocation geometry is consistent with the full logical luma dimensions, including odd dimensions.\r\n\r\nPotential root-cause remediation includes:\r\n\r\n- using ceiling division where chroma dimensions must cover the full logical image\r\n- extending appropriate plane-size/geometry validation to the sequence decoding path before RGB conversion\r\n\r\nAdditional defensive hardening could validate conversion-side chroma accesses against the actual decoded plane extents.\r\n\r\nNo libheif source code was modified as part of this report.\r\n\r\n### Reporter notes\r\n\r\nPrimary CWE:\r\n\r\nCWE-125 — Out-of-Bounds Read\r\n\r\nCWE-131 — Incorrect Calculation of Buffer Size may describe a contributing cause, but CWE-125 best describes the directly observed memory-safety violation.\r\n\r\nI am intentionally not assigning a CVSS score and leave severity assessment to the maintainers/CNA.\r\n\r\nNo information-disclosure or code-execution claim is being made.\r\n\r\nThe complete reproducer package and raw sanitizer evidence are available privately on request.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.20.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.20.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-4h82-g446-83fm"
+    }
+  ]
+}
