@@ -103,14 +103,19 @@ as `+dhiN`. For example:
 ## Matching Process
 
 Evaluate the installed binary identity and any explicitly associated DHI
-source/origin identity supplied by the Docker-issued SBOM. Preserve both
-identities; use each identity's own version, since source and binary versions
-can differ. Apply the following membership and matching checks to each:
+source/origin identity supplied by the Docker-issued SBOM (or, in offline mode
+without an OCI-referrer SBOM, derived directly from `o:` in
+`/lib/apk/db/installed` or `Source:` in `/var/lib/dpkg/status`, preserving
+explicit `Source: <name> (<version>)` versions and dpkg epochs; see
+[Offline scanning](offline-scanning.md#purl-and-sbom-consistency)). Preserve
+both identities; use each identity's own version, since source and binary
+versions can differ. Apply the following membership and matching checks to each:
 
-1. Establish DHI product membership. For an official image, confirm that the
-   exact package and version appear in the Docker-issued OCI-referrer SBOM. For
-   a derived image, use DHI chain-ID/layer attribution or exact comparison with
-   a verified Docker-issued base SBOM resolved through the shared
+1. Establish DHI product membership. For an official image online, confirm that
+   the exact package and version appear in the Docker-issued OCI-referrer SBOM.
+   For an offline scan or a derived image, use DHI chain-ID prefix DB
+   attribution ([Offline scanning](offline-scanning.md)) or exact comparison
+   with a verified Docker-issued base SBOM resolved through the shared
    [derived-image base-discovery procedure](../../derived-image-base-discovery.md).
    If membership is not established, normalize the package to the upstream
    family and release from `ID_LIKE` and `VERSION_ID`, use normal upstream
