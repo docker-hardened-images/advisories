@@ -1,0 +1,111 @@
+{
+  "modified": "2026-09-06T14:50:44Z",
+  "published": "2026-09-06T14:50:44Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-vg7w-rp49-4fc2",
+  "details": "### Summary\r\n\r\n`Box_iinf::parse` passes the file-declared `item_count` to `Box::read_children` as a concrete\r\n`max_number`, and the cardinality check inside `read_children` runs only on the\r\n`READ_CHILDREN_ALL` branch, so the cap written for `iinf` never executes. One untrusted file can\r\ndeclare an unlimited number of items, costing quadratic parsing time and hundreds of megabytes of\r\nheap that `max_total_memory` never sees, all inside `heif_context_read_from_*`. In the Emscripten\r\nbuild the same count sizes an `alloca` that permanently kills the WebAssembly instance. No codec\r\nplugin is involved and no image is decoded.\r\n\r\n### Relationship to published advisories\r\n\r\nNo published advisory covers the `iinf` cardinality gap or the Emscripten `alloca`. Everything\r\nbelow was run against 1.23.3.\r\n\r\n### Details\r\n\r\n`Box::read_children` (`libheif/box.cc:1108`) overloads one parameter with two meanings. With the\r\nsentinel `READ_CHILDREN_ALL` it reads to the end of the box and enforces a limit; with any other\r\nvalue it reads exactly `max_number` children and enforces nothing. The limit sits entirely inside\r\nthe sentinel branch:\r\n\r\n```cpp\r\n1119:    if (max_number == READ_CHILDREN_ALL) {\r\n1120:      uint32_t max_children;\r\n1121:      if (get_short_type() == fourcc(\"iinf\")) {\r\n1122:        max_children = limits-\u003emax_items;\r\n```\r\n\r\n`Box_iinf::parse` hands the parser the file's own count at `libheif/box.cc:2633`:\r\n\r\n```cpp\r\n2633:  return read_children(range, item_count, limits);\r\n```\r\n\r\nLines 1121 to 1123 are therefore dead for every declared count but the literal `0xFFFFFFFF`,\r\nwhich re-enables the gate by aliasing the sentinel. The file need not lie: a truthful count skips\r\nthe check exactly as an inflated one does.\r\n\r\nThe sibling gates work, which is what makes this an oversight rather than a decision.\r\n`Box_iloc::parse` compares its count with `max_items` at `libheif/box.cc:1612` and\r\n`Box_ipma::parse` at `:3305`. On 1.23.3 with default limits, 2000 `iloc` items and 2000 `ipma`\r\nassociations are both rejected, while 300000 `infe` children parse to `heif_error_Ok`.\r\n\r\nNothing downstream restores the bound. Every `infe` goes into `m_infe_boxes`\r\n(`libheif/file.cc:572-580`) and `interpret_heif_file_images` builds an `ImageItem` per entry with\r\nno count check. Padding items need no `hvcC`, no `iloc` extent and no `ipma` entry; one whose\r\ndecoder fails becomes an `ImageItem_Error` and is still counted. `max_total_memory` does not see\r\nthem, because it tracks only `MemoryHandle::alloc` (`libheif/security_limits.cc:278`) while these\r\nare plain `make_shared`.\r\n\r\nWith the count unbounded, per-item linear scans become quadratic.\r\n`interpret_heif_file_images` calls `Box_iref::get_references_from` once per item\r\n(`libheif/context.cc:863`), a full scan of `m_references` with no early exit\r\n(`libheif/box.cc:4136-4147`). Measured on one core of a release build, the read call takes roughly\r\n1.7, 6.0 and 23 CPU seconds for 1.0, 2.0 and 4.1 MB inputs. Absolute figures vary by a factor of\r\ntwo across machines; the growth of 3x to 4x per doubling is stable, against 2x for a linear\r\nparser. It is paid inside `heif_context_read_from_file`, which then returns `heif_error_Ok`, on a\r\npath with no cancellation or progress callback. A 6.9 MB input holds 480 MB resident, a 23 MB\r\ninput 1.5 GB.\r\n\r\n#### The Emscripten `alloca`\r\n\r\nBoth item-ID helpers in the WebAssembly shim size a stack allocation from the same count\r\n(`libheif/api/libheif/heif_emscripten.h:90-95`, identically at `:124-129`):\r\n\r\n```cpp\r\n90:  int count = heif_context_get_number_of_top_level_images(context);\r\n95:  heif_item_id* ids = (heif_item_id*) alloca(count * sizeof(heif_item_id));\r\n```\r\n\r\n`count \u003c= 0` is the only guard; the `if (!ids)` test below it is dead, since `alloca` has no\r\nfailure return, and `free(ids)` at `:105` would free stack memory. `build-emscripten.sh` sets\r\nneither `-sSTACK_SIZE` nor `-sSTACK_OVERFLOW_CHECK`, so the artefact uses the default 64 KB stack\r\n(the project pins emscripten 3.1.61 in `.github/workflows/emscripten.yml:15`). 16000 items reserve\r\n64000 bytes and decode cleanly, 17000 abort recoverably, and from 18000 the trap is unrecoverable.\r\n`post.js:126` calls the first helper on every `HeifDecoder.decode()`.\r\n\r\nThe damage outlives the trap: every later call into the module traps, including\r\n`heif_get_version`. The shadow stack sits above the static data segment, so the oversized\r\nreservation writes into static data. Calling the binding directly returns a full 20000-entry array\r\nwithout throwing, so its epilogue ran, yet the next `heif_get_version` still traps. `post.js` has\r\nno re-instantiation path.\r\n\r\n#### Suggested fix\r\n\r\nHoist the cardinality check in `Box::read_children` out of the `READ_CHILDREN_ALL` branch, and\r\nreject a declared `item_count` above `max_items` in `Box_iinf::parse` before the loop, as\r\n`Box_iloc::parse` does. `Box_dref::parse` (`libheif/box.cc:4675`) shares the call shape and needs\r\nthe same change. Replace both `alloca` calls with `std::vector\u003cheif_item_id\u003e ids(count)`.\r\n\r\n### PoC\r\n\r\nSave as `gen_iinf.py`; needs only Python 3.\r\n\r\nAttached: [gen_iinf.py](https://github.com/user-attachments/files/31846347/gen_iinf.py)\r\n\r\n\r\n```\r\npython3 gen_iinf.py flood  25000  25000 flood.heif    # 1,025,167 bytes\r\npython3 gen_iinf.py flood 100000 100000 flood4.heif   # 4,100,167 bytes\r\npython3 gen_iinf.py wasm  300000        wasm300k.heif # 6,900,155 bytes\r\npython3 gen_iinf.py wasm   20000        wasm.heif     #   460,155 bytes\r\npython3 gen_iinf.py control iloc 2000   ctrl_iloc.heif\r\npython3 gen_iinf.py control ipma 2000   ctrl_ipma.heif\r\n```\r\n\r\nBuild 1.23.3 with `cmake -B build -DCMAKE_BUILD_TYPE=Release -DWITH_EXAMPLES=ON` and install to\r\n`inst/`. The count has to be read through the C API, because `heif-info` stops at the first item\r\nwith no properties. Save as `harness.c`, build with\r\n`gcc harness.c -Iinst/include -Linst/lib -lheif -o harness`, run with `LD_LIBRARY_PATH=inst/lib`:\r\n\r\n```c\r\n#include \u003cstdio.h\u003e\r\n#include \u003clibheif/heif.h\u003e\r\nint main(int argc, char** argv) {\r\n  heif_context* ctx = heif_context_alloc();\r\n  struct heif_error e = heif_context_read_from_file(ctx, argv[1], NULL);\r\n  printf(\"read: code=%d subcode=%d msg=%s\\n\", e.code, e.subcode, e.message);\r\n  printf(\"top_level_images=%d max_items=%u\\n\",\r\n         heif_context_get_number_of_top_level_images(ctx),\r\n         heif_get_global_security_limits()-\u003emax_items);\r\n  return 0;\r\n}\r\n```\r\n\r\nThe gate is bypassed while the siblings stay live:\r\n\r\n```\r\n$ /usr/bin/time -f \"  %U user %S sys %M KB\" ./harness wasm300k.heif\r\nread: code=0 subcode=0 msg=Success\r\ntop_level_images=300000 max_items=1000\r\n  1.22 user 0.97 sys 481712 KB\r\n\r\n$ ./harness ctrl_iloc.heif\r\nread: code=6 msg=... iloc box contains 2000 items, which exceeds the security limit of 1000 items.\r\n$ ./harness ctrl_ipma.heif\r\nread: code=2 msg=... ipma box wants to define properties for 2000 items, but the security limit\r\n                     has been set to 1000 items\r\n```\r\n\r\nParse cost, same command: `flood.heif` 1.60 user / 49588 KB, `flood2.heif` 5.74 / 92196 KB,\r\n`flood4.heif` 22.72 / 177872 KB.\r\n\r\nWebAssembly, built with `mkdir buildjs \u0026\u0026 cd buildjs \u0026\u0026 ../build-emscripten.sh ..` (default\r\n`USE_WASM=1`), driven by a script that decodes then calls `Module.heif_get_version()`:\r\n\r\n```\r\nwasm16k.heif  (16000 items)  decode: 0 images   next heif_get_version: OK\r\nwasm17k.heif  (17000 items)  decode: THREW RuntimeError: Aborted()          next: OK\r\nwasm.heif     (20000 items)  decode: THREW RuntimeError: memory access out of bounds\r\n                             next heif_get_version: RuntimeError: memory access out of bounds\r\n```\r\n\r\n### Impact\r\n\r\nAvailability. Reachable from `heif_context_read_from_file`, `_from_memory`,\r\n`_from_memory_without_copy` and `_from_reader` before any decode, with no authentication, no user\r\ninteraction on a server path and no codec plugin. Affected consumers include server-side thumbnail\r\nand transcode pipelines, `heif-info`, `heif-dec`, `heif-thumbnailer`, and the gdk-pixbuf loader,\r\nwhich a Linux desktop invokes on downloaded files without the user opening them.\r\n\r\nA 4 MB file burns tens of seconds of CPU and 180 MB of resident memory the `max_total_memory`\r\nbudget never sees, and the cost grows as the square of the accepted upload size. The `alloca`\r\nconsequence applies only to the Emscripten artefact, guarded by\r\n`#if defined(__EMSCRIPTEN__) \u0026\u0026 !defined(__EMSCRIPTEN_STANDALONE_WASM__)`\r\n(`libheif/api/libheif/heif.cc:23`); there a Node service holding one module instance across\r\nrequests loses its decoder to the first crafted upload.\r\n\r\nNative builds take no memory-safety damage: ASan and UBSan report nothing on these inputs.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.19.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "native",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "wasm",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.19.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "native",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "wasm",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-vg7w-rp49-4fc2"
+    }
+  ]
+}

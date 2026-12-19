@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-21T18:28:20Z",
+  "published": "2026-09-21T18:28:20Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-7pwf-qh74-p35w",
+  "details": "### Summary\r\n\r\n`FileLayout::read` forwards the caller-configured security limits to every top-level box\r\nparser except the `mini` (MIAF) branch, which parses attacker-controlled content under the\r\nbuilt-in global defaults. An application that tightened `heif_security_limits` below the\r\ndefaults — the documented hardening path — gets no enforcement of its configured budget on\r\na MINI-format file.\r\n\r\n### Details\r\n\r\nThe `mini` branch was cloned from the `meta` branch, per its own comment, and the `limits`\r\nargument was not carried across. It is in scope at that line:\r\n\r\n```c++\r\n// libheif/file_layout.cc\r\nerr = Box::read(ftyp_range, \u0026ftyp_box, limits);                      // :90  caller's limits\r\n...\r\nerr = Box::read(meta_box_range, \u0026meta_box, limits);                  // :169 caller's limits\r\n...\r\n// TODO: this is basically the same as the meta box case above, with different error handling.\r\nerr = Box::read(mini_box_range, \u0026mini_box, heif_get_global_security_limits());  // :216\r\n...\r\nerr = Box::read(moov_box_range, \u0026moov_box, limits);                  // :264 caller's limits\r\n```\r\n\r\nTwo things then fail, and only one completely. `MemoryHandle::alloc` runs its per-block\r\n`max_memory_block_size` check first and unconditionally, so a check still fires — against\r\nthe global object's 4 GB ceiling rather than the caller's value. Only afterwards does it\r\nresolve the root context and return early when that root is the global singleton, skipping\r\ncumulative accounting altogether. `heif_get_global_security_limits()` returns that\r\nsingleton's own address, never registered in the per-context usage map, so total-memory\r\ntracking is lost outright here. An ordinary context registers a value-copy of its limits\r\nat its own address and is unaffected.\r\n\r\n`mini.cc:1325` repeats the substitution when re-parsing an embedded `av1C`/`hvcC` blob, and\r\nMINI parsing is compiled in unconditionally, unlike the adjacent `tilC` case.\r\n\r\n### PoC\r\n\r\n```c\r\n// libheif 1.23.4. lightning_mini.heif is the MINI fixture in the project's own test tree.\r\n#include \u003clibheif/heif.h\u003e\r\n#include \u003cstdio.h\u003e\r\n\r\nint main(int argc, char** argv) {\r\n    struct heif_context* ctx = heif_context_alloc();\r\n    struct heif_security_limits limits = *heif_context_get_security_limits(ctx);\r\n    limits.max_memory_block_size = 4096;   // the caller's configured hardening\r\n    limits.max_total_memory = 65536;\r\n    heif_context_set_security_limits(ctx, \u0026limits);\r\n\r\n    struct heif_error err = heif_context_read_from_file(ctx, argv[1], NULL);\r\n    printf(\"%s -\u003e %s\\n\", argv[1], err.code == heif_error_Ok ? \"ACCEPTED\" : err.message);\r\n    heif_context_free(ctx);\r\n    return 0;\r\n}\r\n```\r\n\r\n```\r\n$ ./poc tests/data/lightning_mini.heif          # as shipped\r\ntests/data/lightning_mini.heif -\u003e ACCEPTED\r\n\r\n$ # then change file_layout.cc:216 to pass `limits`, rebuild, and re-run:\r\n$ ./poc tests/data/lightning_mini.heif\r\ntests/data/lightning_mini.heif -\u003e Memory allocation error: Security limit exceeded:\r\n    Allocating 19221 bytes for MinimizedImageBox payload exceeds the security limit of 4096 bytes\r\n```\r\n\r\nThe before-and-after is the proof: acceptance alone means nothing, since\r\n`examples/example.heic` is accepted under the same limits in both builds — no fixture in\r\nthe test tree crosses a 4 KB block limit on the `meta` path. This is not a\r\nmeta-versus-mini differential.\r\n\r\n### Impact\r\n\r\nAn application sandboxing untrusted HEIF input via `heif_context_set_security_limits` does\r\nnot get the budget it configured when the input is MINI-format. Callers on the default limits\r\nare unaffected and this is not memory corruption — but a caller who adopted the hardening\r\nAPI cannot observe that it is not in effect.\r\n\r\nSuggested fix: pass `limits` at both substitution sites, with a non-null limits argument to\r\nthe `BitstreamRange` preceding the second. A regression test tightening\r\n`max_memory_block_size` below a fixture's payload would pin all four.\r\n\r\n### Credits\r\n\r\nReported by @joelczk, @adamyordan and @k3mlol of Team Orca, Sea Security.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c/c++ source distribution",
+        "source_package": "strukturag/libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c/c++ source distribution",
+        "source_package": "strukturag/libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-7pwf-qh74-p35w"
+    }
+  ]
+}

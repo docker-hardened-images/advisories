@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-01T23:27:36Z",
+  "published": "2026-09-01T23:27:36Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-w7mc-p8jc-p853",
+  "details": "### Summary\r\nA crafted `unci` YCbCr 4:2:0 image with **Y=16-bit and Cb/Cr=8-bit** causes a **heap out-of-bounds read** in the color-conversion operator `Op_YCbCr420_to_RRGGBBaa`, and the over-read bytes are written into the decoded RGB output — an **information disclosure** of adjacent heap memory. Triggered by decoding the file to an RGB output through the public API with **default security limits** (uncompressed codec enabled).\r\n\r\n### Details\r\n`libheif/color-conversion/yuv2rgb.cc`, `Op_YCbCr420_to_RRGGBBaa::convert_colorspace`:\r\n```cpp\r\n633: int bpp = input-\u003eget_bits_per_pixel(heif_channel_Y);            // sample width from Y only\r\n...\r\n658: if (input-\u003eget_bits_per_pixel(heif_channel_Alpha) != bpp) {...} // Alpha IS checked\r\n...\r\n679: in_cb = (uint16_t*) input-\u003eget_channel_memory(heif_channel_Cb, \u0026in_cb_stride);   // Cb/Cr as uint16\r\n680: in_cr = (uint16_t*) input-\u003eget_channel_memory(heif_channel_Cr, \u0026in_cr_stride);\r\n...\r\n704: float cb = in_cb[y/2 * in_cb_stride/2 + x/2] - ...;             // reads 2 bytes/sample\r\n705: float cr = in_cr[y/2 * in_cr_stride/2 + x/2] - ...;\r\n```\r\n`bpp` is taken from the **Y** channel only (line 633). The op checks the **Alpha** plane's bit depth against `bpp` (line 658) but **never checks Cb/Cr**. When Cb/Cr are 8-bit (allocated 1 byte/sample) but read through a `uint16_t*` (lines 679-680, 704-705), the read walks 2 bytes/sample past the allocation. The sibling operator `Op_YCbCr_to_RGB` (`yuv2rgb.cc:132`) carries exactly the missing guard (`if (bpp_y != bpp_cb || bpp_y != bpp_cr) return InternalError;`). Same root cause as the mixed-interleave write report: the uncompressed decoder allows per-component bit depths that downstream code assumes are uniform.\r\n\r\n### PoC\r\nSame build as report ② (uncompressed codec + ASan). Output to PNG forces the RGB conversion:\r\n```bash\r\nASAN_OPTIONS=detect_leaks=0 ./build/examples/heif-dec poc_unci.heif out.png\r\n```\r\n`poc_unci.heif` (attached): `unci` YCbCr 4:2:0, Y=16, Cb=Cr=8, 512×512. (Generator `gen_unci_poc.py` attached.)\r\n\r\nAddressSanitizer output (v1.23.2, default limits):\r\n```\r\n==ERROR: AddressSanitizer: heap-buffer-overflow  READ of size 2 at 0x63100001080e\r\n    #0 Op_YCbCr420_to_RRGGBBaa::convert_colorspace  yuv2rgb.cc:704\r\n    #1 ColorConversionPipeline::convert_image        colorconversion.cc:463\r\n    #2 convert_colorspace                            colorconversion.cc:621\r\n0x63100001080f is located 0 bytes after 65551-byte region [0x631000000800,0x63100001080f)\r\n```\r\nSuggested fix: add the `bpp_cb/bpp_cr == bpp` guard the sibling op already has, and/or enforce per-component bit-depth uniformity in the uncompressed decoder.\r\n\r\n### Impact\r\nHeap **out-of-bounds read**; the disclosed bytes reach the decoded output pixels, so an attacker who can observe the converted image learns adjacent heap contents (information disclosure; useful as an ASLR-bypass primitive). Affects applications decoding untrusted images with `WITH_UNCOMPRESSED_CODEC=ON`; default limits do not prevent it.\r\n\r\n### Attachment\r\n[poc_oob_read.zip](https://github.com/user-attachments/files/31693753/poc_oob_read.zip)\r\n`poc_unci.heif` and `gen_unci_poc.py` in here",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-w7mc-p8jc-p853"
+    }
+  ]
+}

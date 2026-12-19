@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:39:41Z",
+  "published": "2026-10-05T16:39:41Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-v5rj-g4wv-j5w3",
+  "details": "### Summary\r\n\r\nTwo decoders in libheif could return images whose sample values exceed the bit depth that the image declares, for example values of up to 65535 in a plane that is declared as 12 bit. The values are controlled by the file.\r\n\r\nThis is not a memory safety issue in libheif itself and it is rated accordingly. It is published to inform applications: code that uses the samples of a decoded image as table indices, or otherwise relies on the declared bit depth, could be made to read out of bounds when it processes a crafted file. Within libheif, the only such consumer was the sharp-yuv chroma downsampling, which is covered by GHSA-q7mw-2fmm-5q94.\r\n\r\n### Details\r\n\r\n**Uncompressed codec (`unci`, ISO/IEC 23001-17), mixed interleave mode.** In this mode the Cb and Cr samples are stored together as in pixel interleave mode. Each value is coded with exactly `component_bit_depth` bits. If `component_align_size` is set, it is coded as a byte-aligned word with padding in the upper bits. `unc_decoder_mixed_interleave::processTile()` in `libheif/codecs/uncompressed/unc_decoder_mixed_interleave.cc` read each chroma sample with the width of the storage word of the plane instead (16 bits for a 12-bit component) and stored all of these bits. The additional bits come from the file: they are the bits of the following sample, or the padding bits of the aligned word. Every chroma bit depth other than 8 and 16 is affected. As a side effect, well-formed files of this kind were decoded with wrong chroma values. Affected are versions 1.18.0 to 1.23.5 when built with `WITH_UNCOMPRESSED_CODEC` (disabled in the default build configuration).\r\n\r\n**OpenJPEG decoder plugin, JPEG 2000 with signed components.** A JPEG 2000 codestream can declare its components as signed. OpenJPEG then returns negative values, which the plugin stored into the unsigned samples of the image with a plain cast, so that -1 became 65535 in a plane with a bit depth of 10. Affected are versions 1.19.8 to 1.23.5 when built with `WITH_OpenJPEG_DECODER` (disabled in the default build configuration).\r\n\r\nThe decoded samples reach the caller unchanged when no color conversion is applied (the file has no `colr` box, its `colr` box matches the requested output profile, or nclx passthrough is requested). They also survive the conversion to RGB when the file signals `matrix_coefficients = 0` with full range, because the samples are then copied without clipping. In other cases, the color conversion clips them to the valid range.\r\n\r\n### Proof of concept\r\n\r\nA 14 KB file is sufficient: a 64x64 `unci` image with YCbCr 4:2:2 sampling, mixed interleave and 12-bit Y, Cb and Cr components without component alignment. `heif-info` reports it as a regular 12-bit 4:2:2 image.\r\n\r\nThe following program decodes the image without conversion and prints the largest sample of each plane:\r\n\r\n    #include \u003clibheif/heif.h\u003e\r\n    #include \u003cstdint.h\u003e\r\n    #include \u003cstdio.h\u003e\r\n\r\n    int main(int argc, char** argv)\r\n    {\r\n      struct heif_context* ctx = heif_context_alloc();\r\n      struct heif_error err = heif_context_read_from_file(ctx, argv[1], NULL);\r\n      if (err.code) { printf(\"read: %s\\n\", err.message); return 1; }\r\n\r\n      struct heif_image_handle* handle = NULL;\r\n      heif_context_get_primary_image_handle(ctx, \u0026handle);\r\n\r\n      /* decode without any conversion, so that the planes are returned as the decoder filled them */\r\n      struct heif_decoding_options* options = heif_decoding_options_alloc();\r\n      options-\u003eoutput_image_nclx_profile_passthrough = 1;\r\n\r\n      struct heif_image* img = NULL;\r\n      err = heif_decode_image(handle, \u0026img, heif_colorspace_undefined, heif_chroma_undefined, options);\r\n      if (err.code) { printf(\"decode: %s\\n\", err.message); return 1; }\r\n\r\n      const enum heif_channel channels[3] = {heif_channel_Y, heif_channel_Cb, heif_channel_Cr};\r\n      const char* names[3] = {\"Y \", \"Cb\", \"Cr\"};\r\n\r\n      for (int c = 0; c \u003c 3; c++) {\r\n        int bpp = heif_image_get_bits_per_pixel_range(img, channels[c]);\r\n        int w = heif_image_get_width(img, channels[c]);\r\n        int h = heif_image_get_height(img, channels[c]);\r\n        int stride;\r\n        const uint8_t* p = heif_image_get_plane_readonly(img, channels[c], \u0026stride);\r\n\r\n        unsigned largest = 0;\r\n        for (int y = 0; y \u003c h; y++) {\r\n          const uint16_t* row = (const uint16_t*) (p + y * stride);\r\n          for (int x = 0; x \u003c w; x++) {\r\n            if (row[x] \u003e largest) largest = row[x];\r\n          }\r\n        }\r\n\r\n        printf(\"%s: bit depth %d, largest valid value %u, largest decoded sample %u\\n\",\r\n               names[c], bpp, (1u \u003c\u003c bpp) - 1, largest);\r\n      }\r\n\r\n      return 0;\r\n    }\r\n\r\nOutput on an affected version:\r\n\r\n    Y : bit depth 12, largest valid value 4095, largest decoded sample 4093\r\n    Cb: bit depth 12, largest valid value 4095, largest decoded sample 64978\r\n    Cr: bit depth 12, largest valid value 4095, largest decoded sample 65500\r\n\r\nThe option `output_image_nclx_profile_passthrough` is available since version 1.23.0.\r\n\r\n### Impact\r\n\r\nNo memory is read or written out of bounds inside libheif because of this issue alone. The CVSS score is therefore 0. The consequence within libheif, an out-of-bounds read in libsharpyuv, is tracked as GHSA-q7mw-2fmm-5q94.\r\n\r\nThe advisory concerns applications that process decoded images with their own code. An application is at risk if it uses sample values as indices, for example into a lookup table that is sized for the declared bit depth, and does not check them. Such applications should update libheif, or validate or clamp the sample values against the reported bit depth.\r\n\r\n**Fix.** The `unci` decoder now reads the chroma samples with the bit depth of their component, skips the alignment padding, and computes the size of the sample data accordingly (commit 6e7c728f3015fc02bea9a30a42e6834bee71c752). This also corrects the decoding of well-formed files. The OpenJPEG plugin now refuses codestreams with signed components and clamps the decoded values to the bit depth of the plane (commit 5d1c8cec45486d8f335fe58cb04f5a662195d865).\r\n\r\n**Workarounds.** Build libheif without the uncompressed codec and without the OpenJPEG decoder (both are disabled by default), or check the sample values of decoded images against the reported bit depth before using them as indices.\r\n\r\nI verified the unci reproducer and its output on an unpatched build. The sentence about the OpenJPEG plugin rests on my regression test, which found 65535 in a 10-bit plane before the fix.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.18.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-v5rj-g4wv-j5w3"
+    }
+  ]
+}

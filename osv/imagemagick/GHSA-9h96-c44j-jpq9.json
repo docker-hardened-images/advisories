@@ -1,0 +1,63 @@
+{
+  "modified": "2026-05-19T18:35:57Z",
+  "published": "2026-05-19T18:35:57Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-9h96-c44j-jpq9",
+  "details": "## Summary\r\n\r\nA uint32_t integer overflow in the stride calculation at `libheif/pixelimage.cc:591` causes a massively undersized heap allocation. Subsequent writes to the image plane overflow the buffer. ASAN-confirmed on HEAD.\r\n\r\nThe same 32-bit multiplication overflow pattern exists in at least two additional locations in the codebase.\r\n\r\n## Primary Finding: Stride Overflow in alloc()\r\n\r\n`libheif/pixelimage.cc` line 591:\r\n\r\n    int bytes_per_pixel = get_bytes_per_pixel();\r\n    stride = m_mem_width * bytes_per_pixel;\r\n\r\n`m_mem_width` is `uint32_t` (pixelimage.h:582). The multiplication is performed in 32-bit arithmetic. When `m_mem_width * bytes_per_pixel \u003e UINT32_MAX`, the result wraps to a small value before assignment to the `size_t stride`.\r\n\r\nThe security limit check at line 596 validates pixel count, not stride. It runs after the overflow. And `heif_image_add_plane()` bypasses limits entirely (heif_image.cc:360 passes `nullptr` for limits).\r\n\r\n## PoC\r\n\r\nCompiled with `-fsanitize=address -g -O0`, tested on libheif HEAD:\r\n\r\n    heif_image* image = NULL;\r\n    heif_image_create(1073741825, 2, heif_colorspace_RGB,\r\n                      heif_chroma_interleaved_RGBA, \u0026image);\r\n    heif_image_add_plane(image, heif_channel_interleaved, 1073741825, 2, 8);\r\n    int stride;\r\n    uint8_t* plane = heif_image_get_plane(image, heif_channel_interleaved, \u0026stride);\r\n    memset(plane + 1040, 0x41, 4);  // heap-buffer-overflow\r\n\r\nFor RGBA (4 bytes/pixel), width 1073741825:\r\n- stride = 1073741826 * 4 = 4294967304 wraps to 8 (uint32_t)\r\n- allocation = height(64) * 8 + alignment = 1039 bytes\r\n- expected allocation: ~8 GB\r\n\r\nASAN output:\r\n\r\n    ERROR: AddressSanitizer: heap-buffer-overflow on address 0x519000000990\r\n    WRITE of size 4 at 0x519000000990 thread T0\r\n        #0 memset\r\n        #1 main poc_stride.c:35\r\n    0x519000000990 is located 1 bytes after 1039-byte region\r\n    allocated by HeifPixelImage::ImageComponent::alloc() at pixelimage.cc:626\r\n\r\n## Additional Instances of the Same Pattern\r\n\r\n### Instance 2: compute_tile_data_size_bytes\r\n\r\n`libheif/codecs/uncompressed/unc_encoder_rgb_bytealign_pixel_interleave.cc` line 98:\r\n\r\n    uint64_t unc_encoder_rgb_bytealign_pixel_interleave::compute_tile_data_size_bytes(\r\n        uint32_t tile_width, uint32_t tile_height) const {\r\n      return tile_width * tile_height * m_bytes_per_pixel;\r\n    }\r\n\r\nReturn type is `uint64_t` but the multiplication is `uint32_t * uint32_t * uint8_t`, performed in 32-bit arithmetic. The result wraps before being promoted to `uint64_t`. Used at `unc_image.cc:248` for tile data offset calculation.\r\n\r\n### Instance 3: heif_region_item_add_region_inline_mask\r\n\r\n`libheif/api/libheif/heif_regions.cc` line 708:\r\n\r\n    region-\u003emask_data.resize((width * height + 7) / 8);\r\n\r\n`width` and `height` are `uint32_t`. The multiplication wraps at 32 bits, producing a tiny resize followed by memset on the undersized buffer.\r\n\r\n## Impact\r\n\r\nAny application processing images through libheif can be crashed or potentially exploited with a crafted image. The overflow occurs in the core allocation path affecting HEIF/AVIF decoding, TIFF import, and any use of the public `heif_image_add_plane` API. libheif is used by ImageMagick, GIMP, libvips, gdk-pixbuf, and others.\r\n\r\n## Suggested Fix\r\n\r\nCast to `size_t` or `uint64_t` before multiplication in all affected locations:\r\n\r\n    // pixelimage.cc:591\r\n    stride = static_cast\u003csize_t\u003e(m_mem_width) * bytes_per_pixel;\r\n\r\n    // unc_encoder_rgb_bytealign_pixel_interleave.cc:98\r\n    return static_cast\u003cuint64_t\u003e(tile_width) * tile_height * m_bytes_per_pixel;\r\n\r\n    // heif_regions.cc:708\r\n    region-\u003emask_data.resize((static_cast\u003csize_t\u003e(width) * height + 7) / 8);",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.22.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.22.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-9h96-c44j-jpq9"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:50:28Z",
+  "published": "2026-10-26T11:50:28Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-gff5-3vgr-p8h2",
+  "details": "### Summary\r\n\r\nThe gdk-pixbuf loader shipped with libheif (`pixbufloader-heif`) ignores the return value of `heif_image_scale_image()`. When scaling fails, it releases the decoded image and continues with an uninitialized `heif_image*` taken from the stack. It reads through that pointer and passes it to gdk-pixbuf, which later calls `heif_image_release()` (i.e. `delete`) on it. A small, valid HEIF/AVIF file can make the scaling fail when the application loads it at a fixed width or height and keeps the aspect ratio, crashing the application.\r\n\r\n### Details\r\n\r\nIn `stop_load()` (`gdk-pixbuf/pixbufloader-heif.c`), when the size requested through gdk-pixbuf's `size_func` differs from the decoded size, the loader runs:\r\n\r\n```c\r\nstruct heif_image* resized;\r\nheif_image_scale_image(img, \u0026resized, requested_width, requested_height, NULL);\r\nheif_image_release(img);\r\n...\r\nimg = resized;\r\n```\r\n\r\n`heif_image_scale_image()` writes `*output` only on success. On failure, `img` becomes whatever was in the stack slot of `resized`. It is then dereferenced in `heif_image_get_plane_readonly()` and registered as the pixbuf's destroy-notify argument.\r\n\r\nThe scaler applies no security limits to the output size. If the application fixes one dimension and lets gdk-pixbuf derive the other from the aspect ratio, a very thin image results in a huge request. For example, a 1x65536 AVIF loaded with `gdk_pixbuf_new_from_file_at_scale(path, 3840, -1, TRUE, \u0026error)` makes the loader request 3840x251658240 pixels (about 2.9 TB). That allocation fails under the kernel's default overcommit policy.\r\n\r\nThe unchecked call has existed since the loader was added. It became reachable in v1.19.0, when oversized pixel buffer allocations started failing with an error.\r\n\r\nWhat the uninitialized slot holds depends on the compiler, the build flags and the gdk-pixbuf/GLib build. In tests it was a stack address whose contents partly came from the file's first bytes (so the faulting address could be chosen by the file), or NULL. Builds with a stack protector or `-ftrivial-auto-var-init=zero` tended to see NULL and failed with GLib critical warnings instead of crashing.\r\n\r\n### PoC\r\n\r\n```sh\r\npython3 -c \"open('tall.y4m','wb').write(b'YUV4MPEG2 W1 H65536 F1:1 C444\\nFRAME\\n'+b'\\x80'*65536*3)\"\r\nheif-enc -A tall.y4m -o tall.avif\r\n```\r\n\r\nViewer (`fit_to_width.c`, build with `gcc fit_to_width.c $(pkg-config --cflags --libs gdk-pixbuf-2.0)`):\r\n\r\n```c\r\n#include \u003cgdk-pixbuf/gdk-pixbuf.h\u003e\r\n#include \u003cstdio.h\u003e\r\nint main(int argc, char** argv)\r\n{\r\n  GError* error = NULL;\r\n  GdkPixbuf* pixbuf = gdk_pixbuf_new_from_file_at_scale(argv[1], 3840, -1, TRUE, \u0026error);\r\n  if (!pixbuf) { printf(\"cannot load: %s\\n\", error-\u003emessage); return 1; }\r\n  printf(\"loaded %dx%d\\n\", gdk_pixbuf_get_width(pixbuf), gdk_pixbuf_get_height(pixbuf));\r\n  g_object_unref(pixbuf);\r\n  return 0;\r\n}\r\n```\r\n\r\n`./a.out tall.avif` with the libheif gdk-pixbuf loader installed crashes with a segmentation fault (with `vm.overcommit_memory` at its default of 0). With the fix, it prints `cannot load: HEIF scaling failed: ...`.\r\n\r\n### Impact\r\n\r\nAny application that loads HEIF/AVIF files through gdk-pixbuf at a fixed width or height while keeping the aspect ratio can be crashed by a small, valid file. Further effects were only shown with address randomization disabled: the file could steer the stale pointer so that the application received a pixbuf over attacker-chosen memory and later freed a pointer that had never been allocated. No write through the pointer was demonstrated, and with ASLR enabled only the crash is shown. Loads that bound both dimensions, such as `gdk-pixbuf-thumbnailer -s 128`, are not affected. libheif's own API and command line tools are not affected.\r\n\r\n**Fix:** `stop_load()` now checks the result of the scaling and of the subsequent plane and pixbuf creation, and fails with a `GError` (commit 8850b995). In addition (commit 12360126), the loader rejects requested sizes above the global `max_image_size_pixels` security limit, and `heif_image_scale_image()` sets `*output` to NULL on entry.\r\n\r\n**Workarounds:** Applications can load the image at its natural size and scale it themselves, or bound both dimensions when requesting a scaled load.\r\n\r\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-1XUR5PVQ.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.19.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.19.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-gff5-3vgr-p8h2"
+    }
+  ]
+}

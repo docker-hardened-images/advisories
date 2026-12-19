@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:40:30Z",
+  "published": "2026-10-05T16:40:30Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hvwh-xpj6-ph5x",
+  "details": "### Summary\n\nThe `message` string of a `heif_error` is, for many errors, stored in the object on which the failing function was called. It becomes invalid when that object is released. Code that releases the object first and reads the message afterwards reads freed memory.\r\n\r\nTwo input loaders of the `heif-enc` tool contained this pattern. The library itself does not access the freed memory. Applications that use the same pattern have the bug in their own code.\n\n### Details\n\nFor an error with a detailed message, libheif stores the string in the object the function was called on: the `heif_context`, the image item behind a `heif_image_handle`, the `heif_image`, or the context of a `heif_track`. The returned `heif_error.message` points into that storage. The string is replaced by the next error on the same object and freed together with the object. The public header only stated that `message` is never NULL.\r\n\r\nIn `heif-enc`, the loaders for WebP input (`heifio/decoder_webp.cc`, since 1.22.1) and for raw input (`heifio/decoder_raw.cc`, since 1.22.0) released their `heif_image` when `heif_image_add_plane()` or `heif_image_add_component()` failed and returned the error of that call. `heif-enc` then printed the message of the released image. These calls fail only when the image plane cannot be allocated, that is, when memory is exhausted or a security limit is exceeded.\r\n\r\n`heif-dec` and `heif-info` are not affected. They keep their `heif_context` until they exit.\r\n\r\n\n\n### Proof of concept\n\nThe pattern in application code:\r\n\r\n    #include \u003clibheif/heif.h\u003e\r\n    #include \u003cstdio.h\u003e\r\n\r\n    int main(int argc, char** argv)\r\n    {\r\n      struct heif_context* ctx = heif_context_alloc();\r\n      struct heif_error err = heif_context_read_from_file(ctx, argv[1], NULL);\r\n\r\n      heif_context_free(ctx);                    /* releases the storage of err.message */\r\n\r\n      if (err.code) {\r\n        printf(\"error: %s\\n\", err.message);      /* use after free */\r\n      }\r\n      return 0;\r\n    }\r\n\r\nRun with any file that is not a HEIF file. With AddressSanitizer:\r\n\r\n    ==ERROR: AddressSanitizer: heap-use-after-free\r\n    READ of size 2\r\n        #0 printf_common\r\n        #1 vprintf\r\n\r\nWithout a sanitizer, the program prints arbitrary bytes instead of the message.\r\n\r\nThere is no input file that reproduces the case in `heif-enc`, because it requires the allocation of the image plane to fail.\n\n### Impact\n\nUse after free (CWE-416), read only. The freed memory is read as a string and printed, or the process crashes.\r\n\r\nFor `heif-enc`, this can happen when a WebP or raw input image cannot be allocated. For applications, it happens wherever a `heif_error` is kept and its message is read after the `heif_context`, `heif_image_handle`, `heif_image` or `heif_track` that returned it has been released. Updating libheif does not correct such application code.\r\n\r\n**Fix.**  The two loaders of `heif-enc` copy the message before they release the image.\r\n\r\n**Workarounds.** Read or copy the message of a `heif_error` before releasing the object whose function returned it.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-hvwh-xpj6-ph5x"
+    }
+  ]
+}

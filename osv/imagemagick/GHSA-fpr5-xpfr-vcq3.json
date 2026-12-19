@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:55:11Z",
+  "published": "2026-10-26T11:55:11Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-fpr5-xpfr-vcq3",
+  "details": "## Summary\n\nA crafted AVIF file can bypass libheif's pre-decode AV1 coded-size check and cause excessive memory allocation when the libaom decoder backend is used. The file can declare a small image in its `ispe` property while its AV1 sequence header specifies a much larger coded frame.\n\nThe AV1 scanner used the generic `BitReader::get_uvlc()` helper for `num_ticks_per_picture_minus_1`. That helper rejects codes after 20 leading zero bits, although AV1 permits up to 31 for this field, and the scanner ignored the failure. With 21 leading zeros, the sequence header was skipped; with 31, scanning continued from the middle of the code and could produce a small decoy size. In either case, libaom parsed the actual large coded dimensions after libheif's security check.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-ESNQYZED.\n\n## Impact\n\nAn attacker who can make an application decode an untrusted AVIF can cause denial of service through excessive memory allocation. A file of approximately 350 bytes declaring a 64x64 image caused about 1.9 GB peak RSS for a 12288x12288 coded frame; a 16384x16384 variant used about 3.5 GB. The allocation occurs inside libaom before libheif rejects the decoded frame. No memory corruption has been observed.\n\nThe confirmed affected configuration is libheif using libaom for AV1 decoding. This includes builds without dav1d, where libaom is selected by default, and applications that explicitly select the `aom` decoder. dav1d and FFmpeg independently enforce coded-size limits.\n\n## Affected versions\n\nThe vulnerable coded-size scan was introduced by commit `6ce2bba558a2`, first released in libheif 1.23.5. Released versions 1.23.5 and 1.23.6 are affected.\n\n## Fix\n\nlibheif now uses an AV1-specific UVLC reader that accepts the 0 to 31 leading zero bits allowed by the AV1 specification and rejects codes with 32 or more. Both AV1 sequence-header parsing paths check the result and reject headers that cannot be scanned completely, ensuring that the size checked by libheif matches the size parsed by the decoder.\n\nFix commit: [e8e84bb02e337b79c7a4dc3b84872978965936b6](https://github.com/strukturag/libheif/commit/e8e84bb02e337b79c7a4dc3b84872978965936b6).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.23.5"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-fpr5-xpfr-vcq3"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-21T18:27:19Z",
+  "published": "2026-09-21T18:27:19Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-qwpf-5wf7-r996",
+  "details": "ImageDescription owns a raw heif_tai_timestamp_packet* (m_tai_timestamp) and declares only a virtual destructor, so the implicitly generated copy constructor / copy assignment shallow-copy the pointer. ImageItem::encode_to_bitstream_and_boxes() assigns a sliced copy of the source image's ImageDescription to the ImageItem:\r\n\r\n// libheif/image-items/image_item.cc:374\r\n*static_cast\u003cImageDescription*\u003e(this) = static_cast\u003cImageDescription\u003e(*image);\r\nThe temporary materialised by the static_cast shares m_tai_timestamp with *image. At the end of the full-expression its destructor runs heif_tai_timestamp_packet_release(), freeing the packet while both the ImageItem (this) and the source HeifPixelImage (*image) still hold the now dangling pointer. The immediately following call reads it (use-after-free), and at teardown both objects release it again (double free).\r\n\r\nFound by Yunding Lab, Tencent Security, using CbSec.\r\n\r\nAffected versions\r\nmaster @ 08075aebcc0d\r\nLatest release v1.23.4 — the same line is present at libheif/image-items/image_item.cc:374 (verified with git show v1.23.4:libheif/image-items/image_item.cc).\r\nNo released version fixes this as of 2026-09-19.\r\nDefault security limits; no non-default configuration required.\r\n\r\nReachability\r\nTwo ways, both through the public API:\r\n\r\nCrafted input file (transcoding). A HEIF whose image item carries an itai (TAI timestamp) property. On decode the timestamp is attached to the decoded HeifPixelImage (image_item.cc:1486, img-\u003eset_tai_timestamp(...)). Re-encoding that image — i.e. a normal transcode of the input — hits the code above. Any service that decodes an attacker file and re-encodes it is affected.\r\nDirect API use. heif_image_set_tai_timestamp() followed by heif_context_encode_image() (e.g. heif-enc --tai-timestamp). This is normal API usage, not a contract violation.\r\nImpact\r\nHeap use-after-free (read) of the 24-byte heif_tai_timestamp_packet allocation, and a double free of the same chunk.\r\nWith ASan: heap-use-after-free at heif_tai_timestamps.cc:66.\r\nWithout a sanitizer: free(): double free detected in tcache 2 → abort() (denial of service).\r\nThe double free is a controllable heap primitive. We built a working exploit that turns it into tcache poisoning → GOT overwrite → system() and executes a command as the transcoding process (demonstrated on this same commit/v1.23.4; the PoC needs ASLR defeated). We are happy to share the exploit under embargo, but the reproducer below is sufficient to show the memory corruption.\r\nSeverity: high (likely code execution through the double free; remotely reachable via a crafted file plus re-encode).\r\n\r\nReproducer 1 — minimal, public API only (repro_api.c)\r\n#include \u003clibheif/heif.h\u003e\r\n#include \u003clibheif/heif_tai_timestamps.h\u003e\r\n\r\nint main(void) {\r\n  heif_context* ctx = heif_context_alloc();\r\n  heif_image* img = NULL;\r\n  heif_image_create(64, 64, heif_colorspace_RGB, heif_chroma_interleaved_RGB, \u0026img);\r\n  heif_image_add_plane(img, heif_channel_interleaved, 64, 64, 8);\r\n\r\n  heif_tai_timestamp_packet* tai = heif_tai_timestamp_packet_alloc();\r\n  tai-\u003eversion = 1;\r\n  tai-\u003etai_timestamp = 1234567890;\r\n  heif_image_set_tai_timestamp(img, tai);\r\n  heif_tai_timestamp_packet_release(tai);\r\n\r\n  heif_encoder* enc = NULL;\r\n  heif_context_get_encoder_for_format(ctx, heif_compression_uncompressed, \u0026enc);\r\n  heif_context_encode_image(ctx, img, enc, NULL, NULL);   // \u003c-- UAF + double free\r\n\r\n  heif_encoder_release(enc);\r\n  heif_image_release(img);\r\n  heif_context_free(ctx);\r\n  return 0;\r\n}\r\nBuild (ASan): g++ -fsanitize=address -g repro_api.c -lheif -o repro \u0026\u0026 ./repro ASan output (asan_api_repro.txt):\r\n\r\nERROR: AddressSanitizer: heap-use-after-free ... READ of size 1\r\n    #0 heif_tai_timestamp_packet_copy                 heif_tai_timestamps.cc:66\r\n    #1 Box_itai::set_from_tai_timestamp_packet        box.h:1978\r\n    #2 ImageDescription::generate_property_boxes      image_description.cc:327\r\n    #3 ImageItem::encode_to_bitstream_and_boxes       image_item.cc:376\r\n    ...\r\nfreed by:\r\n    #1 heif_tai_timestamp_packet_release              heif_tai_timestamps.cc:171\r\n    #2 ImageDescription::~ImageDescription            image_description.cc:118\r\n    #3 ImageItem::encode_to_bitstream_and_boxes       image_item.cc:374\r\nWithout a sanitizer: free(): double free detected in tcache 2 (nonasan_doublefree.txt).\r\n\r\nReproducer 2 — attacker file decoded then re-encoded\r\nAttachments: itai.heif (crafted file with an itai property), transcode.c (decode → re-encode). ASan output (asan_file_transcode.txt) additionally shows where the timestamp is attached on decode:\r\n\r\npreviously allocated by:\r\n    #3 ImageItem::decode_image   image_item.cc:1486\r\nSuggested fix\r\nGive ImageDescription value semantics (Rule of Three): a copy constructor and copy assignment that deep-copy m_tai_timestamp (heif_tai_timestamp_packet_alloc() + heif_tai_timestamp_packet_copy()), mirroring the existing safe path in ImageDescription::copy_metadata_from().\r\n\r\nAlternatively, avoid the slice assignment at image_item.cc:374 and use the existing deep-copy path:\r\n\r\nstatic_cast\u003cImageDescription*\u003e(this)-\u003ecopy_metadata_from(*image);\r\nWe verified locally that this one-line change makes reproducer 1 and 2 clean under ASan.\r\n\r\nAttachments\r\nrepro_api.c — minimal public-API reproducer\r\nitai.heif, gen_itai.c, transcode.c — attacker-file reproducer\r\nasan_api_repro.txt, asan_file_transcode.txt — ASan traces\r\nnonasan_doublefree.txt — glibc double-free output\r\nCredit\r\nDiscovered by Yunding Lab (云鼎实验室), Tencent, using CbSec, our code security analysis product.\r\n\r\nWe would appreciate being credited as:\r\n\r\nYunding Lab of Tencent Security, using CbSec",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.21.0"
+            },
+            {
+              "fixed": "1.23.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-qwpf-5wf7-r996"
+    }
+  ]
+}

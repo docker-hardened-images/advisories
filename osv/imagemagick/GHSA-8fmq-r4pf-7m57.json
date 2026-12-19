@@ -1,0 +1,63 @@
+{
+  "modified": "2026-09-01T23:26:56Z",
+  "published": "2026-09-01T23:26:56Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-8fmq-r4pf-7m57",
+  "details": "### Summary\r\nA crafted file whose auxiliary **alpha** items reference each other in a cycle (`auxl` A→B and B→A) makes `heif_decode_image` **deadlock permanently** on a single thread. This is a denial-of-service reachable in a **default build** (codec-agnostic) with default security limits.\r\n\r\n### Details\r\n`libheif/image-items/image_item.cc`, `ImageItem::decode_image`:\r\n```cpp\r\n892:  if (decode_state.processed_ids.contains(m_id)) { ... return; }   // cycle guard READ\r\n914:  std::lock_guard\u003cstd::mutex\u003e lock(m_decode_mutex);                // per-image, non-recursive\r\n...\r\n1048: auto alphaDecodingResult = alpha_image-\u003edecode_image(options, ..., decode_state);  // alpha recursion\r\n```\r\nThe cycle guard is only **read** at line 892; the id is **inserted** into `processed_ids` inside `decode_compressed_image` (line 1261), which receives `decode_state` **by value** — so the insertion is invisible to `decode_image`'s own `decode_state`. That un-updated `decode_state` is then passed to the alpha decode (line 1048), which runs while `m_decode_mutex` (line 914, non-recursive) is held. Two (or more) items whose alpha `auxl` references form a cycle therefore re-enter and re-lock the same mutex on the same thread → deadlock. The alpha edge is not covered by the cycle guard that protects `dimg`.\r\n\r\n### PoC\r\nSame build as report ② (any codec works; this PoC uses `unci` items so `WITH_UNCOMPRESSED_CODEC=ON`). macOS has no `timeout`; wrap it:\r\n```bash\r\nperl -e 'alarm 12; exec @ARGV' ./build/examples/heif-dec poc_deadlock.heif out.png\r\n# runs the full 12s with no output = hung (a healthy build returns immediately)\r\n```\r\n`poc_deadlock.heif` (attached): three `unci` items — item1 (primary) has alpha=item2; item2 and item3 reference each other as alpha (cycle). (Generator `gen_deadlock_poc.py` attached.)\r\n\r\nBacktrace of the hung process (v1.23.2; captured with `sample \u003cpid\u003e 1` on macOS, or `gdb -p \u003cpid\u003e -batch -ex bt` on Linux):\r\n```\r\nheif_decode_image                       heif_decoding.cc:253\r\n  HeifContext::decode_image             context.cc:1470\r\n    ImageItem::decode_image             image_item.cc:1048   \u003c- alpha recursion\r\n      ImageItem::decode_image           image_item.cc:1048\r\n        ImageItem::decode_image         image_item.cc:1048\r\n          ImageItem::decode_image       image_item.cc:914    \u003c- re-entered item, blocked\r\n            std::lock_guard\u003cstd::mutex\u003e / std::mutex::lock\r\n              __psynch_mutexwait                              \u003c- stuck forever\r\n```\r\nSuggested fix: insert `m_id` into `decode_state.processed_ids` in `decode_image` before the alpha recursion (or check it before recursing), so the alpha edge participates in the same cycle guard as `dimg`.\r\n\r\n### Impact\r\n**Unbounded hang** (resource exhaustion / denial of service): the decode thread never returns. Reachable in a default build by decoding a small crafted file with default limits; a server or app that decodes untrusted images can be made to hang a worker per request.\r\n\r\n### Attachment\r\n[poc_deadlock.zip](https://github.com/user-attachments/files/31693788/poc_deadlock.zip)\r\n`poc_deadlock.heif` and `gen_deadlock_poc.py` in here",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "1.23.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-8fmq-r4pf-7m57"
+    }
+  ]
+}

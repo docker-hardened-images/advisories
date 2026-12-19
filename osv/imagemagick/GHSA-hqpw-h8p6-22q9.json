@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-05T16:39:00Z",
+  "published": "2026-10-05T16:39:00Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hqpw-h8p6-22q9",
+  "details": "### Summary\r\n\r\nThe FFmpeg decoder plugin of libheif hands the compressed image data to FFmpeg's\r\n`av_parser_parse2()` in a heap buffer without the `AV_INPUT_BUFFER_PADDING_SIZE` bytes of\r\npadding that FFmpeg requires. FFmpeg's HEVC parser then reads up to 6 bytes past the end of\r\nthat buffer. This happens with ordinary, valid HEIC files; no crafted input is needed.\r\n\r\nThe bytes are only read. They are not returned to the caller and nothing is written. With\r\nan allocator that places an inaccessible page directly behind an allocation, the read\r\nfaults and the process crashes.\r\n\r\n### Details\r\n\r\n`ffmpeg_push_data2()` collects the NAL units of an image in a `std::vector\u003cuint8_t\u003e` that\r\nholds exactly the payload. `ffmpeg_decode_next_image2()` passes that vector to the parser:\r\n\r\n```c++\r\n// libheif/plugins/decoder_ffmpeg.cc (v1.23.5)\r\nparse_av_data = first_pkt.data.data();                                   // :740\r\nparse_av_data_size = (int) first_pkt.data.size();                        // :741\r\n...\r\nret = av_parser_parse2(decoder-\u003eav_codec_parser_context, decoder-\u003eav_codec_context,\r\n                       \u0026av_pkt-\u003edata, \u0026av_pkt-\u003esize,\r\n                       parse_av_data, parse_av_data_size,                // :746\r\n                       AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);\r\n```\r\n\r\nFFmpeg documents for `av_parser_parse2()` that \"the full buffer size is assumed to be\r\nbuf_size + AV_INPUT_BUFFER_PADDING_SIZE\". The HEVC parser relies on this. Its start code\r\nscan in `ff_h2645_extract_rbsp()` loads eight bytes at a time:\r\n\r\n```c\r\n// libavcodec/h2645_parse.c\r\nfor (i = 0; i + 1 \u003c length; i += 9) {\r\n    if (!((~AV_RN64(src + i) \u0026 (AV_RN64(src + i) - 0x0100010001000101ULL)) \u0026 0x8000800080008080ULL))\r\n        continue;\r\n```\r\n\r\nWith `i \u003c= length - 2`, the last load covers the bytes up to `length + 5`, which is 6 bytes\r\npast the end of the data. The bound follows from the loop condition and does not depend on\r\nthe content of the file. When the vector has spare capacity, the read lands in uninitialised\r\nmemory of the same block, otherwise behind the block.\r\n\r\nThe decoder itself is not affected. `avcodec_send_packet()` copies a packet that is not\r\nreference counted into its own padded buffer.\r\n\r\nThe call exists since the plugin was added in v1.17.0. At that time the data was placed in a\r\n`malloc()` block of exactly the payload size.\r\n\r\n\r\n### PoC\r\n\r\nAny build with `-DWITH_FFMPEG_DECODER=ON`. `C003.heic` is a file of the public Nokia HEIF\r\nconformance suite (SHA-256 `ce14515a9be842859c340f6695c3c65911f356bf292cf84d1f23a2aeaec4b028`).\r\n\r\n```\r\n$ valgrind heif-dec -d ffmpeg --tile-threads 0 C003.heic out.png\r\n\r\nInvalid read of size 8\r\n   at ff_h2645_extract_rbsp (h2645_parse.c:60)\r\n   by ff_h2645_packet_split (h2645_parse.c:552)\r\n   by parse_nal_units (parser.c:195)\r\n   by hevc_parse (parser.c:337)\r\n   by av_parser_parse2 (parser.c:163)\r\n   by ffmpeg_decode_next_image2(void*, heif_image**, unsigned long*, heif_security_limits const*)\r\n   by Decoder::get_decoded_frame(heif_decoding_options const\u0026, unsigned long*, heif_security_limits const*)\r\n Address 0xa0c7b49 is 112,457 bytes inside a block of size 112,463 alloc'd\r\n   at operator new(unsigned long)\r\n   by ffmpeg_push_data2(void*, void const*, unsigned long, unsigned long)\r\n\r\nInvalid read of size 1\r\n   at ff_h2645_extract_rbsp (h2645_parse.c:64)\r\n   ...\r\n Address 0xa0c7b4f is 0 bytes after a block of size 112,463 alloc'd\r\n```\r\n\r\nReproduced with FFmpeg 6.1.1 and FFmpeg 7.1.1 on libheif master at bc292d97, which has the\r\nsame parser call as v1.23.5. Valgrind reports errors inside the parser for 10 of 189 tested\r\nfiles: invalid reads for 6, reads of uninitialised bytes of the same block for the others.\r\nAll ten are HEVC.\r\n\r\nUnder an allocator that ends every allocation at most 15 bytes before an inaccessible page\r\n(Electric Fence style, 16 byte alignment), the same command ends with SIGSEGV in\r\n`ff_h2645_extract_rbsp()` for this file, for an x265 encoded grid image and for two unmodified\r\niPhone photos, out of 11 files tried. With glibc's allocator no crash was observed.\r\n\r\n### Impact\r\n\r\nHeap out-of-bounds read of at most 6 bytes (CWE-126).\r\n\r\n- Availability: a crash is possible only when the memory directly behind the allocation is\r\n  not mapped. glibc keeps at least 8 mapped bytes behind every block, so the read cannot\r\n  fault there. Allocators with guard pages (for example GWP-ASan samples or hardened\r\n  allocators) can fault. An attacker can choose the size of the image data and with it the\r\n  position of its end relative to the allocator's alignment.\r\n- Confidentiality: none. The bytes are only tested for a start code pattern, and every use\r\n  of the result is guarded by the true length. The decoder works on its own copy. No value\r\n  derived from these bytes reaches the pixels, the metadata or the errors that libheif returns.\r\n- Integrity: none. Nothing is written.\r\n\r\nOnly builds with the FFmpeg decoder are affected. `WITH_FFMPEG_DECODER` is off by default.\r\nWhen libde265 is also available, it is preferred for HEVC, and the FFmpeg decoder is used\r\nonly if the application selects it.\r\n\r\n### Patches\r\n\r\nFixed on master:\r\n\r\n- 1d24f411 \"FFmpeg decoder: send complete access units without the parser\" (PR #1921)\r\n  removes the parser from the decoding path.\r\n- a6daa265 \"FFmpeg decoder: keep the VVC colour signalling with FFmpeg 7.x, pad the input\"\r\n  appends `AV_INPUT_BUFFER_PADDING_SIZE` zero bytes to every input packet. The parser is kept\r\n  only for VVC with FFmpeg 7.x and now receives a padded buffer.\r\n\r\n### Workarounds\r\n\r\n- Build without the FFmpeg decoder (`-DWITH_FFMPEG_DECODER=OFF`, the default), or do not\r\n  install the FFmpeg decoder plugin.\r\n- Decode HEVC with libde265. It has the higher priority and is chosen automatically when\r\n  it is available.\r\n\r\n### Credit\r\n\r\nFound by @farindk during the maintainer review of PR #1921. The PR by John Preston removed the affected\r\nparser call. However, we have to keep the call for some edge cases when decoding VVC.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.17.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.17.0"
+            },
+            {
+              "fixed": "1.23.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": ""
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-hqpw-h8p6-22q9"
+    }
+  ]
+}

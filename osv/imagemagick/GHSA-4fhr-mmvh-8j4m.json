@@ -1,0 +1,63 @@
+{
+  "modified": "2026-08-24T18:11:28Z",
+  "published": "2026-08-24T18:11:28Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4fhr-mmvh-8j4m",
+  "details": "### Summary\r\n- **Component**: libheif 1.17.0 (uncompressed image decoding + color conversion)\r\n- **Vulnerability type**: heap-buffer-overflow (READ of size 2) — out-of-bounds heap read\r\n- **Crash site**: `libheif/color-conversion/yuv2rgb.cc:231`\r\n- **Trigger condition**: a hand-crafted HEIF file containing an uncompressed (`unci`) YCbCr planar image whose **component bit depth is an odd value (e.g. 7)**, decoded to RGB / interleaved_RGBA\r\n- **PoC status**: ✅ Fully self-contained — generated from scratch by `craft_poc_file.py`, **no modification to any libheif source file**\r\n### Details\r\n\r\n1. **Component bit depth = 7 (odd).** During decode, `UncompressedImageCodec::decode_uncompressed_image` calls\r\n   `img-\u003eadd_plane(heif_channel_Y, width, height, component.component_bit_depth)` (`uncompressed_image.cc:683`)\r\n   for every component. `bytes_per_component = (7+7)/8 = 1` ⇒ the plane is allocated with **1 byte per pixel**.\r\n\r\n2. **Wrong template is selected in the color conversion.** `colorconversion.cc:540`:\r\n   ```cpp\r\n   input_state.bits_per_pixel = input-\u003eget_bits_per_pixel(*(channels.begin()));  // = 7\r\n   ```\r\n   This uses `get_bits_per_pixel` (returns **7**), not `get_storage_bits_per_pixel` (which returns **8** for bpp=7; see `pixelimage.cc:339`: `(get_bits_per_pixel+7)\u0026~7`).\r\n\r\n3. **The uint16_t template is wrongly chosen.** In `Op_YCbCr_to_RGB\u003cuint16_t\u003e::state_after_conversion` (`yuv2rgb.cc:58`):\r\n   ```cpp\r\n   if ((input_state.bits_per_pixel != 8) != hdr) return {};   // hdr = true\r\n   // (7 != 8) != true  =\u003e  true != true  =\u003e  false  =\u003e does NOT return {}, template is selected\r\n   ```\r\n   Even though the plane actually holds 1 byte/pixel, this template is selected (the uint8 template is excluded by its `bpp_y==8` guard — see `yuv2rgb.cc:101-114`).\r\n\r\n4. **The out-of-bounds read occurs.** In `convert_colorspace` (`yuv2rgb.cc:177`):\r\n   ```cpp\r\n   in_y_stride /= 2;   // executed only when hdr=true (uint16)\r\n   ```\r\n   It reads the 1-byte/pixel plane as `unsigned short` (2 bytes) with the halved stride ⇒ at the last few pixels it goes past the end of the plane, producing the `heap-buffer-overflow READ of size 2` (`yuv2rgb.cc:231`).\r\n\r\n\u003e Core inconsistency: `state_after_conversion` internally uses `get_storage_bits_per_pixel` (treats storage as 8-bit), whereas `convert_colorspace` uses `get_bits_per_pixel` (treats raw as 7-bit). For an odd bit depth these disagree, leading to the wrong template selection and the overflow.\r\n\r\n**Trigger range**: any odd bit depth 1–7 triggers it; bpp=9 stores 2 bytes/pixel, matches the uint16 stride, and works correctly.\r\n\r\n### PoC\r\n## Reproduction Steps\r\n\r\n### 1. Generate the malicious file (no external file needed)\r\n```bash\r\ncd poc_verify/pocs/vuln25_ycbcr_uint16_oob\r\npython3 craft_poc_file.py poc_ycbcr.heif 256 256 7     # 197 KB\r\n# or a minimal sample:\r\npython3 craft_poc_file.py poc_min.heif 64 64 7         # 12.6 KB\r\n```\r\n\r\n### 2. Compile the loader (link against the prebuilt ASan libheif; source unmodified)\r\n```bash\r\ng++ -fsanitize=address -g \\\r\n  -I\u003cbuild\u003e/libheif-asan -I\u003csrc\u003e/libheif-1.17.0 \\\r\n  -o poc poc.cpp -L\u003cbuild\u003e/libheif-asan/libheif -lheif\r\n```\r\n\r\n### 3. Run to trigger\r\n```bash\r\nLD_LIBRARY_PATH=\u003cbuild\u003e/libheif-asan/libheif ./poc poc_ycbcr.heif\r\n# or ./poc poc_min.heif\r\n```\r\nOutputs the ASan `heap-buffer-overflow READ of size 2 @ yuv2rgb.cc:231`.\r\n\r\n\r\n==...==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x... at pc ...\r\nREAD of size 2 at 0x... thread T0\r\n    #0 Op_YCbCr_to_RGB\u003cunsigned short\u003e::convert_colorspace(...)  yuv2rgb.cc:231\r\n    #1 ColorConversionPipeline::convert_image(...)              colorconversion.cc:442\r\n    #2 convert_colorspace(...)                                  colorconversion.cc:603\r\n    #3 HeifContext::decode_image_user(...)                      context.cc:1269\r\n    #4 heif_decode_image(...)                                   heif.cc:1049\r\n\r\n### Impact\r\n\r\nThis is a heap-based out-of-bounds read reachable by parsing a **fully attacker-controlled HEIF file**. Any application that uses libheif to decode untrusted images (image viewers, browsers, email/messaging clients, thumbnailers, document converters, cloud image-processing pipelines) will trigger the bug the moment it calls `heif_decode_image` with an RGB target on a crafted uncompressed YCbCr image whose component bit depth is an odd value. The immediate consequence is a **process crash (denial of service)** caused by reading 2 bytes past an allocated heap buffer. Because the read crosses an allocation boundary, it can also **leak adjacent heap memory contents** into the decoded output or into downstream processing, which — depending on allocator layout and what follows the plane — may aid **information disclosure** and weaken **ASLR**. The vulnerability is in the stock, unmodified library and requires no special privileges or user interaction beyond opening the malicious file; a single crafted file is sufficient to reproduce it deterministically. The root cause (mismatch between `get_bits_per_pixel` and `get_storage_bits_per_pixel` when selecting the color-conversion template) affects the general odd-bit-depth uncompressed path, so the same class of out-of-bounds read is expected for any odd component bit depth in the 1–7 range\r\n\r\n[vuln25_ycbcr_uint16_oob.zip](https://github.com/user-attachments/files/30128493/vuln25_ycbcr_uint16_oob.zip)\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.17.0"
+            },
+            {
+              "fixed": "1.18.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.17.0"
+            },
+            {
+              "fixed": "1.18.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-4fhr-mmvh-8j4m"
+    }
+  ]
+}

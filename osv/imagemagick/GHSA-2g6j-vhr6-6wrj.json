@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-26T11:52:58Z",
+  "published": "2026-10-26T11:52:58Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-2g6j-vhr6-6wrj",
+  "details": "## Impact\n\nA crafted HEIF image item or image-sequence sample can make one libheif decode call process hundreds or thousands of coded pictures while the application receives only one image. Applications that decode untrusted files, including thumbnailers and upload processors, can have a worker occupied by CPU-intensive decoding for seconds or minutes. The impact is denial of service through CPU exhaustion; no memory corruption or confidentiality impact is known.\n\nFor example, in a release-build test on two CPUs, a 16,337-byte HEIC file declaring a 4096×4096 image and containing 1,000 non-output HEVC pictures consumed about 14 seconds of CPU, versus about 0.2 seconds for a same-size control whose extra NAL units were ignored. Both produced the same thumbnail. The cost grows with the number and dimensions of coded pictures, even when the file's item count, declared image dimensions, and memory usage stay within the existing security limits.\n\n## Root cause\n\n`Decoder::decode_sequence_frame_from_compressed_data()` passes the complete configuration data plus item or sample data to a codec plugin. The existing coded-size check bounds the dimensions of a picture but did not bound how many pictures the plugin processes. A plugin can decode non-output HEVC pictures, AV1 frames in lower spatial layers, or extra AVC pictures before returning the image libheif exposes. AV1 frame OBUs can also be placed in `av1C` configuration data, which is submitted again for every grid tile sharing that property. In the OpenH264 AVC path, an embedded start-code prefix inside one length-prefixed NAL unit could make the plugin see additional pictures that a NAL-length-only count would miss.\n\nThe HEVC decode path has had this gap since libheif's first release, v1.0.0. AV1, AVC, and VVC use the same affected buffer-submission path where supported.\n\n## Fix\n\nBefore submitting data to a codec plugin, libheif now counts coded pictures in the exact configuration-plus-item/sample buffer and rejects a decode containing more than eight. The budget applies separately to each image item or grid tile and to each sequence sample; it is not a cumulative limit across all grid tiles or sequence samples. The AV1 scan counts frame-bearing OBUs and rejects incomplete framing. The HEVC, AVC, and VVC scans count picture starts rather than every slice. AVC additionally rejects embedded start-code prefixes that OpenH264 could interpret as hidden NAL boundaries.\n\nThe limit is hard-coded in the v1.23.x fix. In v1.24.x, `heif_security_limits.max_coded_pictures_per_decode` defaults to eight and can be changed; zero disables this particular limit. The first patched release is expected to be v1.23.7. This change bounds the number of coded pictures per decode; excessive processing within a single picture is a separate issue.\n\nDiscovered by Anthropic's OSS Scanner, as vulnerability ANT-2026-9W6QJITH.\n\n## Fix commits\n\n- v1.23.x (`master`): `faae2e29b01beb414fef8b02aae4ab717f136d0c`\n- v1.24.x: `9c04cb168116e27f428c7d5fd78cdbfb3f1f9f26`\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "imagemagick",
+        "purl": "pkg:dhi/imagemagick"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "libheif",
+        "purl": "pkg:dhi/libheif"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.0.0"
+            },
+            {
+              "fixed": "1.23.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "libheif"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/strukturag/libheif/security/advisories/GHSA-2g6j-vhr6-6wrj"
+    }
+  ]
+}
