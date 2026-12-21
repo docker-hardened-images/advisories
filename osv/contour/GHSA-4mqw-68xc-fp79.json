@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-20T22:04:12Z",
+  "published": "2026-12-20T22:04:12Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4mqw-68xc-fp79",
+  "details": "### Summary\n\nContour accepted CA certificates, CRLs and TLS certificates that Envoy rejects. With such a certificate, one user can stop TLS updates for all virtual hosts, including certificate rotation.\n\nAlso, an `HTTPProxy` with `spec.virtualhost.tls.clientValidation` but without `caSecret` was marked invalid but still served.\n\n### Details\n\nContour accepted these values, but Envoy rejects them:\n\n* CA certificates and CRLs that cannot be parsed. Contour checked only the PEM block type.\n* Malformed PEM blocks, such as invalid base64. Contour ignored them, but Envoy rejects the whole Secret.\n* TLS certificates with an RSA key smaller than 2048 bits or an ECDSA P-224 key.\n* `clientValidation.crlSecret` without `caSecret`.\n\nIf one `HTTPProxy` has such a value, Contour cannot update TLS settings of any virtual host. New TLS virtual hosts do not work. Changes to TLS settings and new certificates are not used. This continues until the value is removed. Route changes still work.\n\nIf `spec.virtualhost.tls.clientValidation` was set without `caSecret`, Contour marked the `HTTPProxy` invalid, but still served it. Invalid HTTPProxies should not be served.\n\n### Proof of concept\n\nThis example uses a CA certificate that cannot be parsed. The other cases above have the same effect.\n\n```yaml\napiVersion: v1\nkind: Secret\nmetadata:\n  name: ca\n  namespace: tenant-a\nstringData:\n  ca.crt: |\n    -----BEGIN CERTIFICATE-----\n    AAAA\n    -----END CERTIFICATE-----\n---\napiVersion: projectcontour.io/v1\nkind: HTTPProxy\nmetadata:\n  name: app\n  namespace: tenant-a\nspec:\n  virtualhost:\n    fqdn: app.example.com\n    tls:\n      secretName: app-tls\n      clientValidation:\n        caSecret: ca\n  routes:\n  - services:\n    - name: app\n      port: 80\n```\n\nThe `HTTPProxy` status is valid, but Envoy rejects it. Now TLS changes do not take effect for any virtual host.\n\nContour logs an error when Envoy rejects an update. To find these errors:\n\n```\nkubectl -n projectcontour logs deployment/contour | grep level=error\n```\n\nTo list HTTPProxies with `clientValidation` but without `caSecret`:\n\n```\nkubectl get httpproxy -A -o json | jq -r '.items[] | .spec.virtualhost.tls.clientValidation as $cv | select($cv and ($cv.caSecret | not) and ($cv.skipClientCertValidation | not)) | \"\\(.metadata.namespace)/\\(.metadata.name)\"'\n```\n\n### Impact\n\nExisting TLS virtual hosts keep working, but their certificates are not rotated and can expire. Newly started Envoy pods serve the other virtual hosts until the invalid object is changed again. Contour keeps resending the rejected configuration without delay, which causes high CPU use in Contour and Envoy.\n\nAn `HTTPProxy` with `clientValidation` but without `caSecret` is served, even though its status shows it is invalid.\n\nWorkaround: find the invalid `Secret` or `HTTPProxy` from the error in the Contour logs and fix or delete it. Set `caSecret` on HTTPProxies listed by the command above.\n\n### References\n\n* https://github.com/projectcontour/contour/pull/7887\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "contour",
+        "purl": "pkg:dhi/contour"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.34.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/projectcontour/contour"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/projectcontour/contour/security/advisories/GHSA-4mqw-68xc-fp79"
+    }
+  ]
+}
