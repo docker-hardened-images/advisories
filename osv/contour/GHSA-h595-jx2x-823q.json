@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-20T22:04:22Z",
+  "published": "2026-12-20T22:04:22Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-h595-jx2x-823q",
+  "details": "### Summary\n\nContour accepted some HTTPProxy, HTTPRoute, GRPCRoute, Ingress and ExtensionService values that Envoy rejects. With such a value, one user can stop configuration updates for other users' virtual hosts.\n\n### Details\n\nContour accepted these values, but Envoy rejects them:\n\n* Regular expressions that Envoy does not support, such as `\\x{20AC}`, in path, header and query parameter matches, CORS origins and rate limit descriptors.\n* NUL, CR or LF characters in header names, paths, prefix rewrites, redirects and subject names.\n* Numbers that are too large or negative, such as timeouts, health check intervals and service weights.\n* Empty or too long values, such as an empty query parameter name, or header names longer than 16384 characters.\n* Malformed values, such as a JWKS URI without a host, or an Ingress `Prefix` path that contains `?`.\n\nIf one object has such a value, Contour cannot update the configuration of other virtual hosts until the value is removed. Depending on the value, this affects all virtual hosts without TLS, all TLS virtual hosts, or new services.\n\nThe full list is in https://github.com/projectcontour/contour/pull/7827.\n\n### Proof of concept\n\nThis example uses a regular expression that Envoy does not support. The other cases above work in a similar way.\n\n```yaml\napiVersion: projectcontour.io/v1\nkind: HTTPProxy\nmetadata:\n  name: app\n  namespace: tenant-a\nspec:\n  virtualhost:\n    fqdn: app.example.com\n  routes:\n  - conditions:\n    - regex: /\\x{20AC}\n    services:\n    - name: app\n      port: 80\n```\n\nThe `HTTPProxy` status is valid, but Envoy rejects it. Now route changes do not take effect for any virtual host without TLS.\n\nContour logs an error when Envoy rejects an update. To find these errors:\n\n```\nkubectl -n projectcontour logs deployment/contour | grep level=error\n```\n\n### Impact\n\nExisting virtual hosts keep working with their current configuration, but changes are not applied. Newly started Envoy pods may not serve the affected virtual hosts, for example they return 404 for all virtual hosts without TLS. Restarting or scaling Envoy can therefore cause an outage. Contour keeps resending the rejected configuration without delay, which causes high CPU use in Contour and Envoy.\n\nWorkaround: find the object with the invalid value from the error in the Contour logs and fix or delete it.\n\n### References\n\n* https://github.com/projectcontour/contour/pull/7827\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "contour",
+        "purl": "pkg:dhi/contour"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.34.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/projectcontour/contour"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/projectcontour/contour/security/advisories/GHSA-h595-jx2x-823q"
+    }
+  ]
+}

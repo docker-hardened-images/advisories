@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-20T22:03:43Z",
+  "published": "2026-12-20T22:03:43Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4fmh-vp5p-g4xh",
+  "details": "### Summary\r\n\r\nThe fix for GHSA-g6qh-g3pq-5cpm was incomplete. A child `HTTPProxy` can still use a regex condition to match paths outside its prefix, if those paths start with the same string as the prefix. It can then receive requests that are meant for other routes in the same virtual host.\r\n\r\n### Details\r\n\r\nThe regex for a child route is built by combining the root prefix from `spec.includes[].conditions[].prefix` with the child regex from `spec.routes[].conditions[].regex`. Contour requires the child regex to start with `/`, but only checks the first character. A regex like `/?b/.*` passes the check, but the `?` makes the `/` optional.\r\n\r\n### Proof of concept\r\n\r\nRoot `HTTPProxy` includes child `HTTPProxy` `team-a/app` with prefix `/team-a`, and child `HTTPProxy` `team-ab/app` with prefix `/team-ab`:\r\n\r\n```yaml\r\napiVersion: projectcontour.io/v1\r\nkind: HTTPProxy\r\nmetadata:\r\n  name: main\r\n  namespace: admin\r\nspec:\r\n  virtualhost:\r\n    fqdn: app.example.com\r\n  includes:\r\n  - name: app\r\n    namespace: team-a\r\n    conditions:\r\n    - prefix: /team-a\r\n  - name: app\r\n    namespace: team-ab\r\n    conditions:\r\n    - prefix: /team-ab\r\n```\r\n\r\nChild `HTTPProxy` `team-a/app` uses a regex with an optional `/`:\r\n\r\n```yaml\r\napiVersion: projectcontour.io/v1\r\nkind: HTTPProxy\r\nmetadata:\r\n  name: app\r\n  namespace: team-a\r\nspec:\r\n  routes:\r\n  - conditions:\r\n    - regex: \"/?b/.*\"\r\n    services:\r\n    - name: app\r\n      port: 80\r\n```\r\n\r\nContour combines the root prefix `/team-a` and the child regex `/?b/.*` into the regex match `^/team-a(?:/?b/.*)`. This also matches every path that starts with `/team-ab/`, and as a result, requests to `http://app.example.com/team-ab/login` go to service `app` in namespace `team-a` instead of namespace `team-ab`.\r\n\r\nTo check whether you are affected, list the regex conditions of all HTTPProxies:\r\n\r\n```\r\nkubectl get httpproxy -A -o custom-columns=\\\r\n'NS:.metadata.namespace,'\\\r\n'NAME:.metadata.name,'\\\r\n'FQDN:.spec.virtualhost.fqdn,'\\\r\n'INCLUDE:.spec.includes[*].conditions[*].prefix,'\\\r\n'REGEX:.spec.routes[*].conditions[*].regex'\r\n```\r\n\r\nFor example:\r\n\r\n```\r\nNS        NAME   FQDN              INCLUDE            REGEX\r\nadmin     main   app.example.com   /team-a,/team-ab   \u003cnone\u003e\r\nteam-a    app    \u003cnone\u003e            \u003cnone\u003e             /?b/.*\r\nteam-ab   app    \u003cnone\u003e            \u003cnone\u003e             \u003cnone\u003e\r\n```\r\n\r\nFor HTTPProxies without FQDN, check that no regex makes the first `/` optional. If one does, the HTTPProxy may receive requests meant for other routes.\r\n\r\n### Impact\r\n\r\nUsers who can create a child `HTTPProxy` can receive requests intended for other routes within the same virtual host, if their path starts with the child's prefix.\r\n\r\n### References\r\n \r\n* https://github.com/projectcontour/contour/pull/7871\r\n\r\n### Credits\r\n\r\nReported and patched: Maoyi Xie (@maoyixie)",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "contour",
+        "purl": "pkg:dhi/contour"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.26.0"
+            },
+            {
+              "fixed": "1.34.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/projectcontour/contour"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/projectcontour/contour/security/advisories/GHSA-4fmh-vp5p-g4xh"
+    }
+  ]
+}

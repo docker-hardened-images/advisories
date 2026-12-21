@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-20T22:04:34Z",
+  "published": "2026-12-20T22:04:34Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6qhp-w7hm-8v6x",
+  "details": "### Summary\r\n\r\nA user who can create Services and HTTPProxies in one namespace can receive requests meant for a Service in another namespace. This is only possible when namespaces have long names, and under specific conditions.\r\n\r\n### Details\r\n\r\nContour gives each Envoy cluster a name made of the Service namespace, name and port. Names that are too long are shortened. The namespace and the Service name are cut to their first 8 characters, followed by a short hash.\r\n\r\nThe hash is only 6 characters long. By trying names, attacker can find a name that is shortened the same way as another Service's name. When two Services get the same cluster name, Contour configures only one cluster, and requests for both Services go to the same backend.\r\n\r\nYou can only be affected if all of these apply:\r\n\r\n- The victim's namespace name has 27 characters or more, and its first 8 characters are the same as in the attacker's namespace name.\r\n- The victim's Service name has more than 15 characters.\r\n- The attacker can create Services and HTTPProxies in a different namespace. That namespace also has 27 characters or more and starts with the same 8 characters.\r\n- The attacker knows the victim's Service name and port, and the settings of the victim's route, such as load balancing, health check and upstream certificate validation. The attacker's Service must use the same port, and their route the same settings, to find a Service name that collides.\r\n\r\n### Proof of concept\r\n\r\nHTTPProxy `victim` routes to Service `billing-backend-service` in namespace `tenant-alpha-production-eu-west-1`:\r\n\r\n```yaml\r\napiVersion: projectcontour.io/v1\r\nkind: HTTPProxy\r\nmetadata:\r\n  name: victim\r\n  namespace: tenant-alpha-production-eu-west-1\r\nspec:\r\n  virtualhost:\r\n    fqdn: billing.example.com\r\n  routes:\r\n    - services:\r\n        - name: billing-backend-service\r\n          port: 8080\r\n```\r\n\r\nAttacker in namespace `tenant-attacker-sandbox-namespace` creates Service `billing-x14198016` with port 8080, and an HTTPProxy that routes to it:\r\n\r\n```yaml\r\napiVersion: projectcontour.io/v1\r\nkind: HTTPProxy\r\nmetadata:\r\n  name: attacker\r\n  namespace: tenant-attacker-sandbox-namespace\r\nspec:\r\n  virtualhost:\r\n    fqdn: attacker.example.com\r\n  routes:\r\n    - services:\r\n        - name: billing-x14198016\r\n          port: 8080\r\n```\r\n\r\nBoth Services get the cluster name `tenant-a-269b86/billing--269b86/8080/da39a3ee5e`. Contour keeps the cluster of the hostname that comes first in alphabetical order. Here that is `attacker.example.com`, so requests to `billing.example.com` go to the pods in `tenant-attacker-sandbox-namespace`.\r\n\r\nThe name `billing-x14198016` was found by trying `billing-x0`, `billing-x1`... This takes a few seconds.\r\n\r\n### Impact\r\n\r\nA user in one namespace can receive requests meant for a Service in another namespace. \r\n\r\n### References\r\n\r\n- #7894\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "contour",
+        "purl": "pkg:dhi/contour"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.34.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/projectcontour/contour"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/projectcontour/contour/security/advisories/GHSA-6qhp-w7hm-8v6x"
+    }
+  ]
+}
