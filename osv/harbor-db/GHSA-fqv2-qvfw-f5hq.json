@@ -1,0 +1,81 @@
+{
+  "modified": "2026-12-22T05:40:52Z",
+  "published": "2026-12-22T05:40:52Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-fqv2-qvfw-f5hq",
+  "details": "### Impact\n\nWith OIDC authentication, the login link `/c/oidc/login?redirect_url=...` sends the user back to `redirect_url` after a successful login. Harbor only accepted paths that start with a single `/`, but browsers treat a backslash like a slash and drop tabs and line breaks, so a value such as `/\\evil.example.com` passed the check and sent the user to an external site.\n\nAn attacker can send a Harbor login link that, after the user logs in with their real identity provider, lands them on a site the attacker controls, for example a fake page asking for credentials. No Harbor credentials or tokens are passed to that site.\n\nThis bypasses the check that was added to fix GHSA-5757-v49g-f6r7 (CVE-2024-22244).\n\n### Am I affected?\n\nYou are affected if Harbor uses OIDC authentication.\n\n### What to do\n\n**Upgrade** to Harbor v2.15.3 or later (v2.15.4 is the latest release). On the 2.15 line, v2.15.0 to v2.15.2 are affected.\n\nv2.14.x and v2.13.x do not have a fixed release yet. A fix is prepared for the next 2.14 and 2.13 patch releases.\n\nAfter upgrading, `redirect_url` values that contain a backslash, a tab or a line break, or that start with `//`, are rejected with HTTP 400. Logins started from the Harbor UI are not affected. No configuration change is needed.\n\n**Until you can upgrade:**\n\n1. At your reverse proxy or ingress, reject requests to `/c/oidc/login` whose query string contains a backslash, tab or line break, encoded or not (`\\`, `%5C`, `%09`, `%0A`, `%0D`, in any letter case).\n2. Tell users to start Harbor logins from the Harbor UI, not from links they receive.\n\n### Check for misuse\n\nSearch the access logs of your reverse proxy or ingress for OIDC login links with a backslash, tab or line break in `redirect_url`:\n\n```sh\ngrep -iE '/c/oidc/login\\?[^ \"]*redirect_url=[^ \"\u0026]*(\\\\|%5C|%09|%0A|%0D)' access.log\n```\n\nnginx writes a raw backslash or control character as `\\x5C`, `\\x09` and so on, which the pattern also matches. A hit answered with 302 by an unpatched version is a login link that sent the user to another site after login. Fixed versions answer 400.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.15.0"
+            },
+            {
+              "fixed": "2.15.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.14.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.7.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/goharbor/harbor/security/advisories/GHSA-fqv2-qvfw-f5hq"
+    }
+  ]
+}
