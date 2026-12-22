@@ -1,0 +1,81 @@
+{
+  "modified": "2026-12-22T05:44:15Z",
+  "published": "2026-12-22T05:44:15Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-9v4x-3qc3-g6j2",
+  "details": "### Impact\n\nHarbor core records the request body of some calls in its audit log: sign-in (`POST /c/login`), configuration updates (`PUT /api/v2.0/configurations`) and user management (`/api/v2.0/users`). Up to v2.15.2 it reads the whole body into memory, without a size limit, before it checks whether the caller is signed in. Each body is held in memory several times while the request runs.\n\nHarbor recognises these calls anywhere in the request address, including the query string. A request to any path, for example under `/v2/`, whose query string ends in one of these addresses is treated the same way.\n\nAn attacker without an account can send a few very large requests and make core run out of memory and crash. While core restarts, the UI, the API, and image pushes and pulls fail. The attack can be repeated.\n\nHarbor's bundled nginx and the default ingress of the Helm chart do not limit the request body size, so a default installation has no limit in front of core.\n\n### Am I affected?\n\nYou are affected if all of the following are true:\n\n- You run Harbor v2.13.0 to v2.13.6, v2.14.0 to v2.14.5, or v2.15.0 to v2.15.2. v2.12.x and earlier are not affected.\n- Audit logging of sign-in, sign-out, user or configuration events is enabled. It is enabled by default.\n\nNo account is needed. A body size limit in front of Harbor only protects you if it also covers `/v2/` and `/service/`, which is not possible without breaking image pushes.\n\n### What to do\n\n**Upgrade** to Harbor v2.15.3 or later. From v2.15.3, Harbor reads at most 4 MiB of these request bodies and rejects larger ones with `413 Request Entity Too Large`. Normal requests to these endpoints are far smaller.\n\nNo fixed 2.14 or 2.13 release is available yet.\n\n**Until you can upgrade:**\n\n1. Stop Harbor from capturing these bodies. As an administrator, set the disabled audit log event types through the API:\n\n   ```\n   PUT /api/v2.0/configurations\n   {\"disabled_audit_log_event_types\": \"login_user,logout_user,create_user,update_user,delete_user,update_configuration,_user\"}\n   ```\n\n   `_user` covers user management requests with other HTTP methods, which Harbor otherwise still captures. Harbor then no longer records sign-in, sign-out, user and configuration changes in the audit log. On v2.14, saving **Configuration \u003e System Settings** in the UI later rewrites this list without `_user`, so repeat the API call after each save.\n2. In addition, limit the request body size for `/c/` and `/api/` paths in the load balancer, ingress or WAF in front of Harbor, for example to 4 MiB. On its own this does not protect you, because of the query string variant described above.\n\n### Check for misuse\n\nHarbor writes no audit log entry for these requests. Look for their effects instead:\n\n- core restarted after running out of memory. Docker Compose installs: `docker inspect harbor-core --format '{{.RestartCount}} {{.State.OOMKilled}}'`. Kubernetes: `kubectl describe pod` on the core pods shows `Last State: Terminated` with `Reason: OOMKilled`.\n- In the access log of Harbor's reverse proxy, look for `POST /c/login`, `PUT /api/v2.0/configurations` or requests to `/api/v2.0/users` from clients that are not signed in with long request times, and for requests whose query string contains `/c/login`, `/c/oidc/`, `/api/v2.0/configurations` or `/api/v2.0/users`. Legitimate clients do not send such query strings. A crash shows as `502` or `504` responses for other requests at the same time. Harbor's bundled nginx does not log request sizes; a proxy that logs the request length (for example nginx `$request_length`) shows the large bodies directly.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.13.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.14.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "harbor-db",
+        "purl": "pkg:dhi/harbor-db"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.15.0"
+            },
+            {
+              "fixed": "2.15.3"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/goharbor/harbor"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/goharbor/harbor/security/advisories/GHSA-9v4x-3qc3-g6j2"
+    }
+  ]
+}
