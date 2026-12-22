@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T02:41:13Z",
+  "published": "2026-12-22T02:41:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-474h-mmf7-3cp7",
+  "details": "### Summary\r\n\r\nThe OAuth2 HTTP filter fails to escape `application/x-www-form-urlencoded` delimiters (`\u0026`, `=`, `+`) in the `refresh_token` value when building the token-endpoint refresh request under `auth_type=BASIC_AUTH`. An unauthenticated client who controls the `RefreshToken` cookie can inject arbitrary OAuth parameters into the trusted server-to-server request Envoy makes to the IdP token endpoint.\r\n\r\n### Details\r\n\r\nIn `OAuth2ClientImpl::asyncRefreshAccessToken`, the BasicAuth branch uses the single-argument `encode` overload with no reserved-character set:\r\n\r\n```cpp\r\n// source/extensions/filters/http/oauth2/oauth_client.cc:119-120\r\nbody = fmt::format(UrlBodyTemplateWithoutCredentialsForRefreshToken,\r\n    Http::Utility::PercentEncoding::encode(refresh_token));\r\n```\r\n\r\nThe default reserved set is only `\"%\"` (`source/common/http/utility.h:131`, `utility.cc:1258`), so `\u0026`, `=`, `+`, `:`, `/`, `?` pass through unescaped.\r\n\r\n**Every sibling path correctly passes `WwwFormUrlEncodedReservedCharacters` (`\":/=\u0026?+\"`):**\r\n- UrlEncodedBody refresh path at `oauth_client.cc:109`\r\n- TlsClientAuth refresh path at `oauth_client.cc:128`\r\n- Access-token paths at `oauth_client.cc:66-68,85`\r\n\r\nThe format template at `oauth_client.cc:40` (`grant_type=refresh_token\u0026refresh_token={0}`) assumes `{0}` is form-safe, which line 120 violates.\r\n\r\n**Reachability:** The refresh path is invoked at `filter.cc:995` when the user is NOT logged in and `canUpdateTokenByRefreshToken()` is true — which only checks `!refresh_token_.empty()` (`filter.cc:791`). The `refresh_token_` value comes from the `RefreshToken` cookie (`filter.cc:784`). `decryptToken` returns the cookie value verbatim via the legacy-unencrypted fallback when decryption fails (`filter.cc:1181`), so no valid HMAC or encryption is required.\r\n\r\n### PoC\r\n\r\n```c\r\n#include \u003cstdio.h\u003e\r\n#include \u003cstring.h\u003e\r\n#include \u003cstdlib.h\u003e\r\n\r\nstatic char* encode(const char* value, const char* reserved) {\r\n    size_t n = strlen(value);\r\n    char* out = malloc(n * 3 + 1);\r\n    char* p = out;\r\n    for (size_t i = 0; i \u003c n; i++) {\r\n        unsigned char ch = (unsigned char)value[i];\r\n        int is_reserved = (strchr(reserved, ch) != NULL);\r\n        if (ch \u003c ' ' || ch \u003e= '~' || is_reserved) {\r\n            p += sprintf(p, \"%%%02X\", ch);\r\n        } else {\r\n            *p++ = ch;\r\n        }\r\n    }\r\n    *p = 0;\r\n    return out;\r\n}\r\n\r\nstatic char* build_body(const char* token, const char* reserved) {\r\n    char* enc = encode(token, reserved);\r\n    char* body = malloc(strlen(enc) + 64);\r\n    sprintf(body, \"grant_type=refresh_token\u0026refresh_token=%s\", enc);\r\n    free(enc);\r\n    return body;\r\n}\r\n\r\nint main(void) {\r\n    const char* malicious = \"abc\u0026scope=admin\u0026client_id=evil\";\r\n\r\n    char* safe = build_body(malicious, \":/=\u0026?+\");\r\n    char* vuln = build_body(malicious, \"%\");\r\n\r\n    printf(\"Form-safe path : %s\\n\", safe);\r\n    printf(\"BasicAuth path : %s\\n\", vuln);\r\n    // safe: grant_type=refresh_token\u0026refresh_token=abc%26scope%3Dadmin%26client_id%3Devil\r\n    // vuln: grant_type=refresh_token\u0026refresh_token=abc\u0026scope=admin\u0026client_id=evil\r\n    return 0;\r\n}\r\n```\r\n\r\n**Output:** The form-safe path produces 2 body params (token kept opaque). The BasicAuth path produces 4 body params — `scope=admin` and `client_id=evil` injected.\r\n\r\n### Attack scenario\r\n\r\n1. Attacker sets `RefreshToken` cookie to `abc\u0026scope=admin\u0026client_id=evil`\r\n2. Envoy's OAuth2 filter attempts token refresh (user not logged in, cookie present)\r\n3. `decryptToken` falls through to legacy-unencrypted path → raw cookie value\r\n4. BasicAuth refresh path builds body without form-encoding `\u0026`/`=`\r\n5. Envoy sends to IdP: `grant_type=refresh_token\u0026refresh_token=abc\u0026scope=admin\u0026client_id=evil`\r\n6. IdP may honor the injected `scope` parameter → elevated token issued\r\n\r\n### Suggested fix\r\n\r\nUse `WwwFormUrlEncodedReservedCharacters` at line 120, matching all sibling paths:\r\n\r\n```cpp\r\n// Before (vulnerable):\r\nHttp::Utility::PercentEncoding::encode(refresh_token)\r\n\r\n// After (fixed):\r\nHttp::Utility::PercentEncoding::encode(refresh_token, Http::Utility::WwwFormUrlEncodedReservedCharacters)\r\n```\r\n\r\n### Impact\r\n\r\nAn unauthenticated attacker can inject arbitrary key/value pairs into the OAuth refresh request Envoy sends to the IdP as its confidential client. The attacker may override or smuggle parameters such as `scope`, `client_id`, or `grant_type`, potentially altering the granted scopes/audience of issued tokens. Impact is bounded by what the IdP accepts and validates.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "envoy",
+        "purl": "pkg:dhi/envoy"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.40.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "envoyproxy/envoy"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/envoyproxy/envoy/security/advisories/GHSA-474h-mmf7-3cp7"
+    }
+  ]
+}
