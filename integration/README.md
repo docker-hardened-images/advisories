@@ -9,10 +9,10 @@ model coexist during the migration.
 
 ## Migration Status
 
-As of December 10, 2026, **319 of 814 in-scope image families** have moved to
-`ID=dhi` in their definitions, and builds have been verified for **315** of
-those families. The rollout covers Debian 13 and Alpine 3.24 image lines.
-We are targeting **January 2027** to complete the rollout.
+As of December 21, 2026, **754 of 865 image families** in the Debian 13 and
+Alpine 3.24 rollout have moved to `ID=dhi` across all in-scope definitions.
+Builds have been verified for **656** of those families. We are targeting
+**January 2027** to complete the rollout.
 
 Published canary images are available now for integration testing:
 `dhi.io/osv-feed-canary:1-alpine3.24` and
