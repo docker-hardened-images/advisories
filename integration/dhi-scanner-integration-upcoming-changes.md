@@ -50,11 +50,13 @@ handling may receive additional scanner guidance as package ownership and
 advisory routing rules are finalized.
 
 The DHI PURL namespace is scanner-observed package identity, not proof of DHI
-ownership by itself. For official images, integrations establish membership by
+ownership by itself. For official images in online scans, integrations establish membership by
 matching exact package and version identities against the full SPDX or
 CycloneDX OCI-referrer SBOM attached to the resolved DHI platform-manifest
 digest. The embedded `/opt/docker/sbom/.spdx.json` product shim and
-scanner-generated inventories are not substitutes for that membership SBOM.
+scanner-generated inventories are not substitutes for that membership SBOM. For
+offline or airgapped environments where OCI referrers are unavailable at scan
+time, see [Offline scanning](upcoming-id-dhi/docs/offline-scanning.md).
 
 For derived images, integrations can establish DHI package origin using the
 existing DHI chain-ID boundary and package layer attribution, or by exact
@@ -161,6 +163,7 @@ The scanner integration guide is split into two model-specific sections:
 
 - [Current production guide](current-production/README.md)
 - [Upcoming `ID=dhi` guide](upcoming-id-dhi/README.md)
+- [Offline scanning (`ID=dhi`)](upcoming-id-dhi/docs/offline-scanning.md)
 
 The current-production guide remains valid until an image family cuts over. The
 upcoming `ID=dhi` guide describes the target scanner behavior for cutover

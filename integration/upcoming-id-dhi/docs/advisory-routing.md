@@ -27,12 +27,17 @@ attached to the official image through OCI referrers:
    in that SBOM.
 
 Attachment to the resolved DHI platform-manifest digest establishes Docker
-issuance for this integration contract. Do not substitute a scanner-generated
-inventory or `/opt/docker/sbom/.spdx.json`: that embedded file is a
-product-level shim, not the full OS package SBOM.
+issuance for the online integration contract. Do not substitute a
+scanner-generated inventory or `/opt/docker/sbom/.spdx.json`: that embedded file
+is a product-level shim, not the full OS package SBOM.
 
-If the attached SBOM is unavailable, membership is not established. Do not
-apply generated DHI advisory data from the DHI PURL namespace alone.
+If the attached SBOM is unavailable in an **online** scan, membership is not
+established; do not apply generated DHI advisory data from the DHI PURL
+namespace alone. For **offline or airgapped** environments where OCI referrers
+are unavailable at scan time (such as `docker save` tarballs or offline mirrors),
+use the [offline scanning procedure](offline-scanning.md), which establishes
+layer boundaries from `com.docker.dhi.chain-id` and native package databases and
+explicitly documents the intake-trust versus cryptographic-verification boundary.
 
 ## Routing Inputs
 
@@ -70,8 +75,13 @@ For a derived image, establish package membership using either of the existing
 DHI origin checks:
 
 1. Read `com.docker.dhi.chain-id`, calculate the image's ordered rootfs chain
-   IDs, locate the matching DHI base-layer boundary, and attribute packages to
-   layers at or before that boundary.
+   IDs, locate the matching DHI base-layer boundary `k`, and attribute packages
+   by comparing the native package database at layer prefix `0..k` against the
+   final database at `0..N-1` (or by inspecting owned package file layers —
+   do not rely solely on the final package DB file's layer ID, because `apk add`
+   and `apt-get install` rewrite the DB into the top customer layer). See
+   [Offline scanning](offline-scanning.md) for full details across base,
+   derived, customization, and derived-from-customization images.
 2. Resolve a candidate DHI base repository, digest, and platform from the
    derived image's SLSA provenance. Verify
    the base `rootfs.diff_ids` as an exact prefix and require its ChainID to

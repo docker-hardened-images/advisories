@@ -85,6 +85,7 @@ comparison, but it is not the advisory namespace for DHI-owned OS packages.
 - [One-page overview: DHI scanner integration upcoming changes](dhi-scanner-integration-upcoming-changes.md)
 - [Current production guide](current-production/README.md)
 - [Upcoming `ID=dhi` guide](upcoming-id-dhi/README.md)
+- [Offline scanning (`ID=dhi`)](upcoming-id-dhi/docs/offline-scanning.md)
 - [Derived-image base discovery](derived-image-base-discovery.md)
 - [SBOM retrieval over HTTP](sbom-http.md)
 - [OpenVEX Spec](https://openvex.dev/)

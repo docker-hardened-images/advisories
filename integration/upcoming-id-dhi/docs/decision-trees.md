@@ -52,7 +52,10 @@ Both documented derived-image methods require a matching chain-ID label.
 A missing label does not identify an official image or prove customer-added
 packages. If official-image identity and DHI package origin cannot be
 established, take the unknown-origin path and use upstream coverage. See
-[missing origin evidence](advisory-routing.md#missing-origin-evidence).
+[missing origin evidence](advisory-routing.md#missing-origin-evidence). For
+offline or airgapped scans without OCI-referrer access (covering base, derived,
+customization, and derived-from-customization images), see
+[Offline scanning](offline-scanning.md).
 
 ## VEX Context
 
