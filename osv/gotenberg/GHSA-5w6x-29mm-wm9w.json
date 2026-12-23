@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T13:48:35Z",
+  "published": "2026-12-22T13:48:35Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-5w6x-29mm-wm9w",
+  "details": "### Summary\n\nBoth PDF split routes accept every=MaxInt. Arithmetic overflow drives an enormous append loop, and a tiny unauthenticated request can OOM-kill the Gotenberg process.\n\n### Details\n\nBoth /forms/pdf/split and the /forms/pdf/pipe split stage validate only every \u003e= 1. In splitGroups, start+every overflows on a 64-bit one-page input; the next start reaches MinInt and the inner loop appends negative page IDs without a context or allocation bound. Reproduced on v9.9.1 and still present at main 1312db9bf2e4.\n\n### Proof of concept\n\nRun the pinned API/PDF binary in a disposable, network-disabled 128 MiB container. Submit a valid 414-byte one-page PDF with every=9223372036854775807 to each split route. Both cause an empty HTTP reply and cgroup oom_kill=1 within roughly 30–37 ms. every=1, 2, and MaxInt-1 return 200; zero, negative, nonnumeric and out-of-range values return 400.\n\n### Impact\n\nAny client with access to the PDF split endpoints can terminate a worker/container with one small request and repeat it for sustained denial of service. No confidentiality or integrity impact was demonstrated. CVSS 3.1 AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H = 7.5 High.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.0.0"
+            },
+            {
+              "fixed": "9.10.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-5w6x-29mm-wm9w"
+    }
+  ]
+}
