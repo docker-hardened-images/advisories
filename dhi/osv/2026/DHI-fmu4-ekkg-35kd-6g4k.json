@@ -1,0 +1,509 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-fmu4-ekkg-35kd-6g4k",
+  "modified": "2026-12-23T11:12:28Z",
+  "published": "2026-12-23T11:12:28Z",
+  "upstream": [
+    "GHSA-p245-g2qx-8h8p"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nZITADEL’s **user API** allowed any authenticated user of an instance to start a sign-in at an external identity provider whose result is returned to an address of the attacker’s choosing. If a victim completed that sign-in, the victim’s browser was sent to the attacker’s address together with the one-time values that give access to the result of the sign-in.\n\nWhen an identity provider sign-in is started through `POST /v2/idp_intents`, the caller sets the address the browser returns to. ZITADEL accepted any address there and did not verify that the caller is entitled to receive the result of the sign-in at it.\n\n### Impact\n\nAn attacker who holds any valid token for the instance — no role or permission is required — and gets a victim to complete a sign-in at an external identity provider through a link the attacker prepared can:\n\n- **Receive the result of the victim’s identity provider sign-in** — the intent ID, the intent token and the victim’s user ID are sent to the attacker’s address by the victim’s browser.\n- **Read the victim’s identity provider tokens** — with these values, `POST /v2/idp_intents/{idp_intent_id}` returns the access, ID and refresh tokens the identity provider issued for the victim. Depending on the provider and the requested scopes, they may grant access to the victim’s resources outside ZITADEL.\n- **Take over the victim’s account** — on instances that serve the hosted **Login V2** UI, the attacker can complete the login in their own browser and obtain a session as the victim, if the victim’s identity at the provider is linked to a ZITADEL user.\n\nThis affects instances that offer sign-in with an external identity provider, whichever login UI they use, as the sign-in is started directly through the API (`/v2/idp_intents` and `/v2beta/idp_intents`).\n\nThe attack requires user interaction: the victim must sign in at the identity provider through the attacker’s link, which points to the real identity provider. The attacker needs a valid token for the instance, which is easiest to obtain where self-registration is enabled. The issue does **not** reveal passwords or the victim’s credentials at the identity provider. Creating a session directly through the session API still requires the `session.write` permission, so a session as the victim is obtained through **Login V2** only. Instances without an external identity provider are not affected, as no sign-in can be started.\n\n**Scope note:** The affected surface is the identity provider intent of the user API. Exposure is instance-wide — any user who signs in with an external identity provider can be targeted, across organizations, but not across instances. It concerns the same flow as [GHSA-jh3m-cr2x-qp88](https://github.com/zitadel/zitadel/security/advisories/GHSA-jh3m-cr2x-qp88), but a different missing check: that advisory addressed forgeable intent tokens, while here a genuine token is delivered to an address the attacker chose.\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.23.1` (including RC versions)\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases. ZITADEL now only returns the result of an identity provider sign-in to a relative URL or to a domain of the instance or one of its trusted domains. Only callers with the `session.write` permission on the instance can use other URLs. The address is checked again before the redirect, so sign-ins started before the upgrade are covered as well.\n\nCustom login UIs that return to a domain outside of the instance need this permission, for example through the `IAM_LOGIN_CLIENT` role, or their domain has to be added as a trusted domain. Login UIs with the permission should only use addresses that belong to the application the user signs in to.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.2](https://github.com/zitadel/zitadel/releases/tag/v4.23.2)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version. There is no configuration that fully closes this gap on unpatched versions.\n\nAs a partial mitigation, disabling self-registration limits who can obtain a token for the instance; existing users can still start such a sign-in.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at [security@zitadel.com](mailto:security@zitadel.com)\n\n### Credits\n\nThanks to [@nyxragon](https://github.com/nyxragon), [@AdamKorcz](https://github.com/AdamKorcz), [@pilvar222](https://github.com/pilvar222), [@nikhilagrawalsf](https://github.com/nikhilagrawalsf), [@wangdatan](https://github.com/wangdatan), Ranas Mukminov and 2t2ot for finding and reporting the vulnerability.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1",
+        "4.23.1-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:deb/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-license",
+        "purl": "pkg:deb/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4",
+        "purl": "pkg:deb/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1",
+        "4.23.1-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-fmu4-ekkg-35kd-6g4k"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-p245-g2qx-8h8p"
+    }
+  ]
+}
