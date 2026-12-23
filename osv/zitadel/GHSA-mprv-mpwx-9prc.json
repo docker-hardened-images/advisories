@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T10:09:13Z",
+  "published": "2026-12-22T10:09:12Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mprv-mpwx-9prc",
+  "details": "### Summary\n\nZITADEL’s hosted **Login V1** and **Login V2** UIs allowed an attacker who knows a user’s current password to change that password without passing the user’s second factor. After entering the login name and the correct password, the attacker could submit a new password while the login was still waiting for the second factor (for example **TOTP**, **OTP-SMS**, **OTP-Email** or **U2F**), and the change was accepted.\n\nThe password change accepted the current password as sufficient proof and did not check that the login had completed the second factor, or that the user was actually required to change their password, before setting the new one.\n\n### Impact\n\nAn attacker who knows a victim’s current password can:\n\n- **Change the victim’s password** without completing the victim’s second factor\n- **Lock the legitimate owner out** of their account, because the password they know no longer works\n\nThis affects applications that authenticate users through ZITADEL’s hosted **Login V1** UI (OIDC/SAML) or the **Login V2** application. In **Login V2**, users whose password is marked as change-required or has expired were also shown the password change before the second factor. **Login V2** is affected from `4.10.0`; earlier versions changed the password with the user’s own session, which the API refused without the second factor.\n\nOn its own this issue does **not** grant account takeover: the next login with the new password still requires the victim’s second factor, and the attacker does not obtain a signed-in session. The impact is to **integrity** (unauthorized change of a credential) and **availability** (lockout of the legitimate owner). The attacker must already know the victim’s current password. Users without a second factor are not meaningfully affected, as the password alone already lets anyone who knows it sign in. Users without a local password — those who sign in only with passkeys or through an external identity provider — are not affected, as there is no current password to present.\n\n**Scope note:** This is an instance-wide flaw on the hosted login surfaces: it affects users of every organization on the instance, but does not cross instance boundaries. In **Login V1** it shares its root cause with `GHSA-4hgj-wm6c-q7p2` — a flow handler that acted on the account bound to the login before the flow had reached the relevant step — and is fixed the same way.\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.22.1`\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases. Both login UIs now accept a password change during login only when the user is required to change their password (marked as change-required or expired) and the login has completed every second factor the user has or the login policy requires. **Login V2** now asks for the second factor before it asks for a required password change, as **Login V1** already did.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.0](https://github.com/zitadel/zitadel/releases/tag/v4.23.0)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version. There is no configuration that fully closes this gap on unpatched versions. Enforcing multi-factor authentication in the login policy does not help, because the password change did not check it.\n\nUsers who were locked out this way can be given a new password by an administrator of their organization, or reset it themselves through the password reset flow.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThanks to a ZITADEL Cloud customer, who asked not to be named, for finding and reporting the vulnerability.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "zitadel",
+        "purl": "pkg:dhi/zitadel"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.0.0"
+            },
+            {
+              "fixed": "4.23.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "ZITADEL/ZITADEL"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-mprv-mpwx-9prc"
+    }
+  ]
+}

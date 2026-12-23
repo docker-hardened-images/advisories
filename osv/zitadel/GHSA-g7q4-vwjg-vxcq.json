@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T12:15:04Z",
+  "published": "2026-12-22T10:07:45Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-g7q4-vwjg-vxcq",
+  "details": "### Summary\n\nZITADEL allowed an organization manager to add an organization domain containing characters with a special meaning in pattern matching, such as `%` or `_`. When such a domain became verified, ZITADEL treated it as a pattern instead of an exact domain and renamed matching users of **all other organizations** of the instance, as if their usernames had been claimed by that domain. A domain of only `%`, for example, renamed every eligible user of the instance.\n\nThis is reachable when organization domains are verified without a DNS or HTTP challenge — that is, while “Validate Organization Domains” is disabled, which is the default. The flaw is in how the users to be claimed were looked up: the verified domain was matched as a pattern against usernames instead of being compared as an exact domain.\n\n### Impact\n\nAn attacker who has permission to manage the domains of any organization of an instance (`org.write`, e.g. an organization owner) can:\n\n* **Rename users of every other organization** of the same instance to a generated temporary username (`\u003cid\u003e@temporary.\u003cdomain\u003e`), with a single domain such as `%` or `%.com`.\n* **Lock affected users out of sign-in by username**, since their previous username no longer exists; affected users receive a “domain claimed” notification and must change their username to regain access by username.\n* **Target a narrower set of organizations** with partial patterns (e.g. `_ank.example` also matches `bank.example`).\n\nThis affects instances where organization domains are verified without a challenge, i.e. where “Validate Organization Domains” is disabled (the default). With validation enabled, a domain containing `%` cannot pass the DNS or HTTP challenge and is never verified; a `_` can then at most stand in for characters below a domain the attacker has already proven to control.\n\nThe issue does **not** grant the attacker access to the renamed accounts, their credentials or their data — the impact is on availability (users can no longer sign in with their username) and on the integrity of usernames. Users of organizations that require usernames to contain one of the organization’s domains (“User Loginname must contain orgdomain”) are not affected, as their usernames are never claimed by other organizations. Organizations created with a generated domain (from the organization’s name) are not a vector, as those domains are already restricted to letters, digits and hyphens.\n\n**Scope note:** The issue is limited to a single instance: users of all organizations within the instance can be affected, users of other instances cannot. It is related to GHSA-2xh6-jqcg-mh5j, which covers claiming users of other organizations through a domain that was never proven while validation is disabled; that advisory addresses it by enabling domain validation by default for new instances. This advisory covers the additional widening of the claim beyond the stated domain, which affected any number of organizations at once.\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.22.1`\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases.\n\nThe patched version only claims usernames that end exactly with `@` followed by the verified domain; the domain is never interpreted as a pattern.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.0](https://github.com/zitadel/zitadel/releases/tag/v4.23.0)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version.\n\nEnabling “Validate Organization Domains” in the instance’s domain settings closes this gap on unpatched versions: newly added organization domains must then pass a DNS or HTTP challenge before they are verified, which a domain containing `%` cannot pass, and which limits a `_` to names below a domain the organization has proven to control. The cost is that organization managers must prove ownership of every new domain before it can be used. Domains that were already verified while validation was disabled are not affected by this setting.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThanks to the CodeAnt AI Security Research Team for finding and reporting the vulnerability.\n\n### Investigation\n\n\u003cdetails\u003e\n\u003csummary\u003eTo check whether the flaw was used against your instance and clean up, follow these instructions.\u003c/summary\u003e\n\nUpgrading does not restore usernames that were already claimed through such a domain, and the domain stays on the organization. To find verified organization domains containing `%` or `_` and the users of other organizations they claimed, run the following read-only query against the ZITADEL database:\n\n```sql\nSELECT d.instance_id,\n       d.aggregate_id           AS organization_id,\n       d.payload -\u003e\u003e 'domain'   AS domain,\n       c.aggregate_id           AS claimed_user_id,\n       c.\"owner\"                AS claimed_user_organization_id,\n       c.created_at\nFROM eventstore.events2 d\nJOIN eventstore.events2 c\n  ON c.instance_id = d.instance_id\n AND c.\"position\" = d.\"position\"\n AND c.event_type = 'user.domain.claimed'\nWHERE d.event_type = 'org.domain.verified'\n  AND (d.payload -\u003e\u003e 'domain' LIKE '%\\%%' OR d.payload -\u003e\u003e 'domain' LIKE '%\\_%')\nORDER BY d.instance_id, d.created_at;\n```\n\nEach row is a user of another organization that was renamed when the listed domain was verified. A domain with `_` can be legitimate; it was only misused if it claimed users whose previous username did not end with exactly that domain. No rows means no user was claimed through such a domain.\n\nTo clean up:\n\n1. Remove the offending domain from the organization, e.g. with `DELETE /v2/organizations/{organizationId}/domains` (`DeleteOrganizationDomain`).\n2. For each claimed user, look up the previous username in the user’s history and restore it, e.g. with `PATCH /v2/users/{userId}` (`UpdateUser`) setting `username`.\n3. Review which members of the organization had `org.write` when the domain was added.\n\n\u003c/details\u003e\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "zitadel",
+        "purl": "pkg:dhi/zitadel"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.0.0"
+            },
+            {
+              "fixed": "4.23.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "ZITADEL/ZITADEL"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-g7q4-vwjg-vxcq"
+    }
+  ]
+}

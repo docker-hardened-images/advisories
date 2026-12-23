@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T10:09:34Z",
+  "published": "2026-12-22T10:09:33Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4m83-xhx8-mmqq",
+  "details": "### Summary\n\nZITADEL’s hosted **Login V2** UI allowed a user who has to change their password to sign in to applications without changing it, by reusing a login session that already exists in the browser. This applies to passwords that an administrator set with a required change and to passwords that are older than the password expiry policy allows.\n\n**Login V2** checked for a pending password change only directly after the password was entered, but not when an existing session was used to complete a login.\n\n### Impact\n\nAn attacker who knows a user’s current password, or who controls a browser in which the user is signed in, can:\n\n- **Keep using an expired password** — a session signed in with the password still completes new logins after the password has exceeded the maximum age of the password expiry policy.\n- **Skip the required change of a password set by an administrator** — after signing in with that password, leaving the password change page and starting the login again completes it with the session that was just created. The user is not alerted by a changed password.\n- **Keep using a session after a forced password reset** — if the session was signed in with password and **U2F**, its **U2F** check remains valid after an administrator sets a new password, and was accepted on its own.\n\nThe user themselves can skip the change in the same way.\n\nThis affects applications that authenticate users through ZITADEL’s hosted **Login V2** UI (OIDC, SAML and device authorization) and rely on a required password change or on the password expiry policy.\n\nThe issue does **not** give access to an account without a valid credential or an existing session of the user, and it does **not** bypass a second factor the user has set up. Its impact is that a control meant to end the use of an old, temporary or possibly compromised password has no effect until the session expires. Sessions signed in with a password and no **U2F** check cannot be used after an administrator sets a new password, as this removes the password check from the user’s existing sessions. Users who sign in only with a passkey or through an external identity provider are not affected, as no password is involved. **Login V1** is not affected: it checks for a pending password change on every login, also when a session is reused.\n\n**Scope note:** This affects the **Login V2** UI only, for all organizations of an instance that use it; it does not cross instances. The session API itself is unchanged: custom login UIs built on it must check for a pending password change themselves before they complete a login with an existing session.\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.22.1`\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases. **Login V2** now also checks for a pending password change before an existing session completes a login. If a change is pending, the session is not used and the user is sent to the password change page.\n\nThe check covers sessions signed in with a password, and sessions that hold only a passkey or **U2F** check if the user has **U2F** set up. For the latter, only a change required by an administrator is enforced. Sessions from a passkey login of users without **U2F** and from an external identity provider are not checked, as these logins do not use the password.\n\nThe patched version does **not** terminate existing sessions and does **not** revoke tokens that were already issued. If an account may be compromised, terminate the user’s sessions in addition to setting a new password.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.0](https://github.com/zitadel/zitadel/releases/tag/v4.23.0)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version. There is no configuration that fully closes this gap on unpatched versions.\n\nAs a partial mitigation, terminate the user’s active sessions after setting a new password with a required change. This stops the reuse of older sessions, but does not prevent a user from skipping the change after signing in with the new password.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThis vulnerability was found internally by the ZITADEL team.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "zitadel",
+        "purl": "pkg:dhi/zitadel"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.0.0"
+            },
+            {
+              "fixed": "4.23.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "ZITADEL/ZITADEL"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-4m83-xhx8-mmqq"
+    }
+  ]
+}
