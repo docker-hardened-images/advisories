@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-22T17:17:59Z",
+  "published": "2026-12-22T17:17:59Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-96c5-qgp8-vc5r",
+  "details": "### Summary\n\nZITADEL’s hosted **Login V2** UI allowed an attacker who controls an OIDC application on an instance and knows a victim’s login name to have a genuine password reset email sent to the victim that was tied to the attacker’s own sign-in request. If the victim followed the link in that email and set a new password, **Login V2** signed the victim in and completed the attacker’s sign-in request with that session: the victim’s browser was redirected to the attacker’s application together with an authorization code issued for the victim. The attacker’s application could exchange this code for tokens for the victim’s account.\n\n**Login V2** copied the identifier of the sign-in request (`requestId`) from the unauthenticated caller into the links of the emails it sends, and completed that request once the link was used, without checking that the request was started by the same user or browser.\n\n### Impact\n\nAn attacker who controls an OIDC application on the instance, knows the login name of a victim, and gets the victim to complete an email they did not request can:\n\n* **Take over the victim’s session at the attacker’s application**: obtain an authorization code and tokens issued for the victim, with the scopes the attacker requested.\n* **Act with the victim’s permissions** on the ZITADEL APIs with these tokens, including administrative APIs if the victim is an administrator.\n\nThis affects applications that authenticate users through ZITADEL’s hosted **Login V2** UI.\n\nThe issue does **not** work without the victim: they have to open the email and complete the step it asks for. It does **not** disclose the victim’s password, and it does **not** bypass multi-factor authentication — a victim with a second factor has to pass it before the request is completed. The **password reset** email is the main vector, as completing it signs the victim in. The **email verification** and **invite** emails carried the same identifier, but completing them only finishes the attacker’s request if the victim is already fully signed in in the same browser. The **OTP-Email** link carried the identifier as well, but is only sent within a sign-in the user already started with their first factor.\n\n**Scope note:** Only the **Login V2** UI is affected; **Login V1** is not. The attack is limited to users of the instance the attacker’s application is registered on; it does not cross instances. Custom login UIs built on the session API finish sign-in requests themselves and are not changed by this patch; if they put a sign-in request into the links of the emails they send, they should apply the same rule, described in [Only continue a request from a mail link in the browser that requested the mail](https://zitadel.com/docs/guides/integrate/login-ui/oidc-standard).\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.23.1` (including RC versions)\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases.\n\nThe patched **Login V2** only continues a sign-in request from a link in an email in the browser that asked for that very email. A user who requests a password reset, email verification, invite or OTP-Email message and follows its link in the same browser within one hour is returned to their application as before. A link opened later or in any other browser completes its step and then continues without the sign-in request, to the default redirect of the instance, so an email triggered by somebody else can no longer complete their sign-in request. Users who enter the code from the email in the browser window where they started the sign-in are returned to their application as before.\n\nAs with any OpenID Connect provider, a user who opens a sign-in link prepared by somebody else and signs in on that page still completes that sign-in; this is not changed by the patch.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.2](https://github.com/zitadel/zitadel/releases/tag/v4.23.2)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version. There is no configuration that fully closes this gap on unpatched versions.\n\nPartial mitigation: restricting who can create organizations and applications on the instance limits who can mount the attack.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThanks to Lucas Dodgson from InfoGuard Labs ([@lucasdodgson](https://github.com/lucasdodgson)) for finding and reporting the vulnerability.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "zitadel",
+        "purl": "pkg:dhi/zitadel"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "4.0.0"
+            },
+            {
+              "fixed": "4.23.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "ZITADEL"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-96c5-qgp8-vc5r"
+    }
+  ]
+}
