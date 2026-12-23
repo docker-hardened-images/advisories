@@ -1,0 +1,491 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-2x3r-nwnv-5e7h-62xo",
+  "modified": "2026-12-23T11:13:36Z",
+  "published": "2026-12-23T11:13:36Z",
+  "upstream": [
+    "GHSA-2xh6-jqcg-mh5j"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nOn instances where the domain setting **Validate Organization Domains** is disabled — the default for new instances so far — an organization owner can add any domain name to their organization, and ZITADEL marks it as verified immediately, without a DNS or HTTP challenge. Adding a verified domain claims it: users in **other organizations** of the same instance whose username ends in `@<domain>` are renamed to a random temporary username, which frees their previous login name. The organization owner can then create users with exactly those login names in their own organization.\n\nThe flaw is the insecure default: without proof of ownership, an unverified claim to a domain is treated like a verified one, and the domain claim acts on users the caller has no rights over. It is reachable through every way an organization owner can add a domain: the Console, the **Organization API v2** (`POST /v2/organizations/{organization_id}/domains`) and the **Management API** (`POST /management/v1/orgs/me/domains`).\n\n### Impact\n\nAn attacker who is an organization owner (or holds `org.write`) in one organization of an instance where **Validate Organization Domains** is disabled can:\n\n- **Rename users of other organizations** whose username ends in `@<domain>` for a domain of the attacker’s choice, without any permission on those users or organizations.\n- **Take over their login names**: create users with the freed login names in the attacker’s own organization. Applications and users that identify accounts by login name, and users who type their usual login name, are then directed to the attacker’s account.\n- **Disrupt logins** of the renamed users, who can no longer sign in with their previous login name until an administrator restores it.\n\nThis affects every instance on which **Validate Organization Domains** is disabled, in the instance’s default domain settings or in the custom domain settings of an organization. Instances created with the default runtime configuration of the affected versions have it disabled. Anyone can become an organization owner through self-registration of an organization, which is enabled by default.\n\nThe issue does **not** expose credentials and does **not** grant access to the renamed users’ accounts: their passwords, passkeys, second factors, identity provider links and sessions stay with the renamed account. The real impact lies in integrity and availability of login names: a relying party or person that trusts a login name may reach the attacker’s account instead. Organizations that verified the domain themselves are protected, because a verified domain can belong to only one organization per instance. Organizations with **Add Organization Domain as suffix to loginnames** (`UserLoginMustBeDomain`) enabled are not affected, because their login names are already scoped to the organization. Organization owners cannot change their own domain settings, so an instance on which the setting is enabled is not reachable through this issue.\n\n**Scope note:** The flaw affects adding domains to organizations and the resulting domain claim. It is a cross-organization flaw within a single instance and does not cross instance boundaries. A related flaw in the same domain claim, where wildcard characters in a domain reach users of all organizations, is covered separately in [GHSA-g7q4-vwjg-vxcq](https://github.com/zitadel/zitadel/security/advisories/GHSA-g7q4-vwjg-vxcq).\n\n### Affected Versions\n\nSystems running one of the following versions are affected:\n\n* **4.x:** `4.0.0` through `4.22.1`\n\n### Patches\n\nThe vulnerability has been addressed in the latest releases. **Validate Organization Domains** is now enabled by default: on instances created with the default runtime configuration, a domain added by an organization owner stays unverified, and no users are renamed, until the owner proves control of the domain via DNS or HTTP challenge.\n\n**Existing instances keep their stored setting.** Upgrading alone does **not** change an instance on which the setting is disabled; administrators of such instances must enable it as described under Workarounds.\n\nTrusted instance-level automation that adds domains on behalf of customers (for example the service user of a B2B provider) can add a domain as verified without a challenge using the new `is_verified` flag on `POST /v2/organizations/{organization_id}/domains`, `POST /management/v1/orgs/me/domains` and `POST /admin/v1/orgs/_setup`. The flag requires the instance-level permission `org.domain.verify` (granted to `IAM_OWNER` and `IAM_ORG_MANAGER`), which organization owners do not hold.\n\n* **4.x**: Upgrade to $\\ge$ [4.23.0](https://github.com/zitadel/zitadel/releases/tag/v4.23.0)\n\n### Workarounds\n\nThe recommended solution is to upgrade to a patched version **and** to enable **Validate Organization Domains** on existing instances. Enabling it fully closes the gap, on patched and unpatched versions alike:\n\n- In the Console, go to **Default settings** → **Domain settings** and enable **Validate Organization Domains**. Through the API, read the current settings with `GET /admin/v1/policies/domain` and send **all** of them back with `PUT /admin/v1/policies/domain`, changing only `validateOrgDomains` to `true`. The update replaces all domain settings: a field left out is reset to `false`, which would, for example, turn off **Add Organization Domain as suffix to loginnames** and change the login names of all users.\n- Check organizations with custom domain settings as well, as they override the instance default: enable the setting there (Console: organization → **Domain settings**, or `GET` and `PUT /admin/v1/orgs/{org_id}/policies/domain`, again with all fields), or reset them to the instance default.\n\nThe cost: organization owners must prove control of every new domain via DNS or HTTP challenge before it is verified. Domains that are already verified stay verified. Disable the setting only if every organization owner of the instance is trusted.\n\n### Questions\n\nIf you have any questions or comments about this advisory, please email us at security@zitadel.com\n\n### Credits\n\nThanks to Lucas Dodgson from InfoGuard Labs ([@lucasdodgson](https://github.com/lucasdodgson)) for finding and reporting the vulnerability.\n\n### Investigation\n\n<details>\n<summary>To check whether the flaw was used against your instances and restore affected users, follow these instructions.</summary>\n\nOperators should check whether the flaw was used against their instances, also after enabling the setting or upgrading. Neither restores the login names of users that were already renamed, and accounts that were created under those login names afterwards, in any organization, stay in place.\n\n**Find domain claims.** Run the following read-only query against the ZITADEL database. It returns one row per domain claim that renamed users of another organization through a domain verified without a DNS or HTTP check, including users that have since been renamed again or deleted, together with the details needed to judge it. It leaves out removed instances, and claims by users who held an instance role allowing them to change any user (`IAM_OWNER`, `IAM_ORG_MANAGER`, `IAM_USER_MANAGER`) at the time, as they gained nothing from the claim; if you have mapped `user.write` to further instance roles, add them to the list. It goes through the instances one by one using existing indexes and stops after 60 seconds. To check a single instance, add `AND instance_id = '<instance_id>'` to the `WHERE` clause of `instances`.\n\n```sql\nBEGIN READ ONLY;\nSET LOCAL statement_timeout = '60s';\nSET LOCAL lock_timeout = '5s';\n\nWITH instances AS (\n    -- skip removed instances\n    SELECT instance_id\n    FROM eventstore.events2\n    WHERE aggregate_type = 'instance' AND event_type IN ('instance.added', 'instance.removed')\n    GROUP BY instance_id\n    HAVING NOT bool_or(event_type = 'instance.removed')\n), claims AS (\n    SELECT i.instance_id,\n           c.aggregate_id AS user_id, c.\"owner\" AS user_org_id, c.created_at AS claimed_at\n    FROM instances i\n    CROSS JOIN LATERAL (\n        SELECT e.aggregate_id, e.\"owner\", e.created_at\n        FROM eventstore.events2 e\n        WHERE e.instance_id = i.instance_id AND e.aggregate_type = 'user'\n          AND e.event_type = 'user.domain.claimed'\n    ) c\n), matched AS (\n    SELECT cl.instance_id, cl.user_org_id, cl.claimed_at,\n           v.aggregate_id AS claiming_org_id, v.payload->>'domain' AS domain, v.creator AS added_by,\n           u.id IS NULL AS user_deleted,\n           u.username LIKE '%@temporary.%' AS still_renamed\n    FROM claims cl\n    JOIN eventstore.events2 v\n      ON v.instance_id = cl.instance_id AND v.aggregate_type = 'org'\n     AND v.event_type = 'org.domain.verified'\n     AND v.created_at = cl.claimed_at\n     AND v.aggregate_id <> cl.user_org_id\n    LEFT JOIN projections.users14 u\n      ON u.instance_id = cl.instance_id AND u.id = cl.user_id\n    -- skip domains proven by a DNS or HTTP check\n    WHERE NOT EXISTS (\n        SELECT 1 FROM eventstore.events2 a\n        WHERE a.instance_id = v.instance_id AND a.aggregate_type = 'org'\n          AND a.aggregate_id = v.aggregate_id\n          AND a.event_type = 'org.domain.verification.added'\n          AND a.payload->>'domain' = v.payload->>'domain'\n          AND a.created_at < v.created_at)\n), grouped AS (\n    SELECT instance_id, claiming_org_id, domain, added_by, claimed_at,\n           count(*) AS renamed_users,\n           array_agg(DISTINCT user_org_id) AS renamed_user_org_ids,\n           count(*) FILTER (WHERE still_renamed) AS still_renamed,\n           count(*) FILTER (WHERE user_deleted) AS deleted\n    FROM matched\n    GROUP BY instance_id, claiming_org_id, domain, added_by, claimed_at\n), relevant AS (\n    -- skip claims by users who could change any username anyway:\n    -- an instance role with user.write at the time of the claim\n    SELECT g.* FROM grouped g\n    WHERE NOT coalesce((\n            SELECT m.event_type IN ('instance.member.added', 'instance.member.changed')\n               AND m.payload->'roles' ?| array['IAM_OWNER', 'IAM_ORG_MANAGER', 'IAM_USER_MANAGER']\n            FROM eventstore.events2 m\n            WHERE m.instance_id = g.instance_id AND m.aggregate_type = 'instance'\n              AND m.event_type IN ('instance.member.added', 'instance.member.changed',\n                                   'instance.member.removed', 'instance.member.cascade.removed')\n              AND m.payload->>'userId' = g.added_by AND m.created_at <= g.claimed_at\n            ORDER BY m.created_at DESC LIMIT 1), false)\n)\nSELECT r.*,\n       -- 1. who is the claiming organization?\n       (SELECT o.name FROM projections.orgs1 o\n        WHERE o.instance_id = r.instance_id AND o.id = r.claiming_org_id) AS claiming_org_name,\n       (SELECT count(*) FROM projections.users14 u\n        JOIN projections.users14_humans h ON h.instance_id = u.instance_id AND h.user_id = u.id\n        WHERE u.instance_id = r.instance_id AND u.resource_owner = r.claiming_org_id\n          AND u.creation_date < r.claimed_at\n          AND lower(split_part(h.email, '@', 2)) = lower(r.domain)) AS claiming_org_users_with_domain_email,\n       -- 2. how did the organization and the user who added the domain get there?\n       (SELECT e.created_at FROM eventstore.events2 e\n        WHERE e.instance_id = r.instance_id AND e.aggregate_type = 'org'\n          AND e.aggregate_id = r.claiming_org_id AND e.event_type = 'org.added') AS claiming_org_created_at,\n       EXISTS (SELECT 1 FROM eventstore.events2 s\n               WHERE s.instance_id = r.instance_id AND s.aggregate_type = 'user'\n                 AND s.aggregate_id = r.added_by\n                 AND s.event_type = 'user.human.selfregistered') AS added_by_self_registered,\n       -- 3. whose users were renamed?\n       (SELECT string_agg(coalesce(o.name, '(removed) ' || x.id), ', ')\n        FROM unnest(r.renamed_user_org_ids) AS x(id)\n        LEFT JOIN projections.orgs1 o ON o.instance_id = r.instance_id AND o.id = x.id) AS renamed_user_orgs,\n       -- 4. what happened next?\n       (SELECT count(*) FROM eventstore.events2 d\n        WHERE d.instance_id = r.instance_id AND d.aggregate_type = 'org'\n          AND d.event_type = 'org.domain.added' AND d.creator = r.added_by) AS domains_added_by_same_user,\n       (SELECT count(*) FROM eventstore.events2 d\n        WHERE d.instance_id = r.instance_id AND d.aggregate_type = 'org'\n          AND d.aggregate_id = r.claiming_org_id AND d.event_type = 'org.domain.removed'\n          AND d.payload->>'domain' = r.domain\n          AND d.created_at BETWEEN r.claimed_at AND r.claimed_at + interval '1 day') AS domain_removed_within_a_day,\n       (SELECT count(*) FROM eventstore.events2 e\n        WHERE e.instance_id = r.instance_id AND e.aggregate_type = 'user'\n          AND e.\"owner\" = r.claiming_org_id\n          AND e.event_type IN ('user.human.added', 'user.human.selfregistered', 'user.machine.added')\n          AND e.created_at > r.claimed_at) AS users_created_in_claiming_org_after\nFROM relevant r\nORDER BY r.claimed_at;\n\nCOMMIT;\n```\n\nA claim whose users are no longer renamed is not necessarily resolved: an account created under a freed login name stays in place.\n\n**Judge each claim.** The question for each row is whether the claiming organization should own the domain. Domains that an administrator deliberately added as verified (with `isVerified`, or `org.isDomainVerified` when setting up an organization) are legitimate. For the others, the columns point in one direction or the other:\n\n| Check | Points to legitimate use | Points to misuse |\n|---|---|---|\n| Who is the claiming organization? | `claiming_org_name` matches the domain; `claiming_org_users_with_domain_email` is above 0 | the name does not match; nobody in the organization used the domain before |\n| How did it get there? | `claiming_org_created_at` long before `claimed_at`; `added_by_self_registered` is `false` | organization created shortly before the claim; the user who added the domain registered themselves |\n| Whose users were renamed? | `renamed_user_orgs` belong to the same company as the domain | they belong to someone else, or to your own staff |\n| What happened next? | a single domain added, normal use afterwards | many `domains_added_by_same_user`; `domain_removed_within_a_day` above 0; new users in the claiming organization |\n\nA domain that was added and removed again within a day can also come from moving users between your own organizations; the third check tells the two apart. If the claiming organization has been removed, its name and users are gone and the first check stays empty; the other checks still apply. Treat a claim as misuse if you cannot confirm that the claiming organization should own the domain.\n\n**Restore.** For each misused domain:\n\n1. Remove the domain from the claiming organization (`DELETE /v2/organizations/{organization_id}/domains`). Removing it does not rename anyone back.\n2. Look up each renamed user’s previous username in the user’s history in the Console. Search the whole instance for accounts that now use it (`POST /v2/users` with a username query and `TEXT_QUERY_METHOD_EQUALS`), not only the claiming organization: once freed, the name could be taken in any organization. Review what such accounts were used for and delete them (`DELETE /v2/users/{userId}`).\n3. Restore each renamed user’s previous username (`PATCH /v2/users/{userId}` with `username`).\n4. Review the claiming organization’s audit log for other actions by the user who added the domain.\n\nContact security@zitadel.com for assistance.\n\n</details>\n\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:apk/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:apk/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4-license",
+        "purl": "pkg:apk/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zitadel-4",
+        "purl": "pkg:apk/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-r0",
+        "4.20.4-r0",
+        "4.20.5-r0",
+        "4.20.6-r0",
+        "4.20.7-r0",
+        "4.20.8-r0",
+        "4.21.0-r0",
+        "4.21.0-r1",
+        "4.21.0-r2",
+        "4.22.0-r0",
+        "4.22.0-r1",
+        "4.22.0-r2",
+        "4.22.1-r0",
+        "4.22.1-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-dev"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-dev",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-dev"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips-license",
+        "purl": "pkg:deb/dhi/zitadel-4-fips-license"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-fips",
+        "purl": "pkg:deb/dhi/zitadel-4-fips"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4-license",
+        "purl": "pkg:deb/dhi/zitadel-4-license"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zitadel-4",
+        "purl": "pkg:deb/dhi/zitadel-4"
+      },
+      "versions": [
+        "4.20.3-0",
+        "4.20.4-0",
+        "4.20.5-0",
+        "4.20.6-0",
+        "4.20.7-0",
+        "4.20.8-0",
+        "4.21.0-0",
+        "4.21.0-1",
+        "4.21.0-2",
+        "4.22.0-0",
+        "4.22.0-1",
+        "4.22.0-2",
+        "4.22.1-0",
+        "4.22.1-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-2x3r-nwnv-5e7h-62xo"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/zitadel/zitadel/security/advisories/GHSA-2xh6-jqcg-mh5j"
+    }
+  ]
+}
