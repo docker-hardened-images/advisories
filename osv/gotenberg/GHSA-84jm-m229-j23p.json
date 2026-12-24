@@ -1,0 +1,36 @@
+{
+  "modified": "2026-12-24T07:59:49Z",
+  "published": "2026-12-24T07:59:49Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-84jm-m229-j23p",
+  "details": "### Summary\n\nThe LibreOffice shipped in the Gotenberg images has a use-after-free in its XLSX import. A crafted spreadsheet sent to `POST /forms/libreoffice/convert` can crash LibreOffice, and code execution in the LibreOffice process, inside the container, has been reported. Working exploit files exist.\n\nLibreOffice fixed it in 26.8.4.1 ([commit 8fa0cef](https://github.com/LibreOffice/core/commit/8fa0ceff0c11b1969c4cfd6a9c878578a5ddb18a)). Gotenberg installs LibreOffice from Debian's trixie-backports, which doesn't have that version yet, so **no Gotenberg image has the fix so far**. We'll publish one, and update this advisory, once the package is available.\n\n### Impact\n\nDeployments that convert spreadsheets from untrusted sources with LibreOffice. The code affected dates from 2014, so every Gotenberg version that ships LibreOffice is concerned. We reproduced the crash on 9.16.0 (LibreOffice 26.8.3.1) and 8.40.0 (LibreOffice 26.8.2.2).\n\nThe `-chromium` image variants don't ship LibreOffice and are not affected.\n\n### Workarounds\n\n- Restart LibreOffice after each conversion, with `--libreoffice-restart-after=1` or `LIBREOFFICE_RESTART_AFTER=1` (the default is 10). The known exploit needs two conversions by the same LibreOffice process: the first reveals a memory address, the second uses it. We checked that the address changes before every conversion with this setting. It doesn't fix the flaw: a crafted file can still crash LibreOffice, which fails that conversion.\n- If you don't need LibreOffice, use a `-chromium` image variant, or disable its routes with `--libreoffice-disable-routes=true` or `LIBREOFFICE_DISABLE_ROUTES=true`.\n- Don't accept spreadsheets from untrusted sources until a fixed image is available. Checking the file extension isn't enough: LibreOffice looks at the content.\n- Restrict the network access of the container, so that code running in it can reach as little as possible.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "7.0.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v7"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-84jm-m229-j23p"
+    }
+  ]
+}
