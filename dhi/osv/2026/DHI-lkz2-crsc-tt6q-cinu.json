@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-lkz2-crsc-tt6q-cinu",
+  "modified": "2026-12-24T14:48:04Z",
+  "published": "2026-12-24T14:48:04Z",
+  "upstream": [
+    "GHSA-cgw2-vc9c-p4g9"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\r\n\r\nWith the OpenSSL network stream driver (`StreamDriver.Name=\"ossl\"`) and `StreamDriver.AuthMode=\"x509/name\"`, rsyslog compared wildcard `PermittedPeer` entries such as `*.example.net` not only with the certificate's host names but also with its complete subject text. A certificate from a trusted CA whose subject merely ends in the permitted domain in another field (for example an e-mail address, organizational unit or locality) was accepted although none of its names is permitted. `StreamDriver.PrioritizeSAN=\"on\"` did not prevent this. The GnuTLS driver is not affected; it had a related flaw that was fixed in GHSA-2j6x-gq6h-q426.\r\n\r\n### Impact\r\n\r\nA TLS peer that holds a certificate from a CA the rsyslog instance trusts, but whose name is not in the permitted-peer list, can be accepted as a permitted peer. On a TLS receiver (imtcp, imdtls) it can then send log records that are accepted as coming from an authorized sender, so forged entries end up in the logs. On a TLS sender (omfwd) a server with such a certificate would be accepted as the configured destination. Certificates from untrusted CAs are still rejected. Severity: Moderate.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** forged log records from a peer that the permitted-peer list should reject, or (sender side) logs delivered to a server that should be rejected.\r\n- **Checked and ruled out:** No memory corruption and no crash in the affected code (ASan build). Certificate chain validation is unchanged, so a certificate that does not chain to a trusted CA is still refused. No effect on fingerprint (`x509/fingerprint`) or `x509/certvalid` modes.\r\n- **Not checked:** The sender side (omfwd) was confirmed by code review only, not by a test run. wolfSSL builds of the OpenSSL driver were not tested.\r\n\r\n### Who is affected\r\n\r\n- **Default configuration:** not affected. No TLS listener or sender is configured by default, and the GnuTLS driver is the usual default TLS driver.\r\n- **Required for exposure:** the OpenSSL driver (`StreamDriver.Name=\"ossl\"` or `DefaultNetstreamDriver=\"ossl\"`), `StreamDriver.AuthMode=\"x509/name\"`, at least one `PermittedPeer` entry containing `*`, and a CA that issues certificates to parties who should not be permitted (for example user, device or e-mail certificates from a company CA).\r\n- **Settings that do NOT protect:** `StreamDriver.PrioritizeSAN=\"on\"` does not help: the subject text was compared before the subject alternative names. Requiring client certificates does not help: the attacker has a valid certificate from the trusted CA. Strict certificate validation does not help for the same reason.\r\n- **Not affected:** the GnuTLS (`gtls`) and mbed TLS drivers; permitted-peer entries without `*`; `x509/fingerprint`, `x509/certvalid` and `anon` modes.\r\n- **How to check:** `grep -rniE 'ossl|PermittedPeer|AuthMode' /etc/rsyslog.conf /etc/rsyslog.d/`. You are exposed only if the same input or action uses `ossl`, `x509/name` and a `PermittedPeer` value containing `*`.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **List exact peer names instead of wildcards.** Replace `*.example.net` with the explicit host names of the permitted peers.\r\n  *Why it works:* entries without `*` are compared exactly and never match a whole subject text.\r\n  *Limit:* none for this issue.\r\n  *Side effect:* every new peer must be added to the list.\r\n  *Checked:* tested by us.\r\n- **Use the GnuTLS driver.** Set `StreamDriver.Name=\"gtls\"` for the affected inputs and actions.\r\n  *Why it works:* the GnuTLS driver does not compare wildcard entries with the subject text.\r\n  *Limit:* requires the fix for GHSA-2j6x-gq6h-q426 (8.2612.0 or later).\r\n  *Side effect:* OpenSSL-only options (for example some cipher or CRL settings) have to be translated to their GnuTLS equivalents.\r\n  *Checked:* tested by us.\r\n- **Use a dedicated CA for syslog peers.** Trust only a CA that issues certificates to log peers.\r\n  *Why it works:* the attacker then cannot obtain a certificate from a trusted CA.\r\n  *Limit:* peers holding certificates from that CA can still pass a wildcard check with other subject fields.\r\n  *Side effect:* a separate CA has to be operated.\r\n  *Checked:* not tested.\r\n\r\n### Exploitation status\r\n\r\n- **Known exploited:** No.\r\n- **Publicly disclosed before the fix:** No.\r\n- **Found by:** internal audit, confirmed independently by a scanner and two external reports.\r\n\r\n### Detection\r\n\r\nNo reliable indicators. Accepted connections are not logged with the matched permitted-peer entry. With debug logging, the line `net_ossl_chkpeername: checking - peername '/...'` shows the subject text of each peer; a subject whose host names are outside the permitted list but that was \"permitted to talk\" indicates this issue.\r\n\r\n### Patches\r\n\r\nFixed in 8.2612.22 (daily stable). Versions up to and including 8.2612.21 are affected; the behaviour is present in every release we checked back to 8.1901.0.\r\n\r\nAfter the update, wildcard entries are matched only against the subject alternative names and the common name. Configurations whose wildcard entries matched only through other subject fields (for example `*.com` matching `DC=example.com`) will reject those peers; entries that list a complete subject exactly keep working.\r\n\r\n### References / Credits\r\n\r\n- Fix: https://github.com/rsyslog/rsyslog/pull/8311\r\n- Related: GHSA-2j6x-gq6h-q426 (same class in the GnuTLS driver)\r\n\r\nFound independently by:\r\n- Rainer Gerhards of Adiscon using Claude Code (Claude Mythos 5.2, reasoning effort high), first known report 2026-11-16\r\n- Anthropic (Claude OSS Scan, ANT-2026-PJCGIZ1C), first known report 2026-11-23\r\n- Tyler Graves (@NotACop38) using Hermes Agent (claude-opus-5-5), first known report 2026-12-19\r\n- carfeii using Claude Code (claude-opus-5-5), first known report 2026-12-21\r\n\r\nAnalysis: Rainer Gerhards of Adiscon.\r\n\r\n### Revision history\r\n\r\n- 2026-12-23: Initial publication.\r\n\r\n### Contact\r\n\r\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-lkz2-crsc-tt6q-cinu"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-cgw2-vc9c-p4g9"
+    }
+  ]
+}

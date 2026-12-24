@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-ciu2-tiez-wj4l-vkbt",
+  "modified": "2026-12-24T14:48:04Z",
+  "published": "2026-12-24T14:48:04Z",
+  "upstream": [
+    "GHSA-w4vm-9m2m-m27j"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nThe legacy directive `$AllowedSender TCP` restricts which hosts may send messages to rsyslog over TCP. The imtcp input enforces it, but the imptcp input never checked the list and did not say so. Hosts that the administrator excluded could connect to an imptcp listener and their messages were stored.\n\n### Impact\n\nA host that is not on the allowed-sender list can deliver log messages through an imptcp listener, for example forged entries. No authentication and no address spoofing is needed. The real address of the sender is still recorded. Severity: Moderate.\n\n### Worst case\n\n- **Maximum impact:** log messages from excluded hosts are accepted and processed like messages from permitted hosts.\n- **Checked and ruled out:** No memory corruption and no crash. The attacker cannot read or change stored logs and cannot hide the sender address.\n- **Not checked:** Nothing relevant.\n\n### Who is affected\n\n- **Default configuration:** not affected. Neither imptcp nor an allowed-sender list is configured by default.\n- **Required for exposure:** an imptcp TCP listener reachable by the attacker, and `$AllowedSender TCP` as the only restriction.\n- **Settings that do NOT protect:** `$AllowedSender TCP` itself does not help for imptcp. The `allowedSender` parameters of imtcp and imudp apply only to those inputs. RELP listeners (imrelp) do not evaluate `$AllowedSender TCP` either, and this update does not change that: restrict them with a firewall or with TLS and permitted peers.\n- **Not affected:** imtcp, imudp and imgssapi, which check their lists; imptcp listeners on Unix sockets, where the list has no meaning.\n- **How to check:** `grep -rnE 'AllowedSender|imptcp|InputPTCPServerRun' /etc/rsyslog.conf /etc/rsyslog.d/`: exposed if both an imptcp listener and `$AllowedSender TCP` are present.\n\n### Workarounds / mitigations\n\n- **Filter with a firewall.** Allow only the permitted hosts to reach the imptcp port.\n  *Why it works:* other hosts cannot connect.\n  *Limit:* none for this issue.\n  *Side effect:* the list has to be maintained in the firewall.\n  *Checked:* not tested.\n- **Use imtcp instead of imptcp.** Replace the listener by imtcp with its `allowedSender` parameter.\n  *Why it works:* imtcp checks each connection before it reads data.\n  *Limit:* none for this issue.\n  *Side effect:* imptcp-only options are not available.\n  *Checked:* tested by us.\n\n### Exploitation status\n\n- **Known exploited:** No.\n- **Publicly disclosed before the fix:** No.\n- **Found by:** scanner.\n\n### Detection\n\nMessages received through imptcp whose `fromhost-ip` is not on the allowed-sender list.\n\n### Patches\n\nFixed in 8.2612.23 (daily stable of 2026-12-23). The fix is https://github.com/rsyslog/rsyslog/pull/8322. All earlier versions that contain the component are affected. imptcp does not check the list in any release we looked at, back to 5.10.1.\n\nAfter the update, imptcp refuses TCP connections from hosts that are not on the `$AllowedSender TCP` list and logs the refusal. Check the list before the update: senders that are missing on it could deliver through imptcp until now and will be refused.\n\n### References / Credits\n\nFound by Anthropic (Claude OSS Scan, ANT-2026-97PIPRAJ), first known report 2026-11-23.\n\nAnalysis: Rainer Gerhards of Adiscon.\n\n### Revision history\n\n- 2026-12-23: Initial publication.\n\n### Contact\n\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-ciu2-tiez-wj4l-vkbt"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-w4vm-9m2m-m27j"
+    }
+  ]
+}

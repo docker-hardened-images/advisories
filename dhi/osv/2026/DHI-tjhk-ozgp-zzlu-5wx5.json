@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-tjhk-ozgp-zzlu-5wx5",
+  "modified": "2026-12-24T14:48:04Z",
+  "published": "2026-12-24T14:48:04Z",
+  "upstream": [
+    "GHSA-4r6j-94jf-j2j3"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nWhen rsyslog loads its configuration, it removes statements that have no effect, for example an action with `config.enabled=\"off\"`. If such a statement was the first one in a ruleset, a `call` to that ruleset could keep pointing to the removed statement. The next message that reached the `call` then used freed memory: rsyslogd crashed or silently lost the messages for that ruleset.\n\n### Impact\n\nWhere the configuration contains such a `call`, any sender whose message reaches it can stop rsyslogd with an ordinary message. This matters if the `call` is normally not reached, for example because it depends on a rarely used program name; otherwise the problem shows up with regular messages. Severity: Moderate.\n\n### Worst case\n\n- **Maximum impact:** rsyslogd terminates and logging stops until it is restarted; or messages for the affected ruleset are lost without an error.\n- **Checked and ruled out:** We found no way for a sender to control the content of the freed memory.\n- **Not checked:** Whether the freed memory could be used for code execution under special conditions; platforms other than Linux with glibc.\n\n### Who is affected\n\n- **Default configuration:** not affected. The default configuration contains no `call`.\n- **Required for exposure:** a `call` to a ruleset that has no queue of its own and whose first statement has no effect (disabled action, action whose module fails to load, a single `continue`, or an `if` that never does anything), if that ruleset is processed after its caller. For calls from the default ruleset this is always the case.\n- **Settings that do NOT protect:** `compatibility.defaults.secure` has no influence. TLS and allowed-sender lists only limit who can send. The configuration check `rsyslogd -N1` does not report the problem.\n- **Not affected:** `call_indirect`; called rulesets with their own queue; rulesets whose first statement is active.\n- **How to check:** search the configuration for `call` statements (`grep -rnE '^[[:space:]]*call ' /etc/rsyslog.conf /etc/rsyslog.d/`) and look at the first statement of each called ruleset.\n\n### Workarounds / mitigations\n\n- **Remove the inactive first statement.** Delete or comment out a disabled action or other statement without effect at the start of a called ruleset.\n  *Why it works:* nothing is removed at startup, so the `call` stays valid.\n  *Limit:* must be repeated when statements are disabled later.\n  *Side effect:* None known.\n  *Checked:* not tested.\n- **Give the called ruleset its own queue.** Set for example `queue.type=\"linkedList\"` on the ruleset.\n  *Why it works:* messages are then handed over through the queue and the stale reference is not used.\n  *Limit:* none for this issue.\n  *Side effect:* the ruleset runs asynchronously, so changes to the message are not visible to the caller.\n  *Checked:* not tested.\n\n### Exploitation status\n\n- **Known exploited:** No.\n- **Publicly disclosed before the fix:** No.\n- **Found by:** scanner.\n\n### Detection\n\nrsyslogd ends with SIGSEGV shortly after a message for a rarely used ruleset; or an output file of a called ruleset stays empty although matching messages arrive.\n\n### Patches\n\nFixed in 8.2612.23 (daily stable of 2026-12-23). The fix is https://github.com/rsyslog/rsyslog/pull/8323. The defect was introduced in 8.33.0; versions from 8.33.0 up to the fixed version are affected.\n\nAfter the update, a `call` always uses the current first statement of the ruleset.\n\n### References / Credits\n\nFound by Anthropic (Claude OSS Scan, ANT-2026-GLYKPJXO), first known report 2026-11-23.\n\nAnalysis: Rainer Gerhards of Adiscon.\n\n### Revision history\n\n- 2026-12-23: Initial publication.\n\n### Contact\n\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-tjhk-ozgp-zzlu-5wx5"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-4r6j-94jf-j2j3"
+    }
+  ]
+}
