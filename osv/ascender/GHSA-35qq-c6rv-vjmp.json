@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-23T16:33:07Z",
+  "published": "2026-12-23T16:33:07Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-35qq-c6rv-vjmp",
+  "details": "### Summary\n\nWhen a TCP peer sends an invalid octet count, the rsyslog TCP inputs reported one or two error messages for every malformed frame and kept the session open. A peer that repeats very short malformed frames keeps the input's worker threads busy with producing error messages, so messages from all other senders to that input are no longer processed. imtcp is affected in its default framing mode; imptcp and imhttp contain the same pattern.\n\n### Impact\n\nAny host that can open TCP connections to an affected listener can stop reception for all other senders of that input with little traffic. No authentication is needed on a plain TCP listener. While the attack runs, messages from other senders wait in the network buffers or are lost if the sender does not retry. Severity: Moderate.\n\n### Worst case\n\n- **Maximum impact:** the TCP input stops processing messages of all senders during the attack and for some time afterwards; the error messages also use log space and, depending on timing, memory.\n- **Checked and ruled out:** No crash and no memory corruption; the daemon keeps running and other inputs keep working. No disclosure or change of log data.\n- **Not checked:** Strong memory growth under other timing conditions was reported to us but did not occur in our tests. imgssapi uses the same code and was not tested.\n\n### Who is affected\n\n- **Default configuration:** not affected as long as no TCP input is configured. A plain imtcp listener with default parameters is affected.\n- **Required for exposure:** an imtcp or imptcp listener reachable by the attacker, or an imhttp input with `supportoctetcountedframing=\"on\"`.\n- **Settings that do NOT protect:** `internalmsg.ratelimit` does not help, because it is applied after the messages were produced. TLS without client authentication does not help, because any peer can connect.\n- **Not affected:** imudp, imuxsock, imrelp and imjournal.\n- **How to check:** `grep -rnE 'imtcp|imptcp|imhttp|InputTCPServerRun|InputPTCPServerRun' /etc/rsyslog.conf /etc/rsyslog.d/`: any active TCP input reachable from untrusted hosts is exposed.\n\n### Workarounds / mitigations\n\n- **Restrict who can connect.** Allow only known log senders with a firewall or, for imtcp, the `allowedSender` parameter.\n  *Why it works:* connections from other hosts are refused before any data is read.\n  *Limit:* a permitted sender can still trigger the problem.\n  *Side effect:* new senders must be added to the list.\n  *Checked:* not tested.\n- **Require client certificates (imtcp with TLS).** Use `StreamDriver.AuthMode=\"x509/name\"` with a permitted-peer list.\n  *Why it works:* peers are checked before log data is processed.\n  *Limit:* a permitted peer can still trigger the problem.\n  *Side effect:* every sender needs a certificate.\n  *Checked:* not tested.\n\n### Exploitation status\n\n- **Known exploited:** No.\n- **Publicly disclosed before the fix:** No.\n- **Found by:** scanner.\n\n### Detection\n\nLarge numbers of `Framing Error in received TCP message` entries from the same peer in rsyslog's own messages.\n\n### Patches\n\nFixed in 8.2612.23 (daily stable of 2026-12-23). The fix is https://github.com/rsyslog/rsyslog/pull/8320. All earlier versions that contain the component are affected. The same reporting code is present in imtcp in every release we checked back to 8.24.0 and in imptcp back to 5.10.1.\n\nAfter the update, rsyslog reports octet-count framing errors once per session (imhttp: once per request). Parsing is unchanged.\n\n### References / Credits\n\nFound by Anthropic (Claude OSS Scan, ANT-2026-IE35H6GH), first known report 2026-11-23.\n\nAnalysis: Rainer Gerhards of Adiscon.\n\n### Revision history\n\n- 2026-12-23: Initial publication.\n\n### Contact\n\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.23"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.23"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-35qq-c6rv-vjmp"
+    }
+  ]
+}

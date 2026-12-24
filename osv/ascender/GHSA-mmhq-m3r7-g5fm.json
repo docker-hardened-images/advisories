@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-23T16:33:09Z",
+  "published": "2026-12-23T16:33:09Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mmhq-m3r7-g5fm",
+  "details": "### Summary\n\nrsyslog did not limit the number of digits in the fractional seconds of a received timestamp. With several hundred digits, an internal counter overflowed and one character chosen by the sender, for example a line feed or a quote, was written into the formatted timestamp. With the MongoDB output ommongodb in its default mode, a smaller number of digits caused a division by zero that ends rsyslogd.\n\n### Impact\n\nAnyone who can send syslog messages to rsyslog can split a log record into two lines or break a JSON record with a single message, although rsyslog normally escapes control characters in received messages. If ommongodb is used without a template, a single message stops rsyslogd, so logging stops until the service is restarted. Severity: Moderate.\n\n### Worst case\n\n- **Maximum impact:** rsyslogd terminates (only with ommongodb in default mode); otherwise one unescaped character per message in the timestamp field, which can confuse programs that read the logs line by line or as JSON.\n- **Checked and ruled out:** Only one character per timestamp can be chosen and it is followed by digits, so a complete forged record cannot be written this way in a file. No access outside a buffer was seen in the timestamp code with AddressSanitizer and UndefinedBehaviorSanitizer builds.\n- **Not checked:** How other programs that receive forwarded logs handle the injected character. The MongoDB crash was tested with a protocol stand-in, not with a real MongoDB server.\n\n### Who is affected\n\n- **Default configuration:** not affected by remote senders, because no network input is configured by default. Once a network input with the default parsers is enabled, the default file format (`RSYSLOG_FileFormat`) is affected.\n- **Required for exposure:** an input that accepts messages from the attacker, and an output that writes the sender's timestamp with fractional seconds (for example `RSYSLOG_FileFormat`, `RSYSLOG_ForwardFormat`, or `date-rfc3339` in a template). For the crash: ommongodb without a template.\n- **Settings that do NOT protect:** `parser.escapeControlCharactersOnReceive=\"on\"` (the default) does not help, because the character is created later, when the timestamp is formatted. TLS only limits who can send.\n- **Not affected:** templates that use only the time of reception (`timegenerated`) or timestamps without fractional seconds, such as `RSYSLOG_TraditionalFileFormat`.\n- **How to check:** `grep -rnE 'ommongodb|imtcp|imudp|imptcp|imrelp' /etc/rsyslog.conf /etc/rsyslog.d/`: an input reachable from untrusted hosts is exposed to the character injection; an additional ommongodb action without `template=` is exposed to the crash.\n\n### Workarounds / mitigations\n\n- **Use the time of reception.** Use `timegenerated` instead of `timereported`/`timestamp` in templates, or `RSYSLOG_TraditionalFileFormat`.\n  *Why it works:* the sender does not control this value or its precision.\n  *Limit:* does not prevent the ommongodb crash.\n  *Side effect:* the sender's own time stamp or its precision is lost.\n  *Checked:* not tested.\n- **Give ommongodb an explicit template.** Set `template=` on the ommongodb action.\n  *Why it works:* the defective conversion runs only in the default mode.\n  *Limit:* does not prevent the character injection in other outputs.\n  *Side effect:* the document layout must be defined in the template.\n  *Checked:* not tested.\n\n### Exploitation status\n\n- **Known exploited:** No.\n- **Publicly disclosed before the fix:** No.\n- **Found by:** scanner.\n\n### Detection\n\nLog lines that break off directly after `HH:MM:SS.` in the timestamp. With ommongodb: rsyslogd ends with SIGFPE (floating point exception), visible in the systemd journal.\n\n### Patches\n\nFixed in 8.2612.23 (daily stable of 2026-12-23). The fix is https://github.com/rsyslog/rsyslog/pull/8321. All earlier versions that contain the component are affected. The defective formatting code is present in every release we checked back to 5.10.1, the ommongodb part back to 6.6.0.\n\nAfter the update, at most nine fractional digits are evaluated and further digits are dropped. Timestamps with more digits that were rejected before are now accepted. In addition, UTC output of short fractions is corrected (`.5` is written as `.500000`, before as `.000005`).\n\n### References / Credits\n\nFound by Anthropic (Claude OSS Scan, ANT-2026-VXWB8O8O), first known report 2026-11-23.\n\nAnalysis: Rainer Gerhards of Adiscon.\n\n### Revision history\n\n- 2026-12-23: Initial publication.\n\n### Contact\n\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.23"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "8.2612.23"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "other",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-mmhq-m3r7-g5fm"
+    }
+  ]
+}
