@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T02:40:48Z",
+  "published": "2026-12-10T02:40:48Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-rc2x-h3c8-2732",
+  "details": "## Summary\n\nPortainer Business Edition decides whether a user's role permits an operation on an environment by working out which operation a request is for and checking that the role holds the matching permission. For Docker, agent, Kubernetes and Portainer API requests that decision was made from the URL as the caller wrote it, rather than from the path the request is routed and forwarded on. Two forms of the URL led to the wrong operation being checked: a query-string value shaped like another route, and a percent-encoded character inside a path segment. In both cases the check resolved to a permission the caller's role holds, and the request was carried out. Any authenticated non-administrator who has access to an environment can exploit this.\n\nFor the query-string form, the operation lookup matched route patterns anywhere in the URL, including the query string, so a value in the query could select a baseline permission that every role holds. This reached handlers that perform their own per-operation check, such as environment settings, stack deployment and websocket attach, from roles that should be refused (including Read-only, Helpdesk and Namespace Operator). For the percent-encoded form, an encoded action such as the `pull` in a plugin request matched no known operation and resolved to an undefined one; the Standard User role holds the undefined-operation permission by default, so the check passed, and the Docker daemon, which decodes the path, then ran the operation. The agent proxy behaved the same way.\n\nEnvironment-level access still applies: users with no access to the environment are not affected. The flaw affects Business Edition only; Community Edition has no per-operation role check.\n\n## Severity\n\n**High**\n\nExploitation is a single authenticated network request with no user interaction and no special timing (low attack complexity). The attacker must hold an ordinary account with access to one environment and no administrator rights (low privileges required). On the vulnerable system the impact is total: operations that Portainer documents as denied to the role, such as image export, image deletion and plugin installation, and, through the capabilities below, changes to the environment security settings and deployment of privileged workloads, which lead to root on the container host. Impact on subsequent systems is not scored; what lies beyond the managed host depends on the operator's own host and network configuration. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that a role should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding which users hold access to which environments and with which roles.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). This advisory affects Business Edition only, which is the edition intended for any deployment where security posture matters; see the Portainer release lifecycle for supported release lines.\n\n## Affected Versions\n\nPer-operation role checks have been decided from the caller's URL since the earliest Business Edition release we assessed, and both forms of the flaw are present in every release from that point until the fixes below.\n\nOnly Portainer Business Edition is affected; Portainer Community Edition does not contain the vulnerable code. This advisory is published here because Business Edition advisories are issued through this repository.\n\n| Branch                              | First vulnerable | Fixed in                                   |\n|-------------------------------------|------------------|--------------------------------------------|\n| 3.0.x–3.1.x (STS)                   | 3.0.0            | **3.2.0**                                  |\n| 2.45.x (LTS)                        | 2.45.0           | **2.45.5**                                 |\n| 2.40.x–2.44.x (STS)                 | 2.40.0           | none, end of life                          |\n| 2.39.x (LTS)                        | 2.39.0           | none, end of life (2.39.9 is affected)     |\n| 2.21.x–2.38.x (LTS and STS lines)   | 2.21.4           | none, end of life                          |\n\nVersions before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot upgrade immediately can reduce exposure by:\n\n- **Limiting environment access to administrators.** Removing non-administrator users and teams from Docker, Podman and Kubernetes environments removes the ability to reach the affected checks. This disables self-service use of those environments and is the only workaround that fully removes the exposure.\n- **Restricting who can reach Portainer.** Place the Portainer API behind a VPN or an authenticating gateway. This narrows who can attempt the request but does not stop a user who already holds environment access.\n- **Filtering at a reverse proxy.** Refuse API requests whose path contains percent-encoded characters, and requests whose query string contains a route-like value. This can reject legitimate requests that use encoded characters (for example in resource names), so test it first.\n- **Auditing activity.** Review environments for containers with privileged mode or host bind mounts, plugins installed or enabled outside the administrator workflow, changes to environment security settings, and stacks deployed by users who should not hold that permission.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer 2.45.5 and 3.2.0 decide the required permission from the request path only, in the decoded form that the request is routed and forwarded on. The query string no longer takes part in the decision, and the route patterns are anchored to the start of the path so that a route-like value elsewhere in the URL cannot select an operation. Handlers that check a specific permission now name it directly instead of deriving it from the URL. The fix is in the Portainer server only: nothing needs to change on the Portainer Agent, the Edge Agent or the container host.\n\nAfter upgrading, requests that previously passed because they carried one of these forms are refused for roles that do not hold the real permission. Operators may notice this for scripts or integrations that were relying on the old behaviour with a lower-privileged role.\n\n## Impact\n\n- **Bypass of role-based access control on environments.** A non-administrator can run operations that their role denies, in particular those the Standard User role is documented as denied (image export, image push and image delete) and plugin installation, and can reach handlers for environment settings, stack deployment and websocket attach from roles that should be refused.\n- **Bypass of the environment security settings.** Changing the settings that restrict privileged mode, bind mounts and host namespaces for non-administrators is itself an operation that the affected roles are denied.\n- **Host compromise.** A user who can install a plugin, or deploy a privileged container with the host filesystem mounted, obtains root on the container host.\n- **Cross-user access.** The operations that become reachable act on workloads and resources owned by other users and by administrators.\n\n## Credit\n\nReported by **arbor-s**, who found that a percent-encoded character in a Docker proxy request skips the per-operation role check, showed that it reaches the Docker daemon, and confirmed that the environment-level access check still applies. The query-string form was found by Portainer's own security review.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-rc2x-h3c8-2732"
+    }
+  ]
+}

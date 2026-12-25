@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:37:38Z",
+  "published": "2026-12-10T01:37:38Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-qwcw-rpc8-pv89",
+  "details": "## Summary\nPortainer lets administrators register Git sources and share them with users or teams, or mark them Public. The endpoint that lists the workflows (stacks) deployed from a source checks only that the caller may read the source. It then returns every stack that references the source, without checking whether the caller has access to the environment, Docker resource or Kubernetes namespace each stack belongs to. Any authenticated user who can read a shared or Public Git source can therefore list GitOps stacks on environments they have no rights to.\n\nFor each stack the response includes the target environment ID, the Kubernetes namespace, the Git repository URL, reference name, configuration file path and the Git username. Stored Git passwords are redacted and are not returned.\n\nIn Portainer Business Edition the same endpoint also returns Edge stacks with no access filtering at all: Edge stack names, the environments in their Edge groups and the per-environment deployment status. This extends the disclosure from individual stacks to the Edge fleet inventory.\n\n## Severity\n**Medium**\n\nExploitation needs only a network request with no special conditions, so attack complexity is low and no user interaction is required. The attacker must be authenticated and must be able to read a Git source, which is a low privilege level. The impact is limited to confidentiality of the vulnerable system: metadata about stacks and environments the user should not see, usable as reconnaissance. Credentials are redacted, nothing can be modified, and the endpoint does not reach any system beyond Portainer, so there is no integrity, availability or subsequent-system impact. See Responsibility and intended use below for how responsibility is split.\n\n## Responsibility and intended use\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure, for example not leaving an instance reachable from untrusted networks, and for deciding which users can read a shared Git source.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\nThe endpoint was introduced in 2.44.0 and has been affected since. Releases before 2.44.0 do not contain it.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition releases only.\n\n| Branch       | First vulnerable | Fixed in                                  |\n|--------------|------------------|-------------------------------------------|\n| 2.45.x (LTS) | 2.45.0           | **2.45.5**                                |\n| 2.44.x (STS) | 2.44.0           | none, end of life                         |\n| 3.0.x (STS)  | 3.0.0            | none, end of life                         |\n\nPortainer 3.1.0 and later are not affected.\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nRelease lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit who can read Git sources.** Remove Public status and user or team shares from Git sources that back stacks on environments other users must not learn about. Users who lose read access to a source lose access to this listing, at the cost of no longer being able to use that source themselves.\n- **Review shared sources.** Check which Git sources are Public or shared, and treat the repository URLs, paths and Git usernames of the stacks that use them as visible to every user who can read the source.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\nThe endpoint now filters the stacks it returns through the same access checks as the general workflow listing: environment access, Docker resource access and Kubernetes namespace access. In Business Edition, Edge stacks are returned only to administrators and Edge administrators. Nothing outside the server must change.\n\nUsers who are not administrators will see fewer stacks in a source's workflow list after upgrading: only those on environments, resources and namespaces they can access.\n\n## Impact\n- **Stack inventory disclosure.** A user learns which environments and Kubernetes namespaces run GitOps stacks from a shared source, and the stack names and IDs, for environments they cannot otherwise see.\n- **Repository details.** The Git repository URL, reference, configuration file path and Git username behind those stacks are exposed. Passwords are redacted.\n- **Edge fleet inventory (Business Edition).** Edge stack names, the environments in their Edge groups and per-environment deployment status are exposed to any user who can read the source.\n- **Reconnaissance value.** The disclosed environment layout and repository locations help target further attacks, but the issue does not by itself grant access to those environments or repositories.\n\n## Credit\nReported by **manus-use**, who identified that the source workflow listing omits the per-stack access filter.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.44.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-qwcw-rpc8-pv89"
+    }
+  ]
+}

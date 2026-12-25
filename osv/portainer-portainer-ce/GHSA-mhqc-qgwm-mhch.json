@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-17T17:32:00Z",
+  "published": "2026-12-17T17:32:00Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mhqc-qgwm-mhch",
+  "details": "## Summary\r\n\r\nPortainer's Docker API proxy restricts every Docker \"prune\" operation to administrators: container, volume, image and build prune each have an explicit administrator-only check. Network prune did not. A `POST /networks/prune` request was handled as an operation on a single network whose identifier is the word `prune`, and was authorized through the normal per-network ownership check.\r\n\r\nDocker resolves network references by name as well as by id. A non-administrator who can create networks could therefore create a network named `prune`, which they own, and then send the prune request. The ownership check passed against their own network, the request was forwarded to the Docker daemon, and the daemon removed every unused network on the environment, including networks that belong to other users. Networks that are in use, and running containers, are not affected, and no data is read or changed.\r\n\r\nThe weakness is in the Community Edition Docker proxy. In Business Edition the same request is refused before it reaches the proxy, because network prune requires an authorization that only Environment administrators hold.\r\n\r\n## Severity\r\n\r\n**Medium**\r\n\r\nThe attack works over the network with no special conditions and no user interaction. It needs a standard account with access to the Docker environment (privileges required: low), because the attacker must be able to create a network. Confidentiality and integrity are not affected, and the subsequent system is not affected. The impact is limited availability loss: unused networks that other users created in advance, for example for stacks that are currently stopped, are deleted. In-use networks are untouched. See Responsibility and intended use below for how responsibility for this issue is split.\r\n\r\n## Responsibility and intended use\r\n\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure, including who can reach the Portainer instance and who is given access to Docker environments.\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle).\r\n\r\n## Affected Versions\r\n\r\nOnly Portainer Community Edition is affected; Portainer Business Edition requires an administrator-level authorization for network prune before the request reaches the Docker proxy. The proxy code was the same in every release line listed below.\r\n\r\n| Branch                             | First vulnerable | Fixed in                |\r\n|------------------------------------|------------------|-------------------------|\r\n| 2.45.x (LTS)                       | 2.45.0           | **2.45.6**              |\r\n| 2.39.x (LTS)                       | 2.39.0           | none, end of life       |\r\n| 2.21.x–2.38.x, 2.40.x–2.44.x       | 2.21.4           | none, end of life       |\r\n\r\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\nVersions before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot upgrade immediately can reduce exposure by:\r\n\r\n- **Limiting who can use Docker environments.** Only users with access to an environment can create the network that this issue depends on.\r\n- **Watching for a network named `prune`.** A network with that name owned by a non-administrator is a sign of this issue being used.\r\n- **Moving to Business Edition** where security posture matters, which is not affected.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\n\r\nPortainer now requires administrator rights for `POST /networks/prune` and returns a 403 response to anyone else, in the same way as the other four prune operations. The check runs before any network identifier is looked up, so creating a network named `prune` no longer has any effect. Administrators are unaffected, and no configuration change is needed.\r\n\r\n## Impact\r\n\r\n- **Other users' unused networks are deleted.** A standard user can remove every unused network on an environment, including networks other users created in advance.\r\n- **Limited scope.** Networks in use by running containers are not removed, and no data is read or changed.\r\n\r\n## Credit\r\n\r\n**stilwel** first reported that network prune was authorized as an operation on a network named `prune`. **NixAudits** independently reported the same issue.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-mhqc-qgwm-mhch"
+    }
+  ]
+}

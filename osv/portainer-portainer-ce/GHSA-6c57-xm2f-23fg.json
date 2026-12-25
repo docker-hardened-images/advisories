@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-15T00:49:25Z",
+  "published": "2026-11-19T03:31:56Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6c57-xm2f-23fg",
+  "details": "## Summary\n\nPortainer exposes interactive container streams over a WebSocket API: `GET /api/websocket/attach` attaches to a running container's stdin, stdout and stderr, and `GET /api/websocket/exec` starts an `exec` session inside a container. Both handlers checked authorisation only at the **environment level**: they confirmed that the caller could operate on the environment, then hijacked a raw connection straight to the Docker daemon. They never applied the **per-container** resource-control (ownership) check that the equivalent Docker HTTP proxy routes enforce. Any authenticated user with the lowest-privilege **Standard user** role and access to an environment could therefore get an interactive root session in any container in that environment, including containers owned by other users or teams and protected by resource controls.\n\nOn the attach path, the target container is named by an ID that was validated only as a hexadecimal string with no minimum length. Docker resolves ID prefixes, so a caller who did not already know a container ID could find one by trying short prefixes. On the exec path, the caller supplies an exec ID belonging to an exec object another user created. It was likewise validated only for its shape, and the parent container behind it was never consulted. Container IDs and exec IDs both leak through event, task and network-inspect responses that are not filtered by resource control.\n\nThe same gap was present on the agent and Edge WebSocket proxies, which forward the hijacked connection under the same environment-only check.\n\nBecause Portainer is a multi-tenant control plane, this removed the boundary between tenants sharing an environment: environment access was silently equivalent to full container access.\n\n## Severity\n\n**Medium**\n\nThe attack is carried out over the network with low complexity and no special preconditions, and needs no interaction from an administrator or victim. The only privilege needed is the Standard user role with access to a shared environment. The impact on Portainer itself is limited: Portainer's own data and configuration are not exposed or modified. The impact falls on the workloads Portainer manages, which are subsequent systems. The caller gets a fully interactive root session inside a container that Portainer did not authorise them to touch, so they can read that workload's data, write to it through the same stream, and disrupt the running process. Escalation beyond that container depends on how the target container was deployed: a privileged container, or one that mounts the Docker socket, gives root inside it control of the host and its other containers. That access is what Docker grants such a container, and Portainer does not restrict it. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. Container resource controls are a Portainer control, so their bypass is on Portainer's side of that line. In our application of that model, the operator is responsible for network exposure and for how workloads are deployed. Giving a container privileged mode or the Docker socket hands host-level access to anyone who gets a shell in it, whatever route they use.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe WebSocket attach and exec handlers have lacked the per-container check since they were introduced, so every release up to the fixed versions is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n| Branch              | First vulnerable | Fixed in                                   |\n|---------------------|------------------|--------------------------------------------|\n| 3.0.x (STS)         | 3.0.0            | none, end of life (upgrade to 3.1.0)       |\n| 2.45.x (LTS)        | 2.45.0           | **2.45.4**                                 |\n| 2.40.x–2.44.x (STS) | all prior        | none, end of life (upgrade to 2.45.4)      |\n| 2.39.x (LTS)        | 2.39.0           | **2.39.9** (end of life; final release)    |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.39.0 were not assessed. Release lines marked end of life will not receive a fix; users on those lines, including 2.39.x, should upgrade to the latest 2.45 patch release or to a current 3.x release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Treating environment access as full container access.** Grant access to an environment only to users you would trust with every container in it; on affected versions the WebSocket attach and exec paths ignore per-container ownership.\n- **Separating untrusted tenants into distinct environments.** Do not put mutually untrusting users or teams in one environment. Give them separate environments, so there are no other tenants' containers to reach.\n- **Auditing attach and exec activity.** Review access logs for WebSocket attach and exec requests whose container or exec IDs the caller should not own, and for requests carrying short or prefix container IDs.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nBoth WebSocket handlers now apply the same resource-control check as the Docker proxy, and refuse the request with `403` before the WebSocket upgrade or the hand-off to the agent or Edge proxy. On the attach path, Portainer resolves a short container ID to the full ID, checks the container's direct and inherited (service and stack) resource controls, and attaches to the full ID it checked, so a short prefix cannot select a different container. On the exec path, Portainer first looks up the exec object's parent container, then applies the same check to it. The fix takes the same form on every patched release, and nothing outside the Portainer server needs to change.\n\nAdministrators and environment administrators keep their existing access. Containers with no resource control are reachable by administrators only, as on the Docker proxy routes. Scripts that attached to or exec'd into containers the calling user cannot see through Portainer will now get `403`.\n\n## Impact\n\n- **Cross-tenant container takeover.** An interactive root session inside any container in the environment, whichever user or team owns it, defeating the resource-control isolation between tenants.\n- **Exposure of other tenants' secrets and data.** The target workload's environment variables, mounted files, credentials and running processes can be read and modified through the session.\n- **Host and full-environment compromise.** Where the target container is privileged or mounts `/var/run/docker.sock`, the session escalates to control of the Docker host and every container on it.\n- **Target discovery without prior knowledge.** Unfiltered event, task and network-inspect responses disclose container and exec IDs to any user with environment access, and the attach path accepts container-ID prefixes, so the caller does not need to be told what to attach to.\n- **Broad reachability.** The same gap was exploitable over the agent and Edge WebSocket proxies, extending the attack to remote and Edge-managed environments.\n\n## Credit\n\n**TA-MU-TA** and **Shahid-BugB** first reported the attach bypass on the same day, and TA-MU-TA showed the chain onward to the host through a mounted Docker socket. **KutalVolkan** extended it to the exec path and the agent and Edge WebSocket proxies; **C-h4ck-0** showed that the Docker events stream discloses the IDs needed to reach both sinks; and **zenniskayy2k4** added network inspect as a further source of container IDs and showed container-ID prefix enumeration. We also thank **whyiug**, **pavanchow**, **tsug0d**, **d3do-23**, **danieltk76**, **k4z01**, **rotemkama**, **xclow3n**, **tao0845**, **SRTSubmersionAI**, **huynvi**, **manus-pi**, Zachariah Mithani (AploSec) and **iaohkut-from-NightWolf-Team** for independent reports.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-6c57-xm2f-23fg"
+    }
+  ]
+}

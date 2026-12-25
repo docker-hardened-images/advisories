@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-25T04:00:15Z",
+  "published": "2026-11-19T03:34:14Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-2fmf-33r2-5vqg",
+  "details": "## Summary\n\nPortainer proxies Docker API requests and enforces per-object resource control on them. The Docker network connect and disconnect operations (`POST /networks/{id}/connect` and `POST /networks/{id}/disconnect`) act on two objects: the network named in the URL and the container named in the `Container` field of the JSON body. Portainer authorized only the network, and never put the container through a container resource-control check.\n\nA closely related defect affected the same routes. Docker accepts network names that contain a `/`. Portainer's route matching did not recognise such a network id, so the request fell through to a default handler that authorized only the last path segment of the URL, a value the caller could choose, while the Docker daemon acted on the real network. This skipped the network checks for connect, disconnect, inspect and delete, and also skipped the container check described above.\n\nAny authenticated Standard user can trigger both. Creating a network gives its creator a private resource control on it, so the only precondition is a network the user created. No administrator action is needed.\n\n## Severity\n\n**Medium**\n\nThe attack is network-reachable through the Portainer API with low complexity, needs no special attack requirement beyond a network the attacker creates themselves, requires a low-privileged authenticated account, and needs no user interaction. Impact on Portainer itself is limited: an attacker can inspect or delete another user's network and change its membership, but Portainer stays available. The larger effect lands on the managed Docker workloads (the subsequent system), where confidentiality, integrity and availability impact are low. An attacker can place a container they are not allowed to see on a network they control and observe traffic on it, but what that exposes depends on the authentication and encryption of the services involved, which Portainer does not control. Network membership changes, and a disconnected container loses connectivity. This is not host code execution.\n\n## Affected Versions\n\nThe container identifier in the request body has never been checked on these routes, so every supported release before the fixed versions is affected, as is the Business Edition 3.0.x line. The slash-in-network-id fall-through is older than the container check and was present in the same releases.\n\nPortainer Community Edition and Portainer Business Edition share the Docker proxy code; the table applies to both editions. Portainer 3.x is a Business Edition release line.\n\nFixes are included in the following releases:\n\n| Branch       | First vulnerable | Fixed in   |\n|--------------|------------------|------------|\n| 2.39.x (LTS) | 2.39.0           | **2.39.9** |\n| 2.45.x (LTS) | 2.40.0           | **2.45.4** |\n| 3.0.x        | 3.0.0            | **3.1.0**  |\n\nPortainer 3.0.x does not receive a dedicated patch release and reaches end of life on 2026-11-19; 3.0.x users should upgrade to 3.1.0. Portainer 2.40.x to 2.44.x do not receive dedicated patch releases; users on those lines should upgrade to a patched LTS release. Portainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported LTS branch.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit Standard user access to Docker environments.** The issue requires an authenticated non-administrator with access to the environment. Remove access for users who do not need it.\n- **Audit network membership.** Review which containers are attached to which user-created networks, and look for unexpected connect or disconnect activity in the Docker daemon events and the Portainer activity log.\n- **Treat networks as shared among users of an environment until patched.** Do not rely on per-user network or container separation between mutually untrusted Standard users.\n\nNone of these replace the fix.\n\n## Affected Code\n\nThe network handler in the Docker proxy (`proxyNetworkRequest`, in `api/http/proxy/factory/docker/transport.go`) matched connect and disconnect with single-segment patterns and authorized the network id taken from the URL only:\n\n```go\n// transport.go — proxyNetworkRequest\ncase request.Method == http.MethodPost \u0026\u0026 match(requestPath, \"/networks/*/connect\"),\n    request.Method == http.MethodPost \u0026\u0026 match(requestPath, \"/networks/*/disconnect\"):\n    networkID := path.Base(path.Dir(requestPath))\n    return transport.restrictedResourceOperation(request, networkID, networkID, portainer.NetworkResourceControl, false)\n// anything else: networkID := path.Base(requestPath)\n```\n\nThe fix has two parts. For connect and disconnect, a non-administrator request now has its `Container` body field resolved (by name, id or id prefix) and checked against container resource control, including access inherited from a service or stack, before the existing network check runs. The Docker proxy now takes the resource id as everything between the resource prefix and the verb, rather than a single path segment, for networks, containers, volumes, configs and secrets, so an id containing `/` is authorized as the object the daemon will act on.\n\nThe same fix is present in both editions on all supported branches.\n\n## Impact\n\n- **Attach another user's container to a controlled network.** An attacker can put a container they cannot inspect onto a network they control and observe traffic reachable from that network.\n- **Disconnect another user's container.** Removing a container from its network breaks its connectivity.\n- **Reach and remove other users' networks.** With a slash-containing network id, a Standard user could inspect, connect to, or delete a network owned by another user.\n\n## Timeline\n\n- 2026-08-26: Reported via GitHub Security Advisory by **Alpastx**.\n- 2026-10-27: Duplicate report received via GitHub Security Advisory by **iaohkut-from-NightWolf-Team**; merged into this advisory with credit.\n- 2026-10-29: Container check fix merged to `develop`.\n- 2026-11-03: Container check fix merged to `release/2.45`.\n- 2026-11-09: Container check fix merged to `release/2.39`.\n- 2026-11-10: Related slash-in-network-id bypass identified during verification.\n- 2026-11-16: Duplicate report received via GitHub Security Advisory by **wirsbf**; merged into this advisory with credit.\n- 2026-11-16: Resource-id fix merged to `develop`, `release/2.45` and `release/2.39`.\n- 2026-11-19: 2.39.9, 2.45.4 and 3.1.0 released with fix.\n- 2026-11-19: Advisory published.\n\n## Credit\n\n- **Alpastx** — reported that the container identifier in connect and disconnect requests was not authorized.\n- **iaohkut-from-NightWolf-Team** — independently reported the same connect issue.\n- **wirsbf** — independently reported the same id-parsing gap on the Swarm secret update route.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-2fmf-33r2-5vqg"
+    }
+  ]
+}

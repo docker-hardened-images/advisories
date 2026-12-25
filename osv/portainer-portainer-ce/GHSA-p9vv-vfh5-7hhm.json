@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:36:59Z",
+  "published": "2026-12-10T01:36:59Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-p9vv-vfh5-7hhm",
+  "details": "## Summary\r\n\r\nPortainer opens a reverse tunnel for each Edge Agent environment and protects it with a one-off Chisel username and password. Portainer is meant to revoke those credentials when the tunnel closes, which happens when the environment is deleted and when the tunnel has been idle for about five minutes. It never did. The tunnel's stored credentials are the encrypted form of `user:password`, and the cleanup took the username from that encrypted value, so the Chisel server was asked to delete a user that does not exist. Every tunnel ever opened therefore left a working Chisel user behind until Portainer restarted.\r\n\r\nSomeone who holds the credentials of a closed tunnel can still authenticate to the tunnel server on port 8000 and open a reverse listener on that tunnel's former port, and on no other port. Anyone who had obtained the credentials while the tunnel was open (for example from the Edge host) kept access that Portainer had said it removed. The flaw is present in Community Edition and Business Edition.\r\n\r\n## Severity\r\n\r\n**Low**\r\n\r\nThe attacker needs the credentials of a tunnel that was open (attack requirements present) and must not have been invalidated by a Portainer restart. The credential is one Portainer issued (low privileges). The reachable effect is a listener on the Portainer server on one former tunnel port, with low integrity impact. No access to the Portainer API, to containers or to another environment's traffic was shown.\r\n\r\n## Responsibility and intended use\r\n\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented. The Edge Agent documentation says tunnel credentials are intended as one-time-use and are revoked when the tunnel closes, so this advisory covers a control that did not work as documented. The operator is responsible for who can reach the tunnel port and for protecting the Edge host that holds the credentials.\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\r\n\r\n## Affected Versions\r\n\r\nThe Edge tunnel was introduced with the Edge Agent in 1.22.0 (2019-07).\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table applies to both editions, except that the 3.x lines are Business Edition only.\r\n\r\n| Branch                       | First vulnerable | Fixed in                               |\r\n|------------------------------|------------------|----------------------------------------|\r\n| 3.1.x (STS)                  | 3.1.0            | **3.2.0**                              |\r\n| 3.0.x (STS)                  | 3.0.0            | none, end of life                      |\r\n| 2.45.x (LTS)                 | 2.45.0           | **2.45.5**                             |\r\n| 2.40.x–2.44.x (STS)          | 2.40.0           | none, end of life                      |\r\n| 2.39.x (LTS)                 | 2.39.0           | none, end of life (2.39.9 is affected) |\r\n| 2.0.x–2.38.x                 | 2.0.0            | none, end of life                      |\r\n| 1.22.x–1.25.x                | 1.22.0           | none, end of life                      |\r\n\r\nRelease lines marked end of life will not receive a fix. Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\n## Workarounds\r\n\r\n- **Restart Portainer.** A restart removes every stale tunnel user, because the Chisel users are held in memory. This is a mitigation for credentials already issued, not a fix.\r\n- **Restrict network access to the tunnel port (8000).** Allow only the networks your Edge agents connect from.\r\n- **Rotate an Edge environment's identity** if its host is compromised, then restart Portainer.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\n\r\nPortainer now records the Chisel username it creates for each tunnel and deletes that user when the tunnel closes, on every close path (environment deletion and idle timeout). A closed tunnel's credentials are refused after the upgrade. The change is in the Portainer server only, with the same behaviour in Community Edition and Business Edition; nothing needs to change on the agent.\r\n\r\n## Impact\r\n\r\n- **Credentials outlive the tunnel.** A closed tunnel's credentials keep authenticating to the tunnel server until Portainer restarts.\r\n- **Former port.** The holder can open a reverse listener on the closed tunnel's former port.\r\n- **Accumulation.** Every tunnel that is opened and closed leaves one more such user until the next restart.\r\n\r\n## Credit\r\n\r\nReported by **lichoin**, who showed that credentials of a deleted Edge environment still authenticate and can bind its former port. The same defect was found independently by the Portainer team while working on the Edge transport.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "1.22.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-p9vv-vfh5-7hhm"
+    }
+  ]
+}

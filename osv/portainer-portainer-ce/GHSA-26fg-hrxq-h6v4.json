@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-19T03:22:05Z",
+  "published": "2026-11-19T03:22:05Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-26fg-hrxq-h6v4",
+  "details": "## Summary\n\nPortainer lets non-administrator (Standard) users deploy Docker Compose stacks to an environment. A set of per-environment security settings, shown in the interface as **Hide … for non-administrators** — covering bind mounts, privileged mode, host namespaces, device mappings, sysctls, security options and container capabilities — restricts what those users may put in a stack, and the stack validator enforces them, together with the outbound-URL (SSRF) check, before deployment. The validator loads the Compose file separately from the component that later deploys it, and any authenticated user with stack-management access to a Docker environment can exploit differences between the two loads so that a service is deployed without ever being checked.\n\nPortainer operates a [shared-responsibility security model](https://docs.portainer.io/advanced/security): administrators decide how permissive each environment's security settings are, and Portainer is responsible for enforcing those settings as configured. Although these settings are labelled Hide, enabling one also makes Portainer reject the hidden option from non-administrators on the server, not merely conceal it in the interface. This issue is on Portainer's side of that line — the validator did not apply those rejections to a service carried by a Compose profile, or to content pulled in through `include:`. On environments where an administrator has left these settings disabled, non-administrators may already use the options and gain no additional exposure from this issue.\n\nThe validator loads the file without activating Compose profiles, so any service that declares `profiles:` is set aside and never inspected. The stack's environment variables then activate that profile at deploy time, and the service is deployed with every restriction skipped.\n\nThe validator also disables Compose `include:` during validation instead of rejecting it, while the deployer processes `include:` in full. Included Compose files are merged and deployed without inspection, and an included `env_file` is read from the Portainer server's filesystem.\n\nTogether these let a Standard user deploy a privileged container with host paths or the Docker socket mounted on an environment where an administrator has enabled the corresponding **Hide … for non-administrators** settings.\n\n## Severity\n\n**High**\n\nThe attack needs no special conditions and no user interaction. It is triggered through the normal stack-creation API with an ordinary Compose file and environment variables. The attacker needs only a Standard account with stack-management access to a Docker environment — the lowest role that can deploy a stack, enabled by default in Portainer Community Edition — on an environment where an administrator has enabled the **Hide … for non-administrators** settings. Confidentiality, integrity and availability impact on the vulnerable system are high: the settings exist so that non-administrators do not get these capabilities through Portainer, and the bypass gives a stack container control of the Portainer environment's Docker daemon. Impact on subsequent systems is not scored. Portainer's control covers the environment it manages, and what an attacker can reach from the host beyond that depends on the deployer's own host and network configuration.\n\n## Affected Versions\n\nThe profiles gap was introduced in 2.39.1, when the validator moved to a loader that sets profiled services aside. The `include` gap was introduced in 2.45.2, which added the include-disabling behaviour that skips rather than rejects.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. Portainer 3.x is a Business Edition release only.\n\n| Branch        | First vulnerable | Fixed in |\n|---------------|------------------|----------|\n| 2.39.x (LTS)  | 2.39.1           | 2.39.9   |\n| 2.45.x (LTS)  | 2.45.0           | 2.45.4   |\n| 3.0.x         | 3.0.0            | 3.1.0    |\n\nPortainer 3.0.x reaches end of life on 2026-11-19 and receives no backport; users on 3.0.x should upgrade to 3.1.0.\n\nPortainer 2.40.x and the later 2.4x STS lines before 2.45.0 are also affected and have reached end of life; users on those releases should upgrade to a supported LTS branch. Portainer releases prior to 2.39.1 are not affected by the profiles gap. Users of releases that are end-of-life will not receive a fix.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Disable stack management for non-administrators.** Enable \"Hide the use of Stacks for non-administrators\" on each Docker environment. This is enforced server-side, but Standard users can no longer deploy or manage stacks.\n- **Limit Standard-user access to Docker environments.** Remove environment access from users who do not need it. The attack needs stack management rights on a Docker environment.\n- **Audit existing stacks.** Review stacks created by Standard users for services that declare `profiles:`, for an `include:` section, and for a `COMPOSE_PROFILES` entry in the stack's environment variables.\n\nNone of these replace the fix.\n\n## Affected Code\n\nThe validator, `IsValidStackFile` in `api/stacks/stackutils/validation.go`, checks only the services that the loader returns as active. The same pattern is in the outbound-URL (SSRF) check that runs after it.\n\n```go\n// api/stacks/stackutils/validation.go — IsValidStackFile\ncomposeConfig, err := composeloader.LoadWithContext(ctx, composeConfigDetails, loadOptions...)\n// ...\nfor _, service := range composeConfig.Services { // profiled services are not in here\n    // bind mounts, privileged, host namespaces, devices, sysctls,\n    // security options and capabilities are checked here\n}\n```\n\nWhen **Hide bind mounts for non-administrators** is enabled, the loader options also set `SkipInclude = true`, so `include:` is ignored and nothing in the validator rejects it. The deployer, `pkg/libstack/compose/composeplugin.go`, loads the same stack with profiles enabled from the stack environment and with `include:` active.\n\nThe fix validates with all profiles active (`WithProfiles(\"*\")`) in the validator's loads, so profiled services are inspected by the per-service checks and the outbound-URL check, and it rejects a top-level `include:` for non-administrators with the error `include is disabled for non administrator users`. It ships in 2.39.9, 2.45.4 and 3.1.0.\n\n## Impact\n\n- **Host and Docker daemon takeover.** A Standard user can deploy a container that is privileged, shares host namespaces, or has the host root filesystem or the Docker socket mounted, bypassing every per-environment restriction the administrator set.\n- **Bypass of the outbound-URL (SSRF) control.** The Compose URL check does not see the skipped services either.\n- **Portainer server file access.** An included `env_file` is read by the Portainer server process from its own filesystem, which can expose configuration or database contents.\n- **Onward reach.** A compromised host exposes everything its Docker daemon can reach, such as other containers, registries and cloud credentials. In Portainer Business Edition, edge environments are reachable the same way when the stack is deployed to them.\n\n## Timeline\n\n- 2026-11-09: Reported via GitHub Security Advisory by **wleeaf**.\n- 2026-11-11: Fix merged to `develop`, and backports merged to the 2.45 and 2.39 release branches.\n- 2026-11-19: Fixed releases 3.1.0, 2.45.4 and 2.39.9 published.\n- 2026-11-19: Advisory published.\n\n## Credit\n\n- **wleeaf** — reported both validator/deployer loader differences, with root-cause analysis and a unit test for the profiles case.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.1"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-26fg-hrxq-h6v4"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T01:37:12Z",
+  "published": "2026-12-10T01:37:12Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6r22-33xp-p9xp",
+  "details": "## Summary\n\nThe Portainer custom template API has a Git refresh endpoint that re-pulls a Git-backed template's repository into the template's stored files, records the new commit, and returns the file content. Every other custom template endpoint (view, file, update, delete) checks the template's own access control, the setting that makes a template private, shared with teams, or public. The refresh endpoint did not. It checked only that the caller could read the Git source the template points at, not that the caller could access the template. Any authenticated user could therefore trigger it against a template they have no access to.\n\nOn the affected 2.x releases before 2.43.0 the endpoint had no further check at all, so any authenticated user could target any Git-backed template, found by its sequential numeric id. From 2.43.0 onward, where templates reference shared Git sources, the caller also needs read access to the template's source. That condition is easy to meet: a source marked public is readable by everyone, and a user who creates their own template from the same repository URL and credentials is granted the existing source.\n\nThe endpoint also changes state. It refreshes the owner's stored template files from the owner's configured repository and reference, and saves the new commit, so the gap is not read-only. The caller cannot choose the repository or inject content; they can only force a refresh of what the owner configured, using the owner's stored Git source (and, in Business Edition, shared Git credentials). The flaw is present in both Community Edition and Business Edition. This advisory is an incomplete fix of CVE-2026-44884, which closed the same gap on the file endpoint only.\n\n## Severity\n\n**Medium**\n\nExploitation is a single authenticated request with no user interaction. The attacker needs a Portainer account (low privileges required) and, on 2.43.0 and later, read access to the template's Git source, which a user can obtain without administrator involvement (so there is no special attack requirement). The impact is limited to the vulnerable system: the caller sees the content of a template they are not allowed to see, and forces a refresh of its stored files and recorded commit, with no ability to choose the content. There is no impact on other systems. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused because of a template's access control but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding who receives Portainer accounts and which Git sources are shared, and for what the repositories behind templates contain.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe Git refresh endpoint has never checked the template's access control. Every release we assessed, back to 2.21.4, is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition only.\n\n| Branch                               | First vulnerable | Fixed in                      |\n|--------------------------------------|------------------|-------------------------------|\n| 3.1.x (STS)                          | 3.1.0            | **3.2.0** (Business Edition)  |\n| 3.0.x (STS)                          | 3.0.0            | none, end of life             |\n| 2.45.x (LTS)                         | 2.45.0           | **2.45.5**                    |\n| 2.40.x–2.44.x (STS)                  | 2.40.0           | none, end of life             |\n| 2.39.x (LTS)                         | 2.39.0           | none, end of life (2.39.9 is affected) |\n| 2.21.x–2.38.x (LTS and STS lines)    | 2.21.4           | none, end of life             |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot upgrade immediately can reduce exposure by:\n\n- **Keeping Git sources private to the users who need them.** Do not mark sources public, and share them only with the teams that use the templates built on them. This removes the precondition on 2.43.0 and later, at the cost of easy reuse of one repository across users. It does not help on releases before 2.43.0.\n- **Limiting who holds accounts that can reach custom templates.** Removing non-administrator users who do not need the custom templates feature reduces the set of callers.\n- **Reviewing Git-backed templates.** Check that the repository and reference behind each template are the intended ones, and that the repositories do not contain secrets.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nThe Git refresh endpoint now applies the same template access control as the other custom template endpoints, before it reads the Git source, touches any stored files or records a new commit. A caller who cannot access the template receives a permission error and nothing changes. Administrators are unaffected. The fix is in the Portainer server only, and is the same in Community Edition and Business Edition.\n\nAfter upgrading, users who created a template but whose access control no longer includes them (for example a template the creator later restricted to administrators or to other teams) can no longer refresh it, and must be added back to the template's access control. Anyone who can view a template and its source can still refresh it.\n\n## Impact\n\n- **Disclosure of templates the caller cannot access.** The caller receives the file content of a Git-backed template (typically a Compose or Kubernetes manifest) that the template's access control withholds on every other endpoint, which can include internal service names, registry references and environment-specific configuration.\n- **Unauthorised refresh of another user's template.** The caller can force a re-pull of the owner's repository into the template's stored files and record the new commit, changing what the next deployment of the template uses if the repository has moved on.\n- **Use of the owner's Git access.** The refresh runs with the owner's stored Git source and, in Business Edition, shared Git credentials, so it makes authenticated Git requests the caller could not make directly.\n\n## Credit\n\nReported by **VOE9**, who found that the Git refresh endpoint omits the template access check and framed it as an incomplete fix of CVE-2026-44884. We also thank **d3do-23** (Wenhao Wu, Southeast University), who showed the source condition can be met through the normal template-creation flow and that the sibling endpoints stay protected, and **Ravin06**, who showed that the refresh overwrites the template's stored content. We also thank **senti-man** and **NixAudits**, who independently reported the same issue.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-6r22-33xp-p9xp"
+    }
+  ]
+}

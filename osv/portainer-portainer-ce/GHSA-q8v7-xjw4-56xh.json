@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T01:39:06Z",
+  "published": "2026-12-10T01:39:06Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-q8v7-xjw4-56xh",
+  "details": "## Summary\n\nPortainer's Docker proxy relays requests from the web UI and API to the Docker environments it manages. On agent and Edge agent environments, the Portainer agent also serves its own WebSocket routes for attaching to a container and starting an exec session. The proxy applied Portainer's per-container resource controls to its own WebSocket endpoints, but forwarded the agent's WebSocket routes to the agent unchecked, with Portainer's agent signature attached. The agent trusts that signature alone and applies no resource control of its own. Any authenticated user with the Standard user role and access to an agent or Edge agent Docker environment could therefore attach to, or run an exec session in, containers they do not own.\n\nThis is an incomplete fix of GHSA-6c57-xm2f-23fg, which added the resource-control check to Portainer's own WebSocket attach and exec endpoints in 2.45.4 and 3.1.0 but did not cover the agent's equivalent routes reachable through the Docker proxy. The routes are reachable with and without the agent's `/v1` and `/v2` prefixes, and with or without a Docker API version segment.\n\n## Severity\n\n**Medium**\n\nThe attack is carried out over the network with low complexity and no special preconditions, and no victim or administrator interaction is needed. The caller needs only the lowest-privilege Standard user role with access to an agent or Edge agent Docker environment. The impact on Portainer's own data and configuration is limited; the impact falls on the workloads it manages, which are subsequent systems. The caller gets an interactive session, typically as root, in a container they were not authorised to touch, and can read that workload's data, change it through the same stream and disrupt the running process. Reaching the host from there depends on how the target container was deployed: a privileged container, or one that mounts the Docker socket, gives root inside it control of the host, which is access Docker grants to that container and Portainer does not restrict. See Responsibility and intended use below for how responsibility is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure, including who can reach Portainer and which users are granted access to which environments.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe proxy has forwarded the agent's WebSocket routes without a resource-control check in every release we examined, back to 2.23.0.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. Only agent and Edge agent Docker environments are affected; environments that connect to the Docker socket directly do not expose these routes.\n\n| Branch | First vulnerable | Fixed in |\n|--------|------------------|----------|\n| 3.x (STS) | 3.0.0 | **3.2.0** (3.0.x and 3.1.x receive no patch release) |\n| 2.45.x (LTS) | 2.45.0 | **2.45.5** |\n| 2.40.x to 2.44.x (STS) | 2.40.0 | none, end of life |\n| 2.39.x (LTS) | 2.39.0 | none, end of life |\n| 2.23.x to 2.38.x (LTS and STS) | 2.23.0 | none, end of life |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.23.0 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limiting who can reach agent environments.** Grant Standard users access to an agent or Edge agent environment only if you would trust them with every container in it.\n- **Separating untrusted tenants.** Put mutually untrusting users or teams in separate environments so there are no foreign containers to reach.\n- **Auditing WebSocket activity.** Review access logs for WebSocket attach and exec requests to agent environments made by non-administrators.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now refuses the agent's WebSocket routes in the Docker proxy for everyone except administrators, before the request reaches the agent. The check applies to the unprefixed routes and to the agent's `/v1` and `/v2` forms, and after any Docker API version segment is removed. Nothing outside the Portainer server must change: the agent does not need to be upgraded or redeployed. The fix is in the same form in both editions and on every patched release.\n\nPortainer's own interface uses its own WebSocket endpoints, so normal console, attach and logs workflows are unaffected. Custom tooling that called the agent's WebSocket routes through the Docker proxy as a non-administrator now receives a `403` response; use Portainer's own WebSocket endpoints instead. In Business Edition, users holding environment-level roles that are not Portainer administrators are refused on these routes as well.\n\n## Impact\n\n- **Interactive access to other tenants' containers.** A Standard user can attach to a container's input and output, or start an exec session in it, regardless of which user or team owns it, defeating the resource-control isolation between tenants.\n- **Exposure of workload data and secrets.** Environment variables, mounted files, credentials and running processes of the target workload can be read and changed through the session.\n- **Disruption of workloads.** The session can stop or interfere with the target process.\n- **Host and onward reach where the container is privileged.** Where the target container is privileged or mounts the Docker socket, the session extends to the Docker host and the other containers on it.\n\n## Credit\n\nReported by **sting8k**, who showed that the agent's WebSocket routes reached through the Docker proxy bypass the container resource controls, and who identified the gap in the fix for GHSA-6c57-xm2f-23fg.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.23.0"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-q8v7-xjw4-56xh"
+    }
+  ]
+}

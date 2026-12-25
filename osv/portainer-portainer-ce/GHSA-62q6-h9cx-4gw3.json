@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:39:36Z",
+  "published": "2026-12-10T01:39:36Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-62q6-h9cx-4gw3",
+  "details": "## Summary\r\n\r\nPortainer can deploy Kubernetes manifests as stacks on environments connected through the Portainer Agent or Edge Agent. Each deployment is meant to run with the deploying user's own Kubernetes ServiceAccount, so Kubernetes RBAC limits a non-administrator to what their Portainer role allows. Any authenticated non-administrator with access to such an environment could deploy a stack that ran with the agent's own ServiceAccount instead.\r\n\r\nPortainer resolved the user's ServiceAccount token, but sent the deployment to the agent through a local proxy that dropped the token and never set the header the agent reads it from. When that header is missing, the agent acts as its own ServiceAccount, which the published agent manifests bind to `cluster-admin`. The user's manifest was therefore applied with cluster-admin rights, regardless of their namespace access. That includes cluster-scoped objects such as `ClusterRoleBinding` and objects in namespaces the user cannot reach.\r\n\r\nThe same stack on a local Kubernetes environment, where Portainer runs inside the cluster, was correctly refused by Kubernetes RBAC. Stack creation from text, URL and Git repository, updates, Git redeploys, webhooks, automatic Git updates and stack removal all used the same path. Automatic updates and webhooks run as the stack's creator, so a stack created this way kept getting reapplied with cluster-admin rights.\r\n\r\n## Severity\r\n\r\n**Medium**\r\n\r\nExploitation is a single stack deployment by a standard user who has been given access to an Agent or Edge Agent Kubernetes environment. It is reachable over the network, needs no special conditions, and requires no action from anyone else.\r\n\r\nThe vulnerable system is Portainer: the server and the agent, which together decide which Kubernetes identity a deployment runs as. Portainer itself is not compromised. The user gains no Portainer administrator rights, no access to Portainer's database, and no Portainer API access beyond their own. Impact on Portainer is limited to its footprint inside the affected cluster: the user can read the agent's ServiceAccount token and the ServiceAccount tokens Portainer keeps for other users in the `portainer` namespace, and can change the agent's deployment.\r\n\r\nThe impact lands on the subsequent system, the Kubernetes cluster that the environment manages, and is high on every dimension. The user can read every Secret in the cluster, create or change any object, including RBAC bindings that grant their own ServiceAccount `cluster-admin` and privileged workloads on any node, and remove other teams' workloads. See Responsibility and intended use below for how responsibility for this issue is split.\r\n\r\n## Responsibility and intended use\r\n\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for who is given access to each environment. The namespace and role restrictions Portainer applies to those users are Portainer's to enforce.\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle).\r\n\r\n## Affected Versions\r\n\r\nThe vulnerable deployment path predates every release assessed. Business Edition changed it to deploy as the requesting user in 2.44.0.\r\n\r\nOn supported releases, only Portainer Community Edition is affected. Business Edition 2.44.0 and later, including the 2.45 LTS line and every 3.x release, deploy stacks with the requesting user's ServiceAccount and are not affected. Business Edition 2.43.0 and earlier contain the same code as Community Edition and are affected.\r\n\r\n| Branch | Community Edition | Business Edition |\r\n|---|---|---|\r\n| 3.x (STS) | not released | not affected |\r\n| 2.45.x (LTS) | 2.45.0 – 2.45.4, fixed in **2.45.5** | not affected |\r\n| 2.44.x (STS) | affected, none, short-term release, no fix planned | not affected |\r\n| 2.40.x – 2.43.x (STS) | affected, none, short-term release, no fix planned | affected, none, short-term release, no fix planned |\r\n| 2.39.x (LTS) | affected, none, end of life | affected, none, end of life |\r\n| 2.34.x – 2.38.x (STS) | affected, none, end of life | affected, none, end of life |\r\n| 2.33.x (LTS) | affected, none, end of life | affected, none, end of life |\r\n| 2.30.x – 2.32.x (STS) | affected, none, end of life | affected, none, end of life |\r\n\r\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\nVersions before 2.30.0 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot immediately upgrade can reduce exposure by:\r\n\r\n- **Limit environment access to trusted users.** Only users with access to an Agent or Edge Agent Kubernetes environment can trigger this. Removing non-administrators' access to those environments closes it, at the cost of their access.\r\n- **Audit cluster-scoped objects created by stacks.** Review `ClusterRole`, `ClusterRoleBinding` and other cluster-scoped objects whose field manager is `portainer`, and objects in namespaces the deploying user was never granted. Remove any binding that gives a Portainer user ServiceAccount (`portainer-sa-user-*`) more than its role intends.\r\n- **Review stacks created by non-administrators.** Check Kubernetes stacks owned by non-administrators on these environments, especially those with Git automatic updates or webhooks, which reapply their manifests.\r\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\n\r\nPortainer now sends the requesting user's Kubernetes ServiceAccount token to the agent with every stack deployment on Agent and Edge Agent environments, so Kubernetes authorizes each deployment as that user. Deployments by administrators are unchanged. The fix is in the Portainer server, so existing agents do not need to be upgraded. Business Edition has deployed stacks this way since 2.44.0.\r\n\r\nAfter upgrading, non-administrators' Kubernetes stacks on Agent and Edge Agent environments are held to the user's own Kubernetes permissions, as they already are on local Kubernetes environments and in Business Edition. Stacks that contain cluster-scoped resources, or resources in namespaces the user was not granted, fail with a Kubernetes \"forbidden\" error when they are next deployed, redeployed or removed. Have an administrator deploy those resources, or grant the user the extra permissions in the cluster.\r\n\r\n## Impact\r\n\r\n- **Cluster-admin on managed Kubernetes clusters.** A user restricted to one namespace can create or change any object in the cluster, including RBAC objects that grant their own ServiceAccount `cluster-admin`.\r\n- **Access to every Secret in the cluster.** With cluster-admin, the user can read Secrets in all namespaces, including other teams' credentials, `kube-system`, and Portainer's own namespace.\r\n- **Control of cluster nodes and workloads.** The user can schedule privileged workloads on any node, or change or remove other teams' workloads.\r\n- **Onward reach.** Credentials held in the cluster, such as registry pull secrets, cloud provider credentials and service tokens, extend the compromise beyond the cluster.\r\n- **Persistent reapplication.** Stacks with Git automatic updates or webhooks reapply their manifests with the same rights each time they run.\r\n\r\n## Credit\r\n\r\n- **reactivezero** (ReactiveZero B.V.) — first to report the issue, confirming the deploying identity with an admission policy and showing writes to `kube-system` and cluster-scoped RBAC objects.\r\n- **oz9un** (Özgün Kültekin, Wakefield) — independent report tracing the root cause to the deploy proxy and the agent's fallback identity, with a reproducer from the published manifests.\r\n\r\n\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.30.0"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-62q6-h9cx-4gw3"
+    }
+  ]
+}

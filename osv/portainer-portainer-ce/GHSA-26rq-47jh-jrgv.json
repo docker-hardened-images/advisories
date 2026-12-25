@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T01:38:39Z",
+  "published": "2026-12-10T01:38:39Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-26rq-47jh-jrgv",
+  "details": "## Summary\n\nPortainer lets a user migrate an existing stack from one environment to another. The migration handler authorizes the caller against the **source** environment, where the stack currently lives, but never against the **target** environment named in the request. Any authenticated user with stack-management rights on a source environment can therefore deploy a stack onto any environment in the instance, including environments they have no access to.\n\nThe target environment is read from the `EndpointID` field of the request body. A legacy `endpointId` query parameter was also reviewed; it is not an independent vector, because the body value overwrites it before use. Because the migrated stack's compose file or manifest is attacker-controlled, the attacker can deploy arbitrary workloads, including containers that bind-mount the target host's filesystem, onto an environment they cannot otherwise reach. A successful call also removes the stack from its source environment. The flaw is present in both Community Edition and Business Edition.\n\nThis defeats the environment-isolation boundary: a user confined to a development environment can deploy workloads to production or reach internal networks behind it.\n\n## Severity\n\n**Medium**\n\nExploitation is a single authenticated network request with no user interaction, by a non-administrator who holds stack-management rights on any one environment (low attack complexity, low privileges required). There is no direct impact on the Portainer server. The impact falls on the subsequent system, the unauthorized target environment, where the attacker's compose or manifest runs: they can read data and secrets on that environment, for example by bind-mounting the host filesystem, start services that reach its internal networks, and modify or disrupt what runs there. The rating is bounded by the precondition that the attacker already holds stack-management rights on some environment. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding which users hold access to which environments and for granting stack-management rights only to users trusted with them.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe migration handler has authorized only the source environment in every release we assessed, so all of them are affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition only.\n\n| Branch                  | First vulnerable | Fixed in                                 |\n|-------------------------|------------------|------------------------------------------|\n| 3.1.x (STS)             | 3.1.0            | **3.2.0** (Business Edition)             |\n| 3.0.x (STS)             | 3.0.0            | none, end of life                        |\n| 2.45.x (LTS)            | 2.45.0           | **2.45.5**                               |\n| 2.40.x–2.44.x (STS)     | 2.40.0           | none, end of life                        |\n| 2.39.x (LTS)            | 2.39.0           | none, end of life (2.39.9 is affected)   |\n| 2.21.x–2.38.x (LTS and STS lines) | 2.21.4 | none, end of life                     |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.21.4 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot upgrade immediately can reduce exposure by:\n\n- **Restricting stack management to administrators on multi-environment instances.** Removing stack create and manage rights from non-administrator users and teams removes the ability to invoke migration, at the cost of user self-service.\n- **Auditing stacks for unexpected cross-environment migrations.** Review stacks whose environment changed, or that appear on environments their owner cannot access, as possible exploitation.\n- **Preferring a supported edition.** Community Edition receives fixes on the latest release only; use Portainer Business Edition on a supported release line where security posture matters.\n\nNone of these replace the fix.\n\n## Fix\n\nStack migration now authorizes the target environment before anything is deployed or contacted on it. The caller must have access to the target environment and the right to manage stacks there, the same checks that apply when creating a stack, and a caller who does not receives a permission-denied response. The behaviour is the same in Community Edition and Business Edition, including migration to a Kubernetes environment in Business Edition.\n\nThe legacy `endpointId` query parameter on the migrate endpoint was never effective and has been removed. Clients must send the target environment in the request body.\n\n## Impact\n\n- **Cross-environment deployment.** A non-administrator deploys an arbitrary stack to any environment in the instance, bypassing per-environment access control.\n- **Host and data exposure on the target.** Because the deployed compose file or manifest is attacker-controlled, it can bind-mount the target host filesystem or reach internal-only services, exposing secrets and data on an environment the user was never granted.\n- **Service tampering and lateral movement.** The attacker can modify or disrupt workloads on the target and pivot from a low-trust environment (for example development) to a high-trust one (for example production).\n- **Target reconnaissance.** The name-collision check queries the target environment before deployment, which reveals whether a stack name exists there.\n\n## Credit\n\nWe thank **alcls01111**, who first reported the missing target-environment authorization on the stack migration endpoint. **tikket1** independently reported the same bypass and examined the legacy `endpointId` query parameter; **quxaa** documented how the sibling stack handlers authorize their environment; **lichoin** traced how far back the affected range extends; **akoul** showed that the target environment's stack-management setting was also bypassed; and **NixAudits** identified the pre-deployment name check as a target-environment oracle. We also thank **tao0845**, **jmsether**, **tsurutanmen**, **iota31**, **adityasunny06help-coder**, **msoltanov**, **reactivezero**, **Vertey** and **avdibasic**, who independently reported the same issue.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-26rq-47jh-jrgv"
+    }
+  ]
+}

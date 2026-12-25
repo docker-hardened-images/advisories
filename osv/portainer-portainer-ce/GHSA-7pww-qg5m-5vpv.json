@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-25T04:13:17Z",
+  "published": "2026-11-19T03:29:09Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-7pww-qg5m-5vpv",
+  "details": "### Summary\n\n`PUT /api/stacks/{id}/git/redeploy` applied the caller-supplied `endpointId` query parameter to the stored stack before authorizing the environment and looking up the stack's resource control. A standard user with access to one environment could use this to act on a Git-based stack that belongs to a different environment, and to re-associate that stack with their own environment persistently.\n\nOn Portainer 2.41.0 and later the same request also disclosed the stack's stored environment variables (`Env`) in the response, because omitted `Env` values were retained and returned. On 2.39.x and 2.40.x the stored `Env` was overwritten rather than returned, so only the cross-environment rebinding applies.\n\n### Severity\n\n**Medium**\n\nThe attack is performed over the network with low complexity and needs no user interaction. The attacker needs a standard account with stack-management rights on one environment and the name and numeric ID of the target stack; no access to the target environment is required, and the same-name stack the attacker creates is under their own control. An attack requirement is scored: on the supported release lines where stored values are disclosed, the targeted stack must use a Git Source the attacker can read, either public or shared with them by an administrator, and that is outside the attacker's control. Confidentiality impact is high on 2.41.0 and later: the response returns the environment variables stored with the targeted stack, which commonly hold credentials. Integrity impact is low: the stack's environment association is changed persistently, but its content is not replaced. Availability impact is low: the stack is lost from its owner's management view. No impact beyond the vulnerable system, such as execution or destructive actions on the original environment, was demonstrated. The score reflects the 2.45.x and 3.0.x lines; on 2.39.x there is no disclosure, and the impact is the re-association only.\n\n### Details\n\nThe handler loaded the stack by ID, replaced its `EndpointID` with the request's `endpointId`, and only then authorized the environment and resolved the resource control from the substituted environment and the stack name. A user who created a stack with the same name in an environment they can access caused that check to resolve against their own resource control instead of the original stack's. Direct access to the stack through its original environment remained denied.\n\nThe impact depends on the release line:\n\n- **2.41.0 and later (up to 2.45.3 and 3.0.x):** both impacts. The redeploy response, and later reads of the stack, included the stored `Env` values when the request omitted `Env`, and the stack was persistently re-associated with the caller's environment.\n- **2.39.x and 2.40.x:** rebinding only. `Env` was replaced by the request's value, so no stored values were returned. The stack was still persistently re-associated with the caller's environment.\n\nPreconditions:\n\n- An authenticated standard user with stack-management rights on one environment.\n- The target is a Git-based stack on another environment. On 2.43.0 and later it uses a Git Source the user can read (public, or shared to the user or their team). Sharing a Source is a deliberate administrator action.\n- The user knows the stack's name and ID. Stack IDs are global and can be enumerated, because an existing stack the user cannot access returns 403 and an absent one returns 404.\n\nContainer movement or changes to the original environment's Docker daemon were not demonstrated; the reporter's test backend could not deploy Compose projects. The demonstrated impact is the stored-value disclosure and the persistent endpoint re-association.\n\n### Impact\n\nOn 2.41.0 and later, a standard user could read environment variables saved with a Git stack on an environment they cannot access. These commonly hold credentials. On every affected line, the user could persistently move the stack's association to their own environment. The 2.39.x and 2.40.x lines carry the lower rebinding-only impact.\n\n### Patches\n\nPortainer now rejects a request whose `endpointId` differs from the stack's stored environment, with a 403 before any authorization or resource-control lookup. The only exception is an administrator binding a legacy stack that has no environment recorded. The same check protects `PUT /api/stacks/{id}` and `POST /api/stacks/{id}/git`.\n\nFixed in 2.39.9, 2.45.4 and 3.1.0. Portainer 3.0.x reaches end of life on 2026-11-19 and does not receive a fix; upgrade to 3.1.0. Community Edition and LTS customers should upgrade to 2.45.4. Portainer 2.40.x and 2.41.x to 2.44.x are short-term-support (STS) releases that are no longer supported and do not receive a fix; upgrade to 2.45.4 or 3.1.0.\n\n### Workarounds\n\nNone for the API behaviour. Until you can upgrade, limit stack-management rights on environments to users you trust, and avoid sharing Git Sources more widely than needed.\n\n### Timeline\n\n- 2026-10-21: reported privately.\n- 2026-11-17: duplicate report received privately from sprino-bot; merged into this advisory with credit.\n- 2026-11-19: fixes released in 2.39.9, 2.45.4 and 3.1.0.\n\n### Credit\n\nReported by 4n86rakam1. Independently reported by sprino-bot.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-7pww-qg5m-5vpv"
+    }
+  ]
+}

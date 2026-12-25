@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T02:26:02Z",
+  "published": "2026-12-10T02:26:02Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-424x-fjh6-crj7",
+  "details": "## Summary\nPortainer provides browser-based consoles over WebSocket connections: container attach and exec, and Kubernetes pod and kubectl shells. When a console targets an environment managed through the Portainer Agent or Edge Agent, Portainer relays the WebSocket connection to the agent. The relay copied the user's Portainer session cookie onto that connection.\n\nThe agent does not need the cookie: Portainer authenticates to the agent by other means. Portainer's HTTP relay to the agent already removes the cookie; the WebSocket relay did not. Anyone who controls an agent, or can impersonate one, therefore receives the Portainer session of every user who opens a console on that environment, and can replay it against the Portainer API for as long as the session lasts.\n\n## Severity\n**High**\n\nThe attacker must first control or impersonate an agent, which takes high privileges over that environment and depends on conditions outside Portainer's control. Once that holds, the attack is low in complexity: a Portainer user only has to open a console on the environment in the ordinary way, with no further interaction. The attacker then acts in Portainer with that user's session, so against an administrator the confidentiality, integrity and availability of Portainer itself are fully compromised, and so are those of every other Docker host, Swarm cluster and Kubernetes cluster Portainer manages. A foothold on one managed environment becomes control of all of them. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented, and a Portainer session is expected to stay within Portainer: a credential Portainer sends where it was never meant to go is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for the integrity of the hosts that run the agent and for the network between Portainer and its agents.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\nThe issue was introduced in 2.20.0, when Portainer began authenticating browser sessions with a cookie; the WebSocket relay to the agent predates it, but earlier releases had no session cookie for it to forward.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n| Branch                  | First vulnerable | Fixed in                                       |\n|-------------------------|------------------|------------------------------------------------|\n| 3.1.x (STS)             | 3.1.0            | **3.2.0** (no dedicated 3.1.x patch; upgrade)  |\n| 3.0.x (STS)             | 3.0.0            | none, end of life                              |\n| 2.45.x (LTS)            | 2.45.0           | **2.45.5**                                     |\n| 2.40.x – 2.44.x (STS)   | 2.40.0           | none, end of life                              |\n| 2.39.x (LTS)            | 2.39.0           | none, end of life                              |\n| 2.20.x – 2.38.x         | 2.20.0           | none, end of life                              |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nBusiness Edition releases before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Avoid consoles on untrusted environments.** Do not open container, pod or kubectl consoles as an administrator on agent or Edge environments whose hosts you do not fully trust.\n- **End sessions after console use.** Sign out of Portainer after using a console on an agent or Edge environment; signing out ends any session an agent may have captured.\n- **Verify agent TLS.** Do not skip TLS verification for agent environments, so that the connection to the agent cannot be intercepted.\n- **Audit API activity.** Review Portainer activity for API use from addresses that do not belong to your users, particularly from agent hosts.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\nPortainer now removes the session cookie from WebSocket connections it relays to the Portainer Agent and Edge Agent, matching what the HTTP relay already did. The fix is in Portainer 2.45.5 and 3.2.0 for both editions. Nothing outside the Portainer server needs to change; agents do not need to be upgraded.\n\nUpgrading does not end sessions that an agent already captured. If a user opened a console on an agent or Edge environment you do not fully trust, treat that session as exposed: sign the user out and review recent API activity.\n\nThis advisory is published together with GHSA-68hq-887j-gvcv, in which the same WebSocket consoles accept a cookie-authenticated upgrade from any same-site origin. The same releases fix both.\n\n## Impact\n- **Session disclosure to agents.** A controlled or impersonated agent receives the full Portainer session of every user who opens a console on it.\n- **Portainer takeover.** A captured administrator session is usable against the whole Portainer API until it ends.\n- **Lateral movement across environments.** Control of one managed environment becomes control of every Docker host, Swarm cluster and Kubernetes cluster Portainer manages.\n\n## Credit\n**reactivezero** (ReactiveZero B.V.) reported the session cookie forwarded to agents on proxied WebSocket connections.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.20.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-424x-fjh6-crj7"
+    }
+  ]
+}
