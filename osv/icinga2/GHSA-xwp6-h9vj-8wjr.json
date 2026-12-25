@@ -1,0 +1,45 @@
+{
+  "modified": "2026-12-07T10:00:19Z",
+  "published": "2026-12-07T09:26:03Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-xwp6-h9vj-8wjr",
+  "details": "### Impact\r\n\r\n`GraphiteWriter` and `OpenTsdbWriter` did not remove control characters, most importantly newlines, from the metric names, tags and perfdata labels they send. Both writers use line-based plaintext protocols. A newline in any of these values ends the current metric line, and the rest of the value is read as a new metric. This lets an attacker inject arbitrary data points into Graphite or OpenTSDB. They can overwrite or forge metrics of arbitrary hosts and services, with arbitrary timestamps, which can for example hide real failures in dashboards or alerting based on this data.\r\n\r\nThe injected values can come from:\r\n\r\n* Performance data labels. Check results submitted through the `/v1/actions/process-check-result` API endpoint are stored without splitting their performance data into lines, unlike plugin output from active checks. So an API user with the `actions/process-check-result` permission for any single host or service can inject metrics for any other host or service.\r\n* Macros used in `GraphiteWriter`'s `host_name_template`/`service_name_template` or in `OpenTsdbWriter`'s `host_template`/`service_template`, if these hold attacker-controlled values.\r\n\r\nFor `OpenTsdbWriter`, the metric name set in `host_template`/`service_template` was not escaped at all before. Also, `=` was not escaped in tag keys and values, which could produce malformed tags.\r\n\r\nThis only affects setups where `GraphiteWriter` or `OpenTsdbWriter` is enabled.\r\n\r\n### Patches\r\n\r\nThe following versions of Icinga 2 include fixes for this vulnerability: v2.16.7, v2.15.8.\r\n\r\nBoth writers now replace all ASCII control characters with `_` in every part of each metric line they send, after macro resolution. `OpenTsdbWriter` also replaces `=` with `_` in metric names, tag keys and tag values. The documentation for the [Graphite schema](https://icinga.com/docs/icinga-2/latest/doc/14-features/#graphite-carbon-cache-writer-schema) and [OpenTSDB](https://icinga.com/docs/icinga-2/latest/doc/14-features/#opentsdb-writer) has been updated to list the new escaped characters.\r\n\r\n### Workarounds\r\n\r\nRemove the `actions/process-check-result` permission (and `actions/*`) from untrusted `ApiUser` objects, and do not use macros that may contain attacker-controlled values in the metric templates of `GraphiteWriter` and `OpenTsdbWriter`. Otherwise, the issue can only be avoided by disabling the affected features.\r\n\r\n### References\r\n\r\n* [Release Announcement](https://icinga.com/blog/icinga-2-v2-16-7-and-v2-15-8/)\r\n* [PR with the patch](https://github.com/Icinga/icinga2/pull/11206)\r\n\r\n### Acknowledgements\r\n\r\nThis issue was reported by @wyx98765.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "icinga2",
+        "purl": "pkg:dhi/icinga2"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.15.8"
+            },
+            {
+              "introduced": "2.16.0"
+            },
+            {
+              "fixed": "2.16.7"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "icinga2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/Icinga/icinga2/security/advisories/GHSA-xwp6-h9vj-8wjr"
+    }
+  ]
+}
