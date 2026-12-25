@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T01:42:27Z",
+  "published": "2026-12-10T01:42:25Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jx29-p68r-pvh9",
+  "details": "## Summary\n\nPortainer lets administrators restrict Docker containers to particular users and teams through resource controls. A non-administrator who has access to an environment can normally act only on the containers a resource control makes accessible to them, and the Docker API proxy enforces this on every container request.\n\nPortainer also exposes a dedicated endpoint that recreates a container: it stops the container, replaces it with a new one built from the same configuration, optionally re-pulls the image, and returns the replacement's full inspection result. This endpoint checked only that the caller had access to the environment. It never checked the resource control of the container named in the request, so any authenticated user with access to a Docker environment could recreate a container they are denied access to. The target can be named by full ID, short ID or name, and container identifiers are readily enumerable by any environment user.\n\nBecause recreation stops the original container, renames it and starts a replacement, the primitive is destructive (the target is taken down and its writable layer and anonymous volumes are replaced) and substitutive (the replacement can take over the original's name and network identity). The response also returns the replacement's configuration, including its environment variables.\n\nThe related Swarm service force-update endpoint had the same class of gap and is covered by the separate advisory GHSA-hjgg-rj83-gwfx.\n\n## Severity\n\n**High**\n\nThe endpoint is reachable over the network with low attack complexity and no user interaction. The attacker needs a Standard account with access to a Docker environment, which is the default posture for a regular user, and no special attack requirements are scored because container identifiers and names are enumerable. Impact on Portainer itself is limited to availability and the integrity of its own records: the Portainer container can be recreated and left stopped, taking the control plane offline until someone starts it again, and a recreate by short ID drops the owner's resource control. Impact on subsequent systems is high on all three dimensions. The response discloses the environment variables of containers the caller is denied, any denied container can be taken down and have its state replaced, and, combined with image tag overwrites that pass the Docker proxy, the recreate step runs attacker-chosen code with the victim container's configuration, up to host root where the container mounts the Docker socket. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for deciding which users can reach which environments.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe recreate endpoint has never checked the container's resource control. It is present from release 2.18.4, and every release since is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. Portainer 3.x is a Business Edition release only.\n\n| Branch                                | First vulnerable | Fixed in                                                |\n|---------------------------------------|------------------|---------------------------------------------------------|\n| 3.1.x (STS)                           | 3.1.0            | none, short-term release, no fix planned; upgrade to **3.2.0** |\n| 3.0.x                                 | 3.0.0            | none, end of life; upgrade to **3.2.0**                 |\n| 2.45.x (LTS)                          | 2.45.0           | **2.45.5**                                              |\n| 2.40.x to 2.44.x (STS)                | 2.40.0           | none, end of life; upgrade to **2.45.5**                |\n| 2.39.x (LTS)                          | 2.39.0           | none, end of life                                       |\n| 2.18.4 to 2.38.x (LTS and STS)        | 2.18.4           | none, end of life                                       |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nPortainer releases before 2.18.4 do not contain the endpoint. Business Edition releases before 2.21.4 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit access to Docker environments.** The attack needs a user with access to the environment that runs the container. Remove environment access from users and teams who do not need it, at the cost of those users no longer managing the environment.\n- **Audit for unexpected recreation.** Look for containers stuck in `Exited`, containers with an `-old` name suffix, containers whose creation time is newer than expected, and containers that became administrator-only after being owned by a user.\n- **Rotate secrets.** If untrusted Standard users had access to an environment, treat environment variables and configuration of its containers as exposed and rotate them.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now resolves the container named in a recreate request (by full ID, short ID or name) and checks its resource control, directly or inherited from its stack or service, before doing anything else. This is the same rule the Docker API proxy applies to every other container operation. Administrators, and in Business Edition users with environment-wide resource access, proceed; other callers need a resource control that makes the container accessible to them. A denied caller receives `403`, and a container that does not exist returns `404`. The recreate, the resource-control transfer and the webhook update all act on the resolved container ID, so recreating by name or short ID no longer drops the owner's resource control. The fix covers the container recreate endpoint. Nothing outside the server must change, and no agent upgrade is required.\n\nUsers who relied on recreating containers they do not own, for example by name from the API, now receive `403`. Grant the user access to the container through its resource control, or have an administrator perform the operation.\n\n## Impact\n\n- **Denial of service against any container.** A non-administrator can stop and replace any container in an environment, including those restricted to administrators or other teams, and the Portainer container itself. A recreated Portainer container stays stopped until someone starts it.\n- **Disclosure of container secrets.** The response returns the replacement's full configuration, including its environment variables, so database passwords, API keys and tokens of containers the caller is denied are readable.\n- **Code execution in denied containers.** Image tag overwrites pass the Docker proxy without a resource-control check. Overwriting the tag a victim container uses and then recreating it runs the attacker's image with the victim's environment, mounts and privileges, up to host root where the container mounts the Docker socket. The fix closes this chain at the recreate step.\n- **State loss and name seizure.** The container's writable layer and anonymous volumes are replaced, a leftover `-old` container can remain, and the replacement can take over the original's name and network identity.\n- **Loss of ownership.** Recreating by short ID dropped the owner's resource control, leaving the new container administrator-only.\n\n## Credit\n\n**2H-K** first reported the missing per-container authorization on the recreate endpoint, with its use for persistent denial of service and container name hijacking. **huynvi** showed that the response discloses the replacement container's full configuration, including environment variables; **maluyckx** added live proof of that disclosure, the loss of ownership when a container is addressed by a short ID, and the loss of container state; and **reactivezero** showed that, combined with image tag overwrites that pass the Docker proxy, recreation runs attacker-chosen code in a container the caller is denied. We also thank **pavanchow**, **Jgarcg40**, **maple-pwn**, **iaohkut-from-NightWolf-Team**, **tsurutanmen**, **sprino-bot**, **adityasunny06help-coder**, **msoltanov** and **NixAudits** for independent reports.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.18.4"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-jx29-p68r-pvh9"
+    }
+  ]
+}

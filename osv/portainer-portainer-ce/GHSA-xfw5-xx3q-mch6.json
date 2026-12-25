@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-21T17:49:41Z",
+  "published": "2026-11-19T03:31:01Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-xfw5-xx3q-mch6",
+  "details": "## Summary\nPortainer lets users save Git sources and Git-backed stacks, edge stacks and custom templates with stored repository credentials, and offers a connection test and repository browsing for them. The connection test for a saved GitOps source accepted per-request overrides of the repository URL while keeping the source's stored credentials, and only required read access to the source. Any authenticated user who can read a shared, credentialed Git source could therefore cause Portainer to send that source's stored username and password or token to a host of the user's choosing.\n\nBecause Git's HTTP transport sends Basic credentials on the very first request, without waiting for a challenge, the attacker's server receives the credential in plaintext. The credential is otherwise hidden from read-only users.\n\nIn Portainer Business Edition, the Git repository browsing endpoints (listing references, searching files, previewing a file, and reading Helm values) had the same flaw. They looked up stored credentials from a referenced stack, edge stack or custom template, but connected to the repository URL supplied in the request.\n\n## Severity\n**High**\n\nExploitation needs no special conditions and no user interaction: one authenticated request is enough. The attacker needs only low privileges, meaning read access to a shared Git source, or in Business Edition access to a stack or custom template that has stored Git credentials. The impact is disclosure of a stored secret that the access model deliberately withholds from that user, so confidentiality impact on the vulnerable system is high. Impact on subsequent systems is not scored: the captured credential grants whatever access it carries on the Git provider, and that depends on the scope the deployer gave the credential. In GitOps deployments those repositories feed what Portainer deploys.\n\n## Affected Versions\nThe connection-test flaw was introduced with GitOps sources in Portainer 2.43.0 and affects both editions. The repository browsing flaw affects Portainer Business Edition, including the 2.39 LTS line.\n\nFixes are included in the following releases. The Edition column shows which editions contain the vulnerable code on each line:\n\n| Branch       | Edition       | First vulnerable | Fixed in   |\n|--------------|---------------|------------------|------------|\n| 2.45.x (LTS) | CE and BE     | 2.45.0           | **2.45.4** |\n| 2.39.x (LTS) | BE only       | 2.39.0           | **2.39.9** |\n\nPortainer 2.40.x through 2.44.x are also affected (2.43.x and 2.44.x for both editions, earlier lines for Business Edition only) and do not receive a dedicated patch release, as those STS lines are end-of-life; users should upgrade to 2.45.4 or 3.1.0 (2.39.9 on the 2.39 LTS line). Portainer 3.0.0 and later already contain the fix and are not affected. Portainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported LTS branch.\n\n## Workarounds\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Restrict sharing of credentialed Git sources.** Limit Git sources that hold stored credentials to administrators or their owner. This removes collaborative access for other users.\n- **Limit access to Git-backed stacks and custom templates (Business Edition).** Users who can see a Git-backed stack or custom template with stored credentials can trigger the repository browsing flaw.\n- **Use narrowly scoped, read-only tokens.** Where stored credentials are needed, use a read-only token restricted to the specific repository, to limit what a leaked credential can do.\n- **Rotate stored Git credentials.** If untrusted users had read access to credentialed sources, stacks or templates, rotate those tokens and review the Git provider's access logs for use from unexpected addresses.\n\nNone of these replace the fix.\n\n## Affected Code\nThe connection-test handler for saved GitOps sources (`api/http/handler/gitops/sources/source_connection.go`, `sourceTestConnection`) read the source under read-level access and applied request overrides on top of the stored configuration. When the request changed the URL but sent no authentication, the stored credentials were kept:\n\n```go\nsrc, err = tx.Source().Read(userContext, portainer.SourceID(sourceID))\n// ...\nif err := ApplyGitSourceChanges(src, payload); ... // URL replaced, stored auth kept\n// ...\nresult := testSourceConnection(r.Context(), h.gitService, src.Git)\n```\n\nIn Business Edition, the Git repository request resolver looked up credentials from a referenced stack, edge stack or custom template and paired them with the repository URL supplied by the caller.\n\nThe fix changes both paths:\n- **Connection test:** a request that changes any setting other than the name or sync interval now requires the source's owner or an administrator, otherwise the server returns 403. Users with read access can still test the stored settings unchanged.\n- **Stored-credential resolution:** stored credentials are used only when the requested repository URL matches the URL they were saved with, and the request is made to the stored URL with the stored TLS settings.\n\nClients that previously sent connection-test overrides with read-only access, or requested a different repository URL while referencing a stack or template, will now receive 403 Forbidden.\n\n## Impact\n- **Disclosure of stored Git credentials.** A read-only user obtains another user's or an administrator's plaintext Git username and password or token, which Portainer otherwise redacts from them.\n- **Access to private repositories.** The leaked credential grants its full scope on the Git provider, typically read and write access to private repositories.\n- **Tampering with deployed workloads.** Where those repositories drive GitOps stacks or edge stacks with automatic updates, write access lets an attacker change what Portainer deploys to managed Docker and Kubernetes environments on the next sync.\n- **Onward reach.** Tokens shared across repositories or organisations extend the exposure beyond the source's own repository.\n\n## Timeline\n- 2026-09-07: Reported via GitHub Security Advisory by **manus-use**.\n- 2026-10-16: Duplicate report received via email by **MUTED CYBERSECURITY S.L.**; merged into this advisory with credit.\n- 2026-10-23: Fix merged to `develop` and backported to `release/2.45`.\n- 2026-10-23: Duplicate report received via email by **ICTIronByte** (Michael Stochl, ICT IronByte); merged into this advisory with credit.\n- 2026-11-16: Backport merged to `release/2.39`.\n- 2026-11-19: 2.45.4, 3.1.0 and 2.39.9 released with the fix (3.0.0 already contained it).\n- 2026-11-19: Advisory published.\n\n## Credit\n- **manus-use** — discovered and reported the credential exfiltration via the GitOps source connection test.\n- **MUTED CYBERSECURITY S.L.** — independently reported the same issue.\n- **ICTIronByte** (Michael Stochl, ICT IronByte) — independently reported the same issue.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-xfw5-xx3q-mch6"
+    }
+  ]
+}

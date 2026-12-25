@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-21T18:47:10Z",
+  "published": "2026-10-08T03:15:29Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-jmr9-98g4-2phv",
+  "details": "## Summary\n\nPortainer provides a security setting, shown in the interface as **Hide bind mounts for non-administrators** and enabled by default, that is intended to stop non-administrator users from mounting host filesystem paths into containers on a managed Docker environment. The server-side enforcement of that setting was incomplete: a non-administrator could still mount arbitrary host paths through several request shapes that the checks did not recognise. Any authenticated standard user with rights to create containers, volumes, Swarm services or stacks on an environment where bind mounts are disabled can exploit it.\n\nDocker's `local` volume driver turns the options `type=none, o=bind, device=\u003chost path\u003e` into a real bind mount of that path. Portainer's checks blocked only the literal form. Container creation rejected mounts typed `bind` but never read a volume mount's driver options, and the volume-creation and Swarm-service checks looked for `type=bind` rather than the documented `o=bind` shape. Every check compared the mount type case-sensitively, so a mount typed `Bind` passed while Docker still honoured it. A user could also create a host-backed volume and then mount it by name, a reference the container check did not resolve. Container creation never read `HostConfig.VolumesFrom`, which gives a new container every mount of a named source container, including host bind mounts and the Docker socket, and Portainer did not check that the user could access that source container. The Compose stack validator had the same gaps and did not inspect the top-level `volumes:` block.\n\nA further path needed no Docker API request at all. Portainer can redeploy a Git-backed stack automatically, when its webhook is called or on a polling interval. The interactive stack operations validate the Compose file against the environment's security settings for a non-administrator, but the automatic redeploy deployed the newly pulled file without that validation. A standard user who controls the repository behind their own stack could commit a host bind mount, or `privileged: true`, `pid: host`, added capabilities, devices or sysctls, and have Portainer deploy it on the next webhook call or poll.\n\nThe interface hides the bind-mount option from standard users, but the restriction is not interface-only: Portainer also enforces it on the server and refuses a non-administrator's bind-mount request with an HTTP 403. This advisory concerns that server-side denial, which requests the interface never offers could get past. It extends two earlier fixes that proved incomplete, CVE-2026-44850 (container `HostConfig.Mounts`) and CVE-2026-44849 (Swarm service create and update).\n\n## Severity\n\n**High**\n\nExploitation needs no special timing or preconditions (attack complexity low) and only a low privilege level: any authenticated non-administrator with container, volume, service or stack rights on an affected environment, which standard users have by default in Portainer Community Edition. No user interaction is required; on the automatic redeploy path, Portainer's own webhook handler or scheduler performs the deployment with no further request from the attacker. The impact on the vulnerable system is total. An attacker reads and writes the host filesystem of the managed Docker node from inside a container, and writing host cron or SSH files, or reaching the Docker socket, gives root code execution on that node and control of the workloads it runs. Impact on subsequent systems is not scored: Portainer's control covers the environment it manages, and what an attacker can reach from that host beyond it depends on the deployer's own host and network configuration. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for deciding which users receive container, volume, service or stack rights on which environments.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nEvery release before the fix is affected. In older releases some of these paths were open in simpler forms, before the CVE-2026-44850 and CVE-2026-44849 fixes added the partial checks this advisory describes. The automatic Git redeploy path has never validated security settings before the fix.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\nThe fix shipped in two stages. Portainer 2.45.0 and 2.39.7 closed the Docker API paths (container, volume and Swarm service creation, and service update) and the interactive stack deployment path. Portainer 2.45.2 and 2.39.9 closed the automatic Git redeploy path. Users on 2.45.0, 2.45.1, 2.39.7 or 2.39.8 are protected on the Docker API and interactive stack paths but remain exposed on the automatic redeploy path. Every 3.x release contains both stages.\n\n| Branch              | First vulnerable | Fixed in          |\n|---------------------|------------------|-------------------|\n| 2.45.x (LTS)        | 2.45.0           | **2.45.2**        |\n| 2.40.x–2.44.x (STS) | all prior        | none, end of life |\n| 2.39.x (LTS)        | 2.39.0           | **2.39.9**        |\n| 2.34.x–2.38.x (STS) | all prior        | none, end of life |\n| 2.33.x (LTS)        | 2.33.0           | none, end of life |\n| 2.30.x–2.32.x (STS) | 2.30.0           | none, end of life |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nThe 2.39.x line has since reached end of life; 2.39.9 contains the full fix, but 2.39.x users should upgrade to the latest 2.45.x release. Versions before 2.30.0 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Restrict create rights for non-administrators.** Every Docker API variant needs container, volume or service create rights on the environment. Removing those rights from standard users, or their access to environments where they don't need it, removes that attack surface. It also stops them from creating those resources at all.\n- **Disable automatic Git updates for stacks owned by non-administrators, or restrict stack management.** Until you are on a release that validates the automatic redeploy path, remove webhooks and polling intervals from Git-backed stacks that standard users created, or turn off stack management for regular users on the environment. The latter also stops those users from deploying stacks interactively.\n- **Audit for prior exploitation.** Inspect volumes for `local`-driver options that contain `o=bind` or `rbind`, `type=none`, or an absolute `device`. Inspect containers and Swarm services for volume mounts that carry driver options in any letter case, and containers for a non-empty `HostConfig.VolumesFrom`, especially any that name the Portainer server container. Review Git-backed stacks owned by non-administrators for recent automatic redeploys, and check the deployed containers for privileged mode, the host PID namespace, host bind mounts or added capabilities. Treat any of these created by a non-administrator as a potential compromise. Resources created this way keep their configuration after an upgrade.\n- **Reduce the host privilege of managed Docker nodes.** User-namespace remapping or a rootless daemon limits what a host mount gives an attacker.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nThe **Hide bind mounts for non-administrators** setting being enabled is assumed throughout; it is the control being bypassed, not a workaround. None of these replace the fix.\n\n## Fix\n\nPortainer now uses a single bind-mount check for every path that creates a mount: container creation, volume creation, Swarm service creation and update, and Compose stack validation. A mount counts as a host bind when its type is `bind` or `npipe` in any letter case, or when `local`-driver options set `type=bind`, include `bind` or `rbind` in `o`, or set a `device`. Host paths are recognised in POSIX and Windows forms, including named pipes. Container and service creation look up named volumes they reference and refuse any that are host-backed, checking every node of a Swarm cluster. `HostConfig.VolumesFrom` is refused outright for non-administrators, because inherited mounts can't be filtered one by one. Compose validation now covers the top-level `volumes:` block, and it refuses a deployment when a referenced volume can't be inspected rather than skipping the check. Automatic Git redeploys and stack starts now run the same validation, against the environment's current security settings and the stack author's current role, before deploying. Only the Portainer server changes; agents and environment configuration need no change. The fix is the same in both editions and on both release lines that received it.\n\nAfter upgrading, with bind mounts hidden for non-administrators, standard users get an HTTP 403 for host-backed `local`-driver volumes, for mounts that reference them and for `VolumesFrom`. Automatic redeploys of their Git-backed stacks fail if the pulled file breaks the environment's security settings. An administrator can still create these resources, or can allow bind mounts for regular users on an environment.\n\n## Impact\n\n- **Host filesystem disclosure.** A non-administrator can mount and read sensitive host paths, such as `/etc/shadow`, TLS private keys or the Portainer database, from inside a container.\n- **Host code execution as root.** Writable host mounts such as `/etc/cron.d` or `/root/.ssh/authorized_keys` lead directly to root code execution on the Docker host.\n- **Docker daemon takeover.** Mounting or inheriting `/var/run/docker.sock` gives full control of the daemon and every container, stack and service it runs, outside Portainer's access controls.\n- **Deferred trigger with no attacker request.** On the automatic Git redeploy path, Portainer's own webhook handler or scheduler applies the host mount after a repository commit, with no further authenticated request.\n- **Control-plane pivot.** From the compromised host and daemon, an attacker reaches every workload, secret and mounted credential on that environment.\n\n## Credit\n\n**s3np41k1r1t0** first reported that the restriction rejected only the literal `bind` type across the container, volume and Swarm service paths, and that container creation never read a volume mount's driver options. **kah-ja** extended it to the volume-create, named-volume and container `Binds` chain; **AndyAnh174** to mount types that differ only in letter case, including in Compose validation; **Yanchon918s** showed that the earlier fix checked the wrong driver-option key, leaving `type=none, o=bind` open on volume creation and Swarm services; **D0HY30N** extended it to the container-create `HostConfig.VolumesFrom` field and its missing source-container check; **zenniskayy2k4** to the Compose top-level `volumes:` block; and **danieltk76** to the automatic Git redeploy path. We also thank omegacore-research, **tsug0d**, **sfwani**, **BenTheCyberOne**, **oduoke567**, **alcls01111**, **5ud0er**, **hkm67**, **Eyodav**, Causal Security (**cipher-creator**), **CyberKareem**, **sec-reex**, **SaifSalah**, **boboboboo**, **Shahid-BugB**, **wpframe**, **Jerry080401**, Nir Yehoshua of Cipher Security Labs, **jdleaf96** and **huynvi** for independent reports.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.30.0"
+            },
+            {
+              "fixed": "2.39.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-jmr9-98g4-2phv"
+    }
+  ]
+}

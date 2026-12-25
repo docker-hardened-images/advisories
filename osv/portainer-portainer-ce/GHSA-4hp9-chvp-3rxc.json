@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T02:36:41Z",
+  "published": "2026-12-10T02:36:41Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-4hp9-chvp-3rxc",
+  "details": "## Summary\n\nPortainer deploys Docker Compose stacks by running the Compose engine as a library. Recent Compose releases support a `provider` attribute on a service: instead of starting a container, Compose runs a program on the host that is running Compose, using the path given in the service's `provider` type. Portainer's stack validator did not check for this attribute, so a stack containing a provider service reached the Compose engine and the named program was run.\n\nThe program runs wherever Compose runs. For stacks deployed by the Portainer server that is the server container itself, as root. For Business Edition stacks deployed from Git with relative paths, it is the short-lived `compose-unpacker` container on the environment's host. For Edge stacks, it is the Edge agent. Git-backed stacks make the program deliverable, because a file committed to the repository as executable keeps its mode when Portainer clones it. Any authenticated user who can create or update a stack on a Docker environment can trigger this; non-administrator stack management is enabled by default.\n\nA user who can push to the repository behind a GitOps stack can reach the same execution through the stack's webhook or automatic update, without a Portainer account.\n\n## Severity\n\n**Critical**\n\nThe attack is a single authenticated stack request and needs no special preconditions, so attack complexity is low and no user interaction is required. The caller needs an ordinary account with stack management on one Docker environment, not administrator rights. Code execution happens inside the Portainer server, giving full control of the vulnerable system: its database, its signing key and its stored credentials. Because the server holds the Docker socket and the keys that authenticate Portainer to every environment it manages, the impact carries over to the host and to the managed environments, which is why the subsequent-system impact is also high. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for deciding which users may manage stacks and which repositories stacks may deploy from.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe affected code arrived with the Compose release first embedded in Portainer 2.31.0. It is present in every release we assessed from 2.31.0 onward.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n| Branch                          | First vulnerable | Fixed in                                 |\n|---------------------------------|------------------|------------------------------------------|\n| 3.1.x and 3.0.x (STS)           | 3.0.0            | **3.2.0**                                |\n| 2.45.x (LTS)                    | 2.45.0           | **2.45.5**                               |\n| 2.40.x to 2.44.x (STS)          | 2.40.0           | none, end of life                        |\n| 2.39.x (LTS)                    | 2.39.0           | none, end of life                        |\n| 2.31.x to 2.38.x (LTS and STS)  | 2.31.0           | none, end of life                        |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.31.0 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit who can manage stacks.** Turn off stack management for non-administrator users, or, in Business Edition, remove stack permissions from roles that do not need them. This removes the Standard-user path; administrators can still deploy such a stack.\n- **Control the repositories behind Git stacks.** Restrict who can push to repositories used by GitOps stacks, and disable webhooks and automatic updates on stacks whose repositories are not tightly controlled.\n- **Audit existing stacks.** Review stack files, including those in Git repositories, for services that declare `provider`, and check stack directories for executable files that should not be there.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now rejects any Docker Compose stack that declares a `provider` service, for every user including administrators. The check runs both when the stack file is validated and again when the Compose project is built, so it covers stacks deployed by the server, by the `compose-unpacker` container, and by Edge agents. A rejected stack shows the error \"provider services are not supported\" in its status. Stacks that already contain a provider service can still be removed.\n\nThe fix is in three components, and all three must be upgraded for the protection to apply:\n\n- **Portainer server:** upgrade to 2.45.5 or 3.2.0.\n- **`compose-unpacker` (Business Edition):** relative-path Git stacks are deployed by a separate image, `portainer/compose-unpacker`. It defaults to the same version as the server, so upgrading the server selects the fixed image. If your installation pins a different image with the `COMPOSE_UNPACKER_IMAGE` environment variable, update that pin to 2.45.5 or 3.2.0.\n- **Edge agents (Business Edition):** Edge stacks are validated by the agent, not the server. Edge agents that have not been upgraded to 2.45.5 or 3.2.0 are not protected, because the server does not reject the stack. Upgrade every Edge agent.\n\n## Impact\n\n- **Code execution in the Portainer server.** A non-administrator can run a program of their choosing as root inside the server container.\n- **Loss of the server's secrets.** The server's database and key files hold the administrator credential hash, stored registry, Git and directory-service credentials, and the key that authenticates Portainer to its agents.\n- **Control of the Portainer host.** The server container normally has the Docker socket mounted, which gives root on the host.\n- **Control of managed environments.** With the server compromised, every environment Portainer manages is exposed.\n- **Execution on environment hosts.** On an unpatched `compose-unpacker` or Edge agent, the same primitive runs on that environment's host rather than on the server.\n\n## Credit\n\nReported by **LeVanhk48**, who found the provider service execution path and showed that Git-backed stacks make the program deliverable.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.31.0"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-4hp9-chvp-3rxc"
+    }
+  ]
+}

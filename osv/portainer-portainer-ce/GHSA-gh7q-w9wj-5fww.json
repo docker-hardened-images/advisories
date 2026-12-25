@@ -1,0 +1,63 @@
+{
+  "modified": "2026-10-08T03:38:22Z",
+  "published": "2026-10-08T03:38:22Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-gh7q-w9wj-5fww",
+  "details": "## Summary\n\nPortainer manages access to Kubernetes environments through per-environment authorization checks on its API and WebSocket endpoints, backed by per-user and per-team Kubernetes service accounts whose role bindings mirror each user's granted access. Two related weaknesses in this model let a user obtain or retain interactive `kubectl` access to an environment they were not entitled to. Exploitation requires an authenticated Portainer account — a standard, non-administrator account is sufficient — that holds, or previously held, access to the target environment.\n\nFirst, the `/websocket/kubernetes-shell` endpoint, which opens an in-cluster `kubectl` console, did not perform the environment-authorization check that its sibling WebSocket endpoints enforce. It accepted an environment identifier from the caller and created a privileged Kubernetes client for that environment without verifying the caller's access. The request then resolved the caller's own Kubernetes service account on the target cluster, so a caller with no service account there was rejected incidentally, with a server error rather than an authorization failure; a caller whose service account was present on the cluster obtained a shell.\n\nSecond, the per-user and per-team Kubernetes service accounts that back this access were not reliably removed when a user's access to an environment was withdrawn. These leftover service accounts retained their role bindings on the cluster, leaving usable credentials in place after access was revoked — and, because the shell endpoint's only effective gate was the presence of such a service account, supplying exactly the condition the first weakness needed.\n\nTogether the two weaknesses break Portainer's Kubernetes environment-isolation model, and the more serious consequence is persistence: a user whose access was withdrawn could continue to reach the affected cluster interactively. Both editions are affected, and remediation was delivered in two stages.\n\n## Severity\n\n**Medium**\n\nExploitation is over the network with low attack complexity and no user interaction, by an attacker holding — or formerly holding — a Portainer account, so privileges required are low rather than none. It is not universally available: the target cluster must carry a Kubernetes service account for the attacker's user or team, which in practice means current or former access to that environment, so the attack carries a genuine precondition. Portainer's own data and availability are not affected — the vulnerable system is the control plane, but the shell lands in the managed cluster rather than in Portainer's own store. The load-bearing impact falls on that subsequent system, where an interactive privileged `kubectl` session confers broad read access to workloads, configuration and secrets, the ability to create and modify workloads, and the ability to disrupt or delete them; the reach is bounded by the rights of the service account backing the session, which for a formerly privileged user or team is correspondingly broad, and for an administrator account is the cluster-admin service account. Because Portainer is a control plane for the clusters it manages, the practical effect is an environment-isolation bypass that can outlive the revocation meant to contain it.\n\n## Affected Versions\n\nBoth weaknesses are long-standing properties of Portainer's Kubernetes access model rather than regressions introduced by a specific release.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n**Recommended action:** upgrade to Portainer **2.45.2 (LTS)**, released 2026-10-08 and the latest supported release. It contains both stages of the fix. 2.44.0 also contains the fix, but 2.44.x is a short-term-support (STS) release that is now out of support and will receive no further updates.\n\nRemediation was delivered in two stages. The environment-authorization check on the shell endpoint shipped first, in 2.43.0 and 2.39.4-LTS. The service-account cleanup shipped in 2.44.0 and 2.39.6-LTS. Both stages are required; the versions below are the first releases on each branch that contain both.\n\n| Branch       | First vulnerable | Fixed in   |\n|--------------|------------------|------------|\n| 2.39.x (LTS) | 2.39.0           | **2.39.6** |\n| 2.4x.x (STS) | all prior        | **2.44.0** |\n\nPortainer 2.40.x through 2.43.x are also affected and do not receive dedicated patch releases. Portainer 2.44.x is out of support and will not receive further updates. Users on any 2.40.x through 2.44.x release should upgrade to **2.45.2 (LTS)**. Users on the 2.39.x LTS line should upgrade to 2.39.6 or later.\n\nPortainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported LTS branch.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Disabling the kubectl shell for non-administrators (Business Edition).** The *Disable kube shell* setting blocks non-admin users from the shell endpoint, removing the interactive path regardless of any leftover service account. Community Edition has no equivalent setting.\n- **Auditing and removing orphaned service accounts.** On each managed cluster, review the `portainer` namespace for per-user and per-team service accounts that no longer correspond to a user or team with current access, and delete them together with their role bindings and cluster role bindings.\n- **Restricting network access to the Portainer API.** Place the server behind a network policy or reverse proxy that admits only trusted operators, reducing who can reach the endpoint.\n- **Auditing Kubernetes audit logs for unexpected shell pods.** Review cluster audit logs for shell-pod creation in the `portainer` namespace that does not correspond to an authorized operator.\n\nNone of these replace the fix.\n\n## Affected Code\n\nThe missing check is in the WebSocket handler `websocketShellPodExec` in `api/http/handler/websocket/shell_pod.go`. The handler resolves the target environment from a caller-supplied identifier and creates a privileged Kubernetes client for it, but never calls `AuthorizedEndpointOperation` — the per-environment check that the sibling `exec` and `attach` handlers perform before acting (the `pod` handler applies an equivalent inline access check).\n\n```go\n// api/http/handler/websocket/shell_pod.go — websocketShellPodExec (pre-fix)\nendpointID, err := request.RetrieveNumericQueryParameter(r, \"endpointId\", false)\n// ...\nendpoint, err := handler.DataStore.Endpoint().Endpoint(portainer.EndpointID(endpointID))\n// ...\ntokenData, err := security.RetrieveTokenData(r)\n// ...\n// no AuthorizedEndpointOperation(...) call here — unlike exec/attach\ncli, err := handler.KubernetesClientFactory.GetPrivilegedKubeClient(endpoint)\n// ... resolves the caller's service account and spawns a shell pod on the target cluster\n```\n\nThe first-stage fix enforces the check in `shell_pod.go` in both editions, with an edition difference: Community Edition adds the environment-access check, which is its whole authorization surface for this route; Business Edition adds the environment-access check and additionally gates the route on operation-level RBAC. Which operation that gate requires differs by release — 2.44.0 requires the baseline Kubernetes read authorization that every Kubernetes-capable role holds, so authorized non-administrators including namespace-scoped roles are admitted, while 2.39.6-LTS requires a shell-and-exec authorization that namespace-scoped, help-desk and read-only roles do not carry, and therefore denies those roles; 2.39.7-LTS aligns the LTS branch with 2.44.0.\n\nThe second-stage fix removes the underlying persistence. Role bindings and cluster role bindings for per-user and per-team service accounts are now cleaned up when a user is deleted, when a team is deleted, when a team membership is removed, and when an environment's access policies are updated, so those revocation paths no longer leave usable cluster credentials behind. Regression tests cover the environment-access denial, the operation-RBAC denial, the administrator and authorized-non-administrator allow paths, and the service-account lifecycle.\n\n## Impact\n\n- **Interactive access to an unauthorized Kubernetes environment.** A user could open a `kubectl` shell on an environment they were not currently granted, breaking Portainer's per-environment isolation.\n- **Persistence after revocation.** A user whose environment access was removed could regain interactive access through a leftover service account, defeating the revocation intended to contain them.\n- **Workload and secret exposure on the managed cluster.** An open shell grants read access to workloads, configuration and Kubernetes secrets, scoped to the permissions of the service account backing the session — broad for a formerly privileged user or team, and cluster-admin for an administrator account.\n- **Workload tampering and disruption.** The same session allows creating, modifying and deleting cluster workloads, up to and including rendering an environment unusable.\n- **Operation-RBAC bypass (Business Edition).** A user whose role should exclude shell and exec rights could still open a shell on an environment whose cluster carried their service account.\n\n## Timeline\n\n- 2026-05-02: Reported via GitHub Security Advisory by **q1uf3ng**.\n- 2026-06-01: Duplicate report received via GitHub Security Advisory by **sondt99** and **dungNHVhust**; merged into this advisory with credit.\n- 2026-06-22: Environment-authorization fix merged to `develop`.\n- 2026-06-24: 2.43.0 released with the environment-authorization check.\n- 2026-06-25: 2.39.4-LTS released with the environment-authorization check.\n- 2026-07-14: Service-account cleanup merged to `develop`.\n- 2026-07-27: Service-account cleanup merged to `release/2.39`.\n- 2026-07-30: 2.44.0 released, containing both stages.\n- 2026-08-12: 2.39.6-LTS released, containing both stages.\n- 2026-08-27: 2.39.7-LTS released, aligning the operation gate with 2.44.0.\n- 2026-10-08: 2.45.2 (LTS) released, containing both stages; users on 2.44.x and earlier STS releases are directed to upgrade to it.\n- 2026-10-08: Advisory published.\n\n## Credit\n\n- **q1uf3ng** — original disclosure of the missing environment-authorization check on the `kubernetes-shell` WebSocket endpoint.\n- **sondt99** — independent report of the same missing authorization, corroborating the finding.\n- **dungNHVhust** — independent report of the same missing authorization, corroborating the finding.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.44.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-gh7q-w9wj-5fww"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-11-19T03:20:42Z",
+  "published": "2026-10-08T02:43:14Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-9gxj-xvxm-77rj",
+  "details": "## Summary\r\n\r\nPortainer lets non-administrator users deploy Docker Compose stacks to an environment, and when the per-environment setting `Hide bind mounts for non-administrators` is enabled, Portainer hides the bind-mount option from those users. The stack validator `IsValidStackFile` also rejects bind mounts from those users in top-level `volumes` and each service's `volumes`. It never inspects the top-level `configs:` and `secrets:` maps, whose `file:` field names a host path that the Compose engine materialises as a bind mount into the referencing container. Any authenticated user with the Standard user role and stack-management access to a Docker environment can exploit this.\r\n\r\nPortainer operates a [shared-responsibility security model](https://docs.portainer.io/advanced/security): administrators decide how permissive each environment's security settings are and how the instance is exposed, and Portainer is responsible for enforcing those settings as configured. Although the setting is labelled Hide, enabling Hide bind mounts for non-administrators also makes Portainer reject bind mounts from non-administrators on the server. This issue is on Portainer's side of that line — stack deployment did not apply that rejection to these Compose fields. Environments where an administrator has disabled the setting already permit non-administrators to use bind mounts and gain no additional exposure from this issue.\r\n\r\nA standard user submits a Compose stack whose `configs.\u003cname\u003e.file` (or `secrets.\u003cname\u003e.file`) is set to an arbitrary host path — either an absolute path such as `/etc/shadow` or a relative path that climbs out of the stack directory with `../` — and binds that object into a container they control. The same request shape that Portainer rejects as a direct `volumes` bind is accepted through `configs`/`secrets`, and the container receives the host file's contents. Mounting `/var/run/docker.sock` by the same route gives the user full control of the host Docker daemon. The same gap extends to other Compose fields that name a file on disk, such as `env_file`: on Swarm deployments that file is read by the Portainer server process itself and its contents written into the service definition, so the user can also read files from the Portainer server, including Portainer's own database.\r\n\r\nBecause the primitive lets the attacker mount any host path, its consequences extend from arbitrary host file disclosure to full host compromise: with the Docker socket bound into a container the user controls, they can start a privileged container, mount the host root filesystem, and obtain root on the host. The preconditions are the product defaults — stack management enabled for regular users, `Hide bind mounts for non-administrators` enabled — plus an environment grant, and no administrator action or user interaction is required at exploit time.\r\n\r\n## Severity\r\n\r\n**High**\r\n\r\nThe vulnerability is reachable over the network through Portainer's stack API with low attack complexity and no special attack requirements. It requires only the privileges of a Standard user who has been granted access to a Docker environment, the lowest role that can deploy a stack and the role the `Hide bind mounts for non-administrators` setting applies to, with no user interaction. Confidentiality, integrity and availability impact on the vulnerable system are high: the setting exists so that non-administrators do not get bind mounts through Portainer, and the bypass gives them what it withholds. The attacker reads any file the Docker daemon can reach, including Portainer's own data, and by mounting the Docker socket takes control of the environment's Docker daemon. Impact on subsequent systems is not scored. Portainer's control covers the environment it manages, and what an attacker can reach from the host beyond that depends on the deployer's own host and network configuration.\r\n\r\n## Affected Versions\r\n\r\nThe gap has existed since the Compose stack validator was introduced; it inspects service and top-level `volumes` but has never inspected the top-level `configs`/`secrets` file sources.\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. The shared validator is invoked by both editions' deployment paths.\r\n\r\nFixes are included in the following releases:\r\n\r\n| Branch       | First vulnerable | Fixed in                                |\r\n|--------------|------------------|-----------------------------------------|\r\n| 2.39.x (LTS) | 2.39.0           | **2.39.9** |\r\n| 2.45.x (LTS) | 2.45.0           | **2.45.2**                              |\r\n\r\nPortainer 2.40.x through 2.44.x are also affected and do not receive a dedicated patch release, as those STS lines have reached end of life; users on them should upgrade to 2.45.2 or later.\r\n\r\nPortainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported LTS branch.\r\n\r\n## Workarounds\r\n\r\nAdministrators on any version who cannot immediately upgrade, can reduce exposure by:\r\n\r\n- **Hide the use of Stacks for non-administrators.** In each Docker environment's settings, enable `Hide the use of Stacks for non-administrators`. Portainer then refuses stack creation and management from non-administrator users on the server side, which blocks this vector. It removes self-service stack deployment for those users, and users with the environment administrator role can still deploy stacks.\r\n- **Limit standard-user environment access.** Grant Docker environment access only to users already trusted with host-level data, since the bind-mount setting does not block this route on unpatched versions.\r\n- **Audit existing stacks for host `file:` sources.** Review deployed Compose stacks for top-level `configs`/`secrets` `file:` sources, or service `env_file` entries, that point outside the stack directory (for example at `/etc/shadow`, SSH keys, cloud credentials, or `/var/run/docker.sock`), and treat any such host paths as potentially disclosed.\r\n\r\nNone of these replace the fix.\r\n\r\n## Affected Code\r\n\r\nThe restriction is enforced in `IsValidStackFile` (`api/stacks/stackutils/validation.go`). When `Hide bind mounts for non-administrators` is enabled, it walks the top-level and per-service `volumes` and rejects bind mounts, then checks privileged mode, host PID, devices, sysctls, security-opt, and capabilities — but never looks at the top-level `configs`/`secrets` maps:\r\n\r\n```\r\n// api/stacks/stackutils/validation.go — IsValidStackFile\r\nfor _, service := range composeConfig.Services {\r\n    if !config.SecuritySettings.AllowBindMountsForRegularUsers {\r\n        for _, volume := range service.Volumes {\r\n            if docker.IsBindMount(docker.MountDescriptor{Type: volume.Type}) {\r\n                return errors.New(\"bind-mount disabled for non administrator users\")\r\n            }\r\n        }\r\n    }\r\n    // privileged, pid=host, devices, sysctls, security-opt, capabilities checked here\r\n}\r\n// composeConfig.Configs and composeConfig.Secrets are never inspected\r\n```\r\n\r\nA `file:` source under `configs`/`secrets` is resolved by the Compose loader against the stack working directory and then bind-mounted into the container by the engine, so an absolute path or a `../` escape reaches any host file. The fix extends `IsValidStackFile` so that, whenever `Hide bind mounts for non-administrators` is enabled, every Compose field that resolves to a host path must stay inside the stack's own directory. This covers `configs`/`secrets` `file:` sources, `env_file` and `label_file`, build context, Dockerfile, additional-context and SSH-key paths, and `develop.watch` paths. `extends.file` references are checked as the Compose file is loaded, before any file content is read, and `include` is disabled for non-administrators. Stack-local files (`file: ./nginx.conf`) and inline `content:` remain allowed, and administrators are unaffected. Both editions use the same shared validator, and the 2.45 release carries the same change as `develop`.\r\n\r\n## Impact\r\n\r\n- **Arbitrary host file disclosure as root.** A non-administrator reads any file the Docker daemon can reach — for example `/etc/shadow`, `/root/.ssh/id_rsa`, cloud credentials, or Portainer's own database.\r\n- **Full control of the host Docker daemon.** Mounting `/var/run/docker.sock` into an attacker-controlled container yields daemon control, and from there a privileged container mounting the host root filesystem gives root on the host.\r\n- **Compromise of managed workloads.** Daemon control exposes every other container, image, volume, and secret on that environment.\r\n- **Onward reach via recovered credentials.** Host keys, cloud credentials, and kubeconfigs read from the host authenticate to the systems they belong to, extending the breach beyond the Portainer host.\r\n\r\n## Timeline\r\n\r\n- 2026-06-07: Reported via GitHub Security Advisory by **kah-ja**.\r\n- 2026-08-30: Duplicate report received via GitHub Security Advisory by **fg0x0**; merged into this advisory with credit.\r\n- 2026-09-21: Fix merged to `develop`.\r\n- 2026-09-21: Backport merged to `release/2.45`.\r\n- 2026-09-25: Duplicate report received via GitHub Security Advisory by **tao0845**; merged into this advisory with credit.\r\n- 2026-09-30: Duplicate report received via GitHub Security Advisory by **haidang-infosec**; merged into this advisory with credit.\r\n- 2026-10-05: Duplicate report received via GitHub Security Advisory by **huynvi**; merged into this advisory with credit.\r\n- 2026-10-08: 2.45.2 released with fix.\r\n- 2026-10-08: Advisory published.\r\n- 2026-11-19: 2.39.9 released with the fix.\r\n\r\n## Credit\r\n\r\n- **kah-ja** — Jan Kahmen (turingpoint); reported the arbitrary host file read via Compose `configs`/`secrets` file sources and proposed the fix the shipped change was built from.\r\n- **fg0x0** — independently reported the same root cause and demonstrated escalation to host root by mounting the Docker socket, extending the assessed impact.\r\n- **tao0845** — independently reported the same root cause through `env_file` and file-based secrets/configs on Swarm stacks, showing the files are read by the Portainer server process itself.\r\n- **haidang-infosec** — Mai Hai Dang; independently reported the same root cause and confirmed it on the 2.45.1 release, including the relative-path escape.\r\n- **huynvi** — independently reported the same root cause through `env_file` and file-based `secrets`/`configs` sources, confirmed against releases up to 2.45.1.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-9gxj-xvxm-77rj"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:36:34Z",
+  "published": "2026-12-10T01:36:34Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hh4h-2997-f6r4",
+  "details": "## Summary\n\nPortainer can redeploy a Git-backed stack when its webhook is triggered. The stack webhook endpoint is public by design: it is a trigger whose only secret is the webhook ID, and that ID is meant to be held by users who can manage the stack. The weakness is that the ID was disclosed more broadly than the capability it grants. Stack listing, and in Business Edition stack inspection, returned the stack's webhook ID to any user who could view the stack, including users who are not allowed to update or redeploy it.\n\nA stack shared with a team, or one with a Public access setting (visible to every authenticated user), therefore handed its webhook ID to users who cannot redeploy it through the normal path. Those users could call the public webhook endpoint and force a redeploy they have no authority to perform. The redeploy runs under the stack author's identity and registry credentials, not the caller's, and can be repeated.\n\nThe flaw is present in both Community Edition and Business Edition. It is exploitable by an authenticated non-administrator who holds view access to a webhook-enabled stack.\n\n## Severity\n\n**Low**\n\nExploitation is over the network with low complexity and no user interaction, by an authenticated non-administrator who holds view access to the stack (privileges required low). It also requires a stack that has a webhook and is visible to the attacker, a configuration the attacker does not control (attack requirements present). The Portainer control that fails is authorization: the webhook ID is exposed to users who lack permission to update the stack, so a view-only user can force a stack redeploy under the author's identity. The impact is limited: the redeploy applies the stack's existing configuration, so the integrity impact is low, and the availability impact is low, being a restart of the affected workload. The flaw does not disclose stack content, does not let the attacker change what is deployed, and has no impact beyond the vulnerable system. See Responsibility and intended use for how the scope of this advisory relates to your deployment.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its authorization controls working as documented: a user who cannot update a stack must not receive the credential that redeploys it, and this advisory covers that failure. The operator is responsible for who is granted access to stacks, for restricting network access to the Portainer API, and for the source repositories and references that stacks deploy from.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nEvery release assessed, back to 2.21.4, returns the webhook ID from stack listing without checking that the caller can update the stack. Business Edition stack inspection returned it too. Both editions are affected. Portainer 3.x lines are Business Edition only.\n\n| Branch | First vulnerable | Fixed in |\n|---|---|---|\n| 3.1.x (STS) | 3.1.0 | **3.2.0** |\n| 3.0.x (STS) | 3.0.0 | none, end of life |\n| 2.45.x (LTS) | 2.45.0 | **2.45.5** |\n| 2.40.x–2.44.x (STS) | 2.40.0 | none, end of life |\n| 2.39.x (LTS) | 2.39.0 | none, end of life (2.39.9 is affected) |\n| 2.21.x–2.38.x (LTS and STS lines) | 2.21.4 | none, end of life |\n\nCommunity Edition receives fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release. Releases before 2.21.4 were not assessed. Releases that have reached end of life will not receive a fix.\n\n## Workarounds\n\nFor administrators who cannot upgrade immediately:\n\n- **Limit who can view webhook-enabled stacks.** Avoid Public access on stacks that carry a webhook and keep team access to the people who may redeploy them, so the webhook ID is not shown to anyone else.\n- **Rotate webhook IDs that may have been exposed.** Remove the webhook from the stack and create a new one. A webhook ID that was already shown to a view-only user stays valid until it is replaced.\n- **Restrict network access to the stack webhook endpoint** to the systems that legitimately call it, such as your Git provider.\n- **Prefer a supported edition.** Business Edition on a supported release line receives this fix; Community Edition receives it on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer no longer returns the webhook ID to users who cannot update the stack. In stack listing, in both editions, and in Business Edition stack inspection, the webhook field is blank for callers without permission to update stacks on the stack's environment. Administrators and users who can update the stack still see it, and the webhook itself still works as before. Orphaned stacks, which have no environment to authorize against, are redacted for non-administrators. The fix is in the Portainer server only: nothing needs to change on the agent, the Edge Agent or the Docker host. The behaviour is the same in both editions.\n\nAfter upgrading, view-only users see a blank webhook field in the API and the interface. The upgrade does not rotate existing webhook IDs. Rotate any webhook ID that a user without update permission could have seen before you upgraded.\n\n## Impact\n\n- **Unauthorized redeploy.** A user with only view access to a stack forces it to redeploy, bypassing the stack-update authorization that the authenticated redeploy enforces. The redeploy executes under the stack author's identity and registry credentials, not the caller's.\n- **Repeated forced redeploys.** The trigger can be invoked repeatedly, disrupting the workload or driving deployment churn.\n- **Early deployment of pending changes.** A forced redeploy deploys whatever the stack's Git reference points to at that moment, ahead of the schedule or approval the stack owner intended.\n\n## Credit\n\nThanks to **KutalVolkan**, who reported the public stack webhook redeploy path to us through a GitHub security advisory. Our review of that report identified the underlying defect fixed here: the webhook ID exposed to users who can only view a stack.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-hh4h-2997-f6r4"
+    }
+  ]
+}

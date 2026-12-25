@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-17T17:42:58Z",
+  "published": "2026-12-17T17:42:58Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-57hg-3pv9-jf7g",
+  "details": "## Summary\n\nPortainer locks an instance that has not been initialised (no administrator created) five minutes after it starts, so that a fresh installation cannot be taken over by whoever reaches it first. This lockdown is enforced by a single middleware that decides whether a request is an API request from the raw request target, while the router that handles the request dispatches on the parsed URL path. A request whose target is in absolute form (a full URL in the request line rather than a path) makes the two disagree: the lockdown does not recognise it as an API request and lets it through, and the router still resolves it to the intended handler. Anyone who can reach the Portainer HTTP or HTTPS port of an uninitialised, timed-out instance can use this to bypass the lockdown.\n\nAs a result the lockdown is not a five-minute window. The API remains reachable until an administrator is created or the instance is restarted. The bypass applies only while no administrator exists and the timeout has elapsed; an initialised instance is not affected.\n\nWhat the bypass allows depends on whether a setup token is in use. Where the setup token is in force, administrator creation and backup restore on an uninitialised instance still require that token, and the bypass does not remove that check; it only extends how long a leaked token stays usable. On versions without the setup token (2.38.x and earlier, 2.39.0 to 2.39.3, and 2.40.x to 2.42.x), and on any version run with the setup token disabled, the bypass allows unauthenticated administrator creation and backup restore.\n\nThis issue defeats the lockdown that GHSA-x626-fcwx-f5pc (CVE-2026-55761) relied on as a five-minute boundary. That advisory covers the absence of authentication on the administrator-initialisation and restore endpoints, which the setup token now gates; this issue is a separate defect in the lockdown itself. A timed-out instance must not be treated as protected.\n\n## Severity\n\n**Medium**\n\nThe score is for a default installation, where the setup token is in force. The attack has low complexity: a single request with an absolute-form target, sent directly to Portainer. It requires no privileges and no user interaction, but it depends on a deployment state the attacker does not control: the instance must be uninitialised and past its initialisation timeout. In that state the bypass reopens the API, but on its own it does not let the attacker create an administrator or restore a backup, because both still require the setup token, which is written only to the server log. The consequence is the loss of the lockdown, a defence-in-depth control, so integrity is scored Low and no subsequent system is scored.\n\nWhere the setup token is absent or disabled, the same request gives administrator creation and backup restore (see the Summary for the versions and options concerned). That case is not what the score describes: the setup token is enabled by default on supported releases, and running without it, or leaving an uninitialised instance reachable, is the deployer's responsibility. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure, including not leaving an uninitialised instance reachable from untrusted networks. The setup token and the initialisation timeout reduce that exposure; they do not replace controlling who can reach the port.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle, https://docs.portainer.io/start/lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe vulnerable check is present, unchanged, in every release we verified, beginning with 2.30.0.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. The 3.x lines are released as Portainer Business Edition only.\n\n| Branch                 | First vulnerable | Fixed in                                  |\n|------------------------|------------------|-------------------------------------------|\n| 3.2.x (STS)            | 3.2.0            | **3.2.1**                                 |\n| 3.1.x (STS)            | 3.1.0            | none, short-term release, upgrade to 3.2.1 |\n| 3.0.x (STS)            | 3.0.0            | none, end of life                         |\n| 2.45.x (LTS)           | 2.45.0           | **2.45.6**                                |\n| 2.44.x (STS)           | 2.44.0           | none, short-term release, upgrade to 2.45.6 |\n| 2.40.x to 2.43.x (STS) | 2.40.0           | none, end of life                         |\n| 2.39.x (LTS)           | 2.39.0           | none, end of life                         |\n| 2.34.x to 2.38.x (STS) | 2.34.0           | none, end of life                         |\n| 2.33.x (LTS)           | 2.33.0           | none, end of life                         |\n| 2.30.x to 2.32.x (STS) | 2.30.0           | none, end of life                         |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.30.0 were not assessed. Release lines marked end of life, and short-term releases without a fixed version, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nUpgrade to Portainer 2.45.6 (LTS) or 3.2.1, which contain the fix. Administrators who cannot immediately upgrade can reduce exposure by:\n\n- **Initialise the instance promptly.** The bypass only works on an instance with no administrator. Creating the administrator at start-up with the admin-password option also closes it.\n- **Do not expose an uninitialised instance.** Keep the HTTP and HTTPS ports reachable only from trusted networks until an administrator exists.\n- **Keep the setup token enabled.** On versions that have it, leaving the setup token on means the bypass alone does not allow takeover. Treat the token, which is written to the server log, as a secret.\n- **Put Portainer behind a reverse proxy that rebuilds the request line.** A proxy that forwards requests to Portainer with a path-only request target stops the bypass. Not every proxy does this by default, so test it.\n- **Restart a timed-out instance only when you are ready to initialise it.** A restart re-opens setup for another five minutes; it does not leave the instance protected.\n- **Audit instances that sat uninitialised.** If an affected instance was reachable while uninitialised, check for administrator accounts, API keys or restored data you did not create, and for containers you did not start, and rotate any credentials stored in Portainer.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nFixed in Portainer 2.45.6 (LTS) and 3.2.1. These releases decide whether a request falls under the initialisation lockdown from the same parsed path the router uses, so every form of request target that reaches an API handler is refused once the lockdown is active. The same change applies to the redirect that sends a timed-out instance's web interface to the timeout page. The fix is identical in Community Edition and Business Edition. Nothing outside the Portainer server needs to change.\n\nOperators will not notice any change on an initialised instance. On a timed-out uninitialised instance, the status and public-settings endpoints now remain reachable when called with a query string, as they already were without one.\n\n## Impact\n\n- **Lockdown bypass on Portainer.** The API remains reachable on an uninitialised instance after the timeout, for as long as the process runs.\n- **Administrator takeover where no setup token applies.** An unauthenticated attacker can create the first administrator or restore a crafted backup, gaining full control of Portainer.\n- **Portainer host.** Through the Docker socket Portainer usually holds, an administrator can start privileged containers and mount the host filesystem, such as `/etc` or `/root`.\n- **Managed environments.** Administrator access extends to every connected Docker, Swarm, Kubernetes and Edge environment, including their stacks, containers, secrets and the registry credentials stored in Portainer.\n\n## Credit\n\n**tsug0d** first reported the absolute-form request-target bypass of the initialisation lockdown. We also thank **lichoin** for an independent report.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.30.0"
+            },
+            {
+              "fixed": "2.45.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.2.0"
+            },
+            {
+              "fixed": "3.2.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-57hg-3pv9-jf7g"
+    }
+  ]
+}

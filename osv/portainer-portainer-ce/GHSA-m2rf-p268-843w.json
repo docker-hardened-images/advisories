@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-25T04:03:11Z",
+  "published": "2026-11-19T03:27:58Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-m2rf-p268-843w",
+  "details": "## Summary\n\nPortainer lets users with stack-management rights update an existing stack through the stack update API, which takes the stack's numeric ID and an `endpointId` environment parameter. The handler loaded the stack by ID and then overwrote the stack's persisted environment with the request-supplied value before running any authorization. The environment access check and the stack ownership (ResourceControl) check therefore evaluated against the caller's environment rather than the environment the stack actually belongs to. Any authenticated standard user with stack-management rights on one environment could target a stack on an environment they cannot access.\n\nFor Compose and Swarm stacks the attacker also creates a stack with the same name on their own environment, which supplies a matching ownership record that satisfies the second check. For Kubernetes stacks no such stack is needed. The stack record is then persisted under the attacker's environment with attacker-supplied stack file content and environment variables, becomes readable and updatable by the attacker, and is lost from the original environment's management view.\n\nThe same ordering existed in the Git-based update and Git redeploy routes for stacks. Both Portainer Community Edition and Portainer Business Edition were affected.\n\n## Severity\n\n**High**\n\nThe attack is performed over the network with low complexity and needs no user interaction. The attacker needs a standard account with stack-management rights on one environment and the numeric ID of the target stack, which is sequential; no access to the target environment is required, and the same-name stack the attacker creates is under their own control. No confidentiality impact on the original stack content was demonstrated, because the update replaces it first. Integrity of the targeted stack is fully compromised: its stack file, environment variables and environment association are replaced. Availability impact is limited to the loss of the stack from its owner's management view. No impact beyond the vulnerable system, such as execution or destructive actions on the original environment, was demonstrated. Because integrity of the targeted stack is fully compromised by a single low-privilege request, the rating is High.\n\n## Affected Versions\n\nThe vulnerable ordering has been present since at least 2.5.0.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\nFixes are included in the following releases:\n\n| Branch       | First vulnerable | Fixed in   |\n|--------------|------------------|------------|\n| 2.39.x (LTS) | 2.39.0           | **2.39.9** |\n| 2.45.x (LTS) | 2.45.0           | **2.45.4** |\n| 3.x          | 3.0.0            | **3.1.0**  |\n\nPortainer 2.40.x through 2.44.x are also affected and do not receive dedicated patch releases; users on those lines should upgrade to 2.45.4 or later. Portainer 3.0.x is not patched; users should upgrade to 3.1.0 or later.\n\nPortainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit who can manage stacks.** Remove stack-management permissions from standard users on environments where they are not needed. The attack requires stack-management rights on at least one environment.\n- **Audit stack ownership.** Look for stacks whose recorded environment differs from the environment they were created on, or whose last updater is not the user or team that owns them.\n- **Review access to environments.** Confirm that standard users and teams only have access to the environments they require.\n\nNone of these replace the fix.\n\n## Affected Code\n\nThe stack update handler (`updateStackInTx` in `stack_update.go`) read the stack by ID, replaced its environment with the request value, and only then performed the environment authorization and the ResourceControl lookup:\n\n```go\nstack, err := tx.Stack().Read(stackID)\n\nif endpointID != 0 \u0026\u0026 endpointID != stack.EndpointID {\n    stack.EndpointID = endpointID\n}\n\nendpoint, err := tx.Endpoint().Endpoint(stack.EndpointID)\n// AuthorizedEndpointOperation(r, endpoint) and\n// ResourceControlID(stack.EndpointID, stack.Name) both use the rewritten value\n```\n\nThe fix resolves the environment to authorize from the stack's stored environment before the request value is considered. A non-zero `endpointId` that differs from the stored environment is rejected with a 403 response before the stack is modified. The only exception is an administrator associating a legacy stack that has no stored environment. The same resolution is applied to the Git update and Git redeploy routes, in both editions and on every supported release line.\n\n## Impact\n\n- **Takeover of a protected stack record.** A user with no access to an environment can re-home one of its stacks onto an environment they control and gain read and update access to it.\n- **Replacement of stack configuration.** The stack's stored compose file and environment variables are replaced with attacker-supplied values.\n- **Loss of management.** The environment that originally owned the stack loses the stack from its management view.\n\nExecution or destructive action on the original environment, recovery of the original stack content, and access to the original environment's Docker API were not demonstrated.\n\n## Timeline\n\n- 2026-08-04: Reported via GitHub Security Advisory by **SAYUTIM**.\n- 2026-08-21: Duplicate report received via GitHub Security Advisory by **omar152002**; merged into this advisory with credit.\n- 2026-11-05: Duplicate report received via GitHub Security Advisory by **iota31**; merged into this advisory with credit.\n- 2026-11-11: Fix merged to `develop`.\n- 2026-11-11: Backports merged to `release/2.45` and `release/2.39`.\n- 2026-11-17: Duplicate report received via GitHub Security Advisory by **sprino-bot**; merged into this advisory with credit.\n- 2026-11-19: 3.1.0, 2.45.4 and 2.39.9 released with fix.\n- 2026-11-19: Advisory published.\n\n## Credit\n\n- **SAYUTIM** — reported the vulnerability, with a working reproduction and the affected-version analysis.\n- **omar152002** — independently reported the same defect.\n- **iota31** — independently reported the same defect, with a reproduction and a proposed fix approach.\n- **sprino-bot** — independently reported the same defect.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.5.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-m2rf-p268-843w"
+    }
+  ]
+}

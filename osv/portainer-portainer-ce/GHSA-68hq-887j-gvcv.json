@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T02:26:37Z",
+  "published": "2026-12-10T02:26:37Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-68hq-887j-gvcv",
+  "details": "## Summary\r\nPortainer provides browser-based consoles over WebSocket connections: container attach and exec, Kubernetes pod and kubectl shells, node shells in Business Edition, and Docker and Kubernetes upgrades relayed through the environment proxy. A web page that is same-site with the Portainer instance can open one of these consoles using the session cookie of a signed-in user who visits it.\r\n\r\nPortainer authenticates browser sessions with a cookie and protects state-changing requests against cross-site request forgery by checking the request's origin. A WebSocket handshake is a GET request, so that protection does not apply to it, and the WebSocket handlers discard the `Origin` header before upgrading the connection, which also removes the WebSocket library's own same-origin check. The `SameSite=Strict` cookie attribute stops cross-site pages but not same-site ones: any page served from the same registrable domain or the same host as Portainer, on any port, counts as same-site.\r\n\r\nThe opened console runs with the visiting user's Portainer permissions. If an administrator is lured to such a page, the page gets an interactive shell in any container, pod or node the administrator can reach.\r\n\r\nA standard user can create such a page with Portainer's own features: a container or application they deploy that publishes a port on the same host, or on a host sharing the registrable domain, used to reach Portainer, becomes a same-site origin. Applications deployed on sibling subdomains of the Portainer address are in the same position.\r\n\r\n## Severity\r\n**High**\r\n\r\nExploitation needs no Portainer account of its own, but it depends on a condition outside the attacker's direct control: the attacker must serve content from an origin that is same-site with the Portainer address, and a signed-in Portainer user must open that page in the same browser. Once both hold, the attack is low in complexity. The user only has to visit the page; no further interaction is needed. The attacker then acts in Portainer with the visitor's session, so against an administrator the confidentiality, integrity and availability of Portainer itself are fully compromised, and so are those of every Docker host, Swarm cluster and Kubernetes cluster Portainer manages, through interactive shells in their containers, pods and nodes. Where the attacker is a standard user, the same chain raises them to the visitor's privileges. See Responsibility and intended use below for how responsibility for this issue is split.\r\n\r\n## Responsibility and intended use\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for what else is hosted alongside Portainer. Content that Portainer users deploy through Portainer itself, however, is part of Portainer's own feature set, and Portainer's session protection is expected to hold against it.\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\r\n\r\n## Affected Versions\r\nThe issue was introduced in 2.20.0, when Portainer began authenticating browser sessions with a cookie; earlier releases did not send an ambient credential with the WebSocket handshake.\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\r\n\r\n| Branch                  | First vulnerable | Fixed in                                  |\r\n|-------------------------|------------------|-------------------------------------------|\r\n| 3.1.x (STS)             | 3.1.0            | 3.2.0                                     |\r\n| 3.0.x (STS)             | 3.0.0            | none, end of life; upgrade to 3.2.0       |\r\n| 2.45.x (LTS)            | 2.45.0           | 2.45.5                                    |\r\n| 2.40.x – 2.44.x (STS)   | 2.40.0           | none, end of life; upgrade to 2.45.5      |\r\n| 2.39.x (LTS)            | 2.39.0           | none, end of life; upgrade to 2.45.5      |\r\n| 2.20.x – 2.38.x         | 2.20.0           | none, end of life; upgrade to 2.45.5      |\r\n\r\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\nBusiness Edition releases before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\r\n\r\n## Workarounds\r\nAdministrators who cannot immediately upgrade can reduce exposure by:\r\n\r\n- **Give Portainer its own site.** Serve Portainer from a hostname whose registrable domain hosts nothing else, and do not publish other web content on the same host or IP address used to reach Portainer. A standard user's containers that publish ports on the host used to reach Portainer remain a same-site origin.\r\n- **Keep administrator sessions apart.** Use a dedicated browser profile for Portainer administration, and sign out when finished, so that other pages opened in the browser cannot ride the session cookie.\r\n- **Audit console activity.** Review container exec and attach activity, and Kubernetes exec events, for sessions that the signed-in user did not open themselves.\r\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\nFixed in 2.45.5 and 3.2.0. Portainer now checks the `Origin` of every cookie-authenticated WebSocket upgrade, before the handlers or the environment proxy remove it, and refuses with 403 any upgrade whose origin is not the Portainer address or one of the configured trusted origins. A cookie-authenticated upgrade with no `Origin` is refused. Requests authenticated with an API key or a bearer token are not affected. Nothing outside the Portainer server needs to change.\r\n\r\nOperators who reach Portainer through a reverse proxy or under an address that differs from the one the browser sees may need to add that address to the trusted origins for consoles to keep working.\r\n\r\nThis advisory is published together with GHSA-424x-fjh6-crj7, in which the same WebSocket consoles forward the user's session cookie to agents. The same releases fix both.\r\n\r\n## Impact\r\n- **Portainer session takeover for WebSocket consoles.** A same-site page acts with the visiting user's Portainer permissions on every console endpoint.\r\n- **Code execution in managed containers and pods.** Against an administrator, the attacker gets an interactive shell in any container or pod on any managed Docker, Swarm or Kubernetes environment.\r\n- **Node and cluster control.** Kubernetes shells run kubectl with the visitor's cluster access, and Business Edition node shells reach the cluster nodes themselves.\r\n- **Privilege escalation for standard users.** A standard user who can publish a same-site page gains the privileges of any administrator who opens it.\r\n\r\n## Credit\r\n- **reactivezero** — reported the missing origin check on cookie-authenticated WebSocket consoles.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.20.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-68hq-887j-gvcv"
+    }
+  ]
+}

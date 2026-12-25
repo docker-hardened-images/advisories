@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-19T03:30:09Z",
+  "published": "2026-11-19T03:30:09Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-83xv-v98x-cc83",
+  "details": "## Summary\r\n\r\nPortainer lets users list the stacks they are allowed to see through the stack list endpoint, `GET /api/stacks`. For non-administrators the handler filtered the list by each stack's access control only and never checked whether the caller had access to the environment the stack is deployed on.\r\n\r\nAs a result, any authenticated user could receive every stack whose access control is set to Public, on every environment in the instance, including environments the user has no access to. The response contains the full stack object, including its environment variables, project path, Git configuration and environment id. The optional environment filter on the same endpoint could be used to target a specific environment.\r\n\r\nReading the same stack directly was already denied correctly. Only the list endpoint was affected, and only stacks whose access control is Public were exposed.\r\n\r\n## Severity\r\n\r\n**Medium**\r\n\r\nThe attack is a single authenticated request, so attack complexity is low and no user interaction is needed. The attacker needs a valid Portainer account but no access to the environment concerned, so privileges required are low. An attack requirement is scored: only stacks whose access control is set to Public are exposed, and that setting is made per stack by an administrator or the stack's owner, outside the attacker's control. The impact is a loss of confidentiality of the vulnerable system: stack configuration and any secrets kept in environment variables. The issue is read-only, so integrity and availability are not affected. Subsequent-system impact is not scored, because the flaw itself reaches only data held by Portainer; what an attacker can do with leaked credentials depends on what the deployer stored in those stacks.\r\n\r\n## Affected Versions\r\n\r\nStack list filtering has never included an environment access check; the vulnerable pattern is present in every release line we checked.\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\r\n\r\n| Branch       | First vulnerable | Fixed in         |\r\n|--------------|------------------|------------------|\r\n| 2.39.x (LTS) | 2.39.0           | not yet patched  |\r\n| 2.45.x (LTS) | 2.45.0           | **2.45.4**       |\r\n| 3.0.x        | 3.0.0            | **3.1.0**        |\r\n\r\nPortainer 2.40.x to 2.44.x are also affected and do not receive a dedicated patch release; users on those lines should upgrade to 2.45.4 or 3.1.0. The 2.39.x LTS line is affected and has no patched release at the time of publication. Users on 2.39.x should apply the workarounds below now and upgrade to 2.45.4.\r\n\r\nPortainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported branch.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot immediately upgrade, including all users on 2.39.x, can reduce exposure by:\r\n\r\n- **Do not use the Public access control on stacks.** Switch affected stacks to team or user access control. Public stacks are the only ones exposed, so this removes the exposure, at the cost of users no longer seeing those stacks without an explicit grant.\r\n- **Rotate secrets stored in the environment variables of Public stacks.** Treat any value that was in a Public stack on an environment some users could not access as disclosed, and move secrets into a secret store rather than stack environment variables.\r\n- **Limit who holds a Portainer account.** The attacker must be an authenticated user, so removing unused accounts and limiting self-registration reduces the audience.\r\n\r\nNone of these replace the fix.\r\n\r\n## Affected Code\r\n\r\nThe stack list handler (`api/http/handler/stacks/stack_list.go`, `stackList`) applied the stack access-control filter to non-administrators and did not intersect the result with the environments the user can access.\r\n\r\n```go\r\n// api/http/handler/stacks/stack_list.go - stackList\r\nif !securityContext.IsAdmin {\r\n\tuser, err := handler.DataStore.User().Read(securityContext.UserID)\r\n\t// ...\r\n\tuserTeamIDs := ...\r\n\tstacks = authorization.FilterAuthorizedStacks(stacks, user, userTeamIDs)\r\n}\r\n```\r\n\r\nThe fix computes the set of environments the caller can access, directly or through an environment group, and passes it to the stack filter so that stacks on any other environment are dropped before access control is applied. In Portainer Business Edition the filter resolves the caller's authorizations on each environment, and a stack on an environment where the caller has none is skipped.\r\n\r\n## Impact\r\n\r\n- **Disclosure of stack configuration across environments.** Any logged-in user could read the project path, Git configuration and environment id of Public stacks on environments they cannot access.\r\n- **Disclosure of secrets in stack environment variables.** Credentials, tokens and connection strings kept in a Public stack's environment variables were returned to every authenticated user.\r\n- **Exposure of other users' deployments.** The list revealed what is deployed on environments the caller was meant to be unable to see.\r\n\r\n## Timeline\r\n\r\n- 2026-11-09: Fix merged to `develop`.\r\n- 2026-11-11: Reported via GitHub Security Advisory by **rwos** and **till**.\r\n- 2026-11-13: Duplicate report received via GitHub Security Advisory by **fabian-lu-ha**; merged into this advisory with credit.\r\n- 2026-11-17: Backport merged to `release/2.45`.\r\n- 2026-11-19: 2.45.4 and 3.1.0 released with fix.\r\n- 2026-11-19: Advisory published.\r\n\r\n## Credit\r\n\r\n- **rwos** and **till** (Planetary Quantum) — reported the missing environment access check on the stack list, with a proposed fix.\r\n- **fabian-lu-ha** — independently reported the same issue with a reproduction on 2.45.3.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.40.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-83xv-v98x-cc83"
+    }
+  ]
+}

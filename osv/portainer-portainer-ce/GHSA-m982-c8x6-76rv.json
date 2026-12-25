@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-17T17:55:44Z",
+  "published": "2026-12-17T17:55:44Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-m982-c8x6-76rv",
+  "details": "## Summary\n\nPortainer can authenticate users against an LDAP or Active Directory server, or through an OAuth identity provider. In both cases it maps the login to a local Portainer account by comparing usernames with Unicode case folding. Folding treats some distinct characters as equal: U+212A KELVIN SIGN folds to `k`, U+017F LATIN SMALL LETTER LONG S folds to `s`, and U+212B ANGSTROM SIGN folds to `å`. A directory or identity-provider account whose name differs from a Portainer user's name only by these characters authenticates as itself, and Portainer then issues the session for the existing Portainer user. Anyone who can obtain a directory or identity-provider account with a name of their choosing can exploit this.\n\nThe directory or identity provider keeps the two names distinct, and gives each its own identity. The collision is made by Portainer's username comparison. The attacker gets the victim's account and role. Against an administrator, that means control of every environment Portainer manages.\n\nWith LDAP, a single computer account in an Active Directory domain is enough. It can create a group managed service account under itself with a chosen `userPrincipalName`. When the domain name contains `k`, `s` or `å`, the domain part of the name folds too, so every Portainer user can be reached regardless of their own name. The built-in initial administrator account is not affected on the LDAP path, because it always uses internal authentication.\n\nWith OAuth, an identity provider that lets users choose or change their own username, such as one with open self-registration, is enough when the username claim is used as Portainer's user identifier. Turning off automatic user creation does not protect existing accounts, and the OAuth path does not exempt the built-in initial administrator.\n\nWhen automatic user creation is enabled, the same folding also stores a new look-alike account under the exact name of a user who has not yet signed in to Portainer. That user later signs in to the attacker's account, and group-based team membership can be synchronised from the victim's groups.\n\n## Severity\n\n**Critical**\n\nExploitation needs no interaction from the victim and no special technique: the attacker signs in normally with their own directory or identity-provider account. It does need a deployment condition the attacker does not control: Portainer must use LDAP or OAuth with a username attribute the attacker can set, and the victim's name must contain a character that folds. The attacker needs only a low-privilege account at the directory or identity provider, and no Portainer account. The session they receive is the victim's, with the victim's role, so against an administrator it gives full control of Portainer's users, settings and stored credentials. Because Portainer manages Docker and Kubernetes environments, that extends to every container, workload and host-level capability those environments expose. In Business Edition, when OAuth team-membership mapping and admin auto-population are both on, the role is recalculated from the attacker's own groups, which limits the role gained but not the account takeover. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a login that should be mapped to the signing-in identity but is mapped to a different user is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for their directory and identity provider, including who may create accounts and choose usernames there. That responsibility does not extend to Portainer merging two identities the directory or identity provider keeps apart.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe case-folded username comparison has been in Portainer's user lookup since at least 2.27.0 and is present in every release before the fixed versions below.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n| Branch                 | First vulnerable | Fixed in                                  |\n|------------------------|------------------|-------------------------------------------|\n| 3.2.x (STS)            | 3.2.0            | **3.2.1**                                 |\n| 3.1.x (STS)            | 3.1.0            | none, short-term release, no fix planned  |\n| 3.0.x (STS)            | 3.0.0            | none, short-term release, no fix planned  |\n| 2.45.x (LTS)           | 2.45.0           | **2.45.6**                                |\n| 2.40.x–2.44.x (STS)    | all              | none, short-term release, no fix planned  |\n| 2.39.x (LTS)           | 2.39.0           | none, end of life                         |\n| 2.34.x–2.38.x (STS)    | all              | none, short-term release, no fix planned  |\n| 2.33.x (LTS)           | 2.33.0           | none, end of life                         |\n| 2.28.x–2.32.x (STS)    | all              | none, short-term release, no fix planned  |\n| 2.27.x (LTS)           | 2.27.0           | none, end of life                         |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.27.0 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Use an identifier users cannot choose.** For OAuth, set the user identifier to a claim that only the identity provider's administrators control, and turn off self-registration and self-service username changes at the identity provider. For Active Directory, the `sAMAccountName` username format avoids the reported managed-service-account path.\n- **Narrow the LDAP search.** Limit the user search base and filter to person accounts, so computer-created objects such as managed service accounts cannot sign in.\n- **Restrict who can create or rename directory objects.** Review delegated rights that let ordinary or computer accounts create child objects or set `userPrincipalName`.\n- **Audit for look-alike names.** Search the directory or identity provider for usernames containing U+212A, U+017F or U+212B, and review Portainer's activity and authentication logs for sign-ins under unexpected names.\n- **Keep automatic user creation off.** This stops a look-alike account from claiming the name of a user who has not yet signed in. It does not protect existing accounts.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now compares LDAP and OAuth usernames with a case-insensitive match that treats only ordinary case pairs as equal, such as `a` and `A`, or `å` and `Å`. A look-alike character such as U+212A KELVIN SIGN, U+017F LATIN SMALL LETTER LONG S or U+212B ANGSTROM SIGN now matches only itself, so it is never mapped to the account it resembles. The same comparison is used when directory and identity-provider groups are mapped to Portainer teams, and a new account is stored in lowercase with those characters left unchanged. Nothing outside the Portainer server needs to change, and the fix is the same in both editions.\n\nAfter upgrading, a user who signs in with a look-alike form of their name, for example a Kelvin sign in place of `k`, no longer reaches the existing account with the plain name. Ordinary differences in letter case, including accented letters, still match. Operators who have such usernames in their directory or identity provider should review them.\n\n## Impact\n\n- **Takeover of any Portainer account whose name can be folded.** The attacker signs in as the victim with the victim's role, team memberships and resource ownership, without the victim's credentials.\n- **Administrator takeover.** Against an administrator, the attacker controls Portainer's users, teams, authentication settings, registries and stored credentials.\n- **Control of managed environments.** Through an administrator session, the attacker can deploy containers and workloads, read secrets and reach host-level capabilities on every Docker and Kubernetes environment Portainer manages.\n- **Deferred takeover through automatic user creation.** With automatic user creation on, a look-alike account can claim a user's name before that user's first sign-in, so the user later works inside an account the attacker controls.\n\n## Credit\n\nReported by **oz9un**, who found the Unicode case-folding account takeover on the LDAP login path. The OAuth login path was independently reported by **Ikotas Labs, Inc.**, with **iwancof** and **iwashiira**.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.27.0"
+            },
+            {
+              "fixed": "2.45.6"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.1"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-m982-c8x6-76rv"
+    }
+  ]
+}

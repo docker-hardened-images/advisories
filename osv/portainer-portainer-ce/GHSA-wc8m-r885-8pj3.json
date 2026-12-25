@@ -1,0 +1,111 @@
+{
+  "modified": "2026-12-14T04:32:45Z",
+  "published": "2026-10-22T05:29:22Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-wc8m-r885-8pj3",
+  "details": "## Summary\r\n\r\nPortainer uses resource controls to restrict which users and teams can see and manage a given resource: a stack, container, volume, service, config or secret. A flaw in the authorization check for resource-control updates let a non-administrator grant access to a resource they control to teams they do not belong to. Any authenticated user who already has access to a resource control, as its owner or through a team, could exploit this through the access-management UI or the resource-control update API.\r\n\r\nThe check is meant to confirm that a non-administrator is a member of every team being added, and does not mix user and team accesses in one update. Two paths returned success before the full team list was checked. In the first, the check accepted the update as soon as it found one team the caller belongs to. In the second, an update containing the caller's own user access together with two or more teams was accepted on the user access alone, and the team list was never examined.\r\n\r\nThe result is a horizontal access-control bypass across team boundaries: resources that resource controls are meant to isolate could be exposed to other teams on the same Portainer instance.\r\n\r\nAn earlier release fixed the first path only. This advisory covers both, and the fixed releases listed below are complete for both.\r\n\r\n## Severity\r\n\r\n**Low**\r\n\r\nExploitation is achievable over the network through a single authenticated API call, with low attack complexity and no user interaction. It requires a pre-existing account, so privileges required are low, and it also requires that an administrator has already granted that account access to the specific resource control being changed, a precondition the attacker does not control. The impact is contained to Portainer's own access-control model: an attacker can break the confidentiality and integrity of resource isolation by exposing resources they control to teams that should not have them, who then gain the ability to view and manage those resources. The flaw does not by itself grant the attacker new access to resources owned by others, nor does it compromise the underlying host or managed environments, so there is no subsequent-system impact. See Responsibility and intended use below for how responsibility for this issue is split.\r\n\r\n## Responsibility and intended use\r\n\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for who holds accounts on the instance and which resources each account is granted access to.\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\r\n\r\n## Affected Versions\r\n\r\nThe flaw is in the original resource-control update authorization logic and is present in every release before the complete fix.\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\r\n\r\n| Branch       | First vulnerable | Fixed in                                  |\r\n|--------------|------------------|-------------------------------------------|\r\n| 2.45.x (LTS) | 2.45.0           | **2.45.2**                                |\r\n| 2.44.x (STS) | all prior        | none, short-term release, no fix planned  |\r\n| 2.43.x (STS) | all prior        | none, short-term release, no fix planned  |\r\n| 2.42.x (STS) | all prior        | none, short-term release, no fix planned  |\r\n| 2.41.x (STS) | all prior        | none, short-term release, no fix planned  |\r\n| 2.40.x (STS) | all prior        | none, short-term release, no fix planned  |\r\n| 2.39.x (LTS) | 2.39.0           | **2.39.9**                                |\r\n| 2.33.x (LTS) | 2.33.0           | none, end of life                         |\r\n\r\nReleases 2.39.3 through 2.39.8, 2.43.0, 2.44.0, 2.45.0 and 2.45.1 contain the fix for the first path only and remain affected by the second. Portainer 3.0.0 and later contain the complete fix and are not affected.\r\n\r\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\nVersions before 2.33.0 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot immediately upgrade can reduce exposure by:\r\n\r\n- **Auditing resource-control team assignments.** Review the team accesses on existing resource controls for teams that should not have access, paying particular attention to sensitive stacks, secrets and configs.\r\n- **Limiting resource ownership for untrusted users.** Resources whose access is held only by administrators cannot be re-shared through this flaw, because exploitation requires the caller to already have access to the resource control.\r\n- **Monitoring resource-control updates.** Updates by non-administrators that add several teams to a resource control are the signature of this abuse.\r\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\n\r\nThe fixed releases refuse a resource-control update from a non-administrator that mixes user and team accesses, and require the caller to be a member of every team in the submitted list; if any team fails that check, the update is refused. The change is the same in both editions, and nothing outside the Portainer server needs to change.\r\n\r\nAfter upgrading, a non-administrator who submits an access list naming a team they do not belong to, or combining their own user access with teams, receives a permission-denied error. Administrators are unaffected.\r\n\r\n## Impact\r\n\r\n- **Cross-team resource exposure.** A non-administrator can grant other teams access to any resource control they can update, defeating the team-level isolation that resource controls exist to enforce.\r\n- **Unauthorized management of shared resources.** Teams added through this flaw gain not only visibility but the standard management capabilities for the resource type; for stacks and containers this includes start, stop, redeploy and delete.\r\n- **Every resource-control-governed type is affected.** Stacks, containers, volumes, services, configs and secrets all go through the same authorization path.\r\n\r\n## Credit\r\n\r\nReported by **geo-chen**, who found the early return in the team-membership check and demonstrated cross-team access escalation.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.33.0"
+            },
+            {
+              "fixed": "2.39.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.2"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-wc8m-r885-8pj3"
+    }
+  ]
+}

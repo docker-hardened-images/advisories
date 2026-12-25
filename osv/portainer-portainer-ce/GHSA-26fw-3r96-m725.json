@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:43:50Z",
+  "published": "2026-12-10T01:43:50Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-26fw-3r96-m725",
+  "details": "## Summary\r\n\r\nThe Portainer Agent serves a file browser of its own, alongside the Docker and Kubernetes APIs it proxies. Portainer restricts that browser to administrators when it is reached through the agent's documented `/v2` path: host browsing (no volume named) is administrator-only, and volume browsing goes through the volume's access controls. The agent also serves the same browser under an unversioned path and under `/v1`, and Portainer's proxies did not apply those restrictions to those spellings. They forwarded the request to the agent, signed with Portainer's own key, and the agent trusts that signature.\r\n\r\nOn a Docker or Swarm environment connected through the Portainer Agent or the Edge Agent, any authenticated non-administrator with access to the environment could read, write, rename and delete files anywhere the agent can reach. The agent is deployed with the host filesystem mounted and running as root, so that is the whole host. Volume access controls and the `Allow volume browser for regular users` setting were also skipped. The same flaw reached the agent's host-information routes and its Edge key route.\r\n\r\nOn a Kubernetes environment connected through the Portainer Agent or the Edge Agent, the Kubernetes proxy checked only that the caller could access the environment and then forwarded any path to the agent. A user restricted to a single namespace could read files inside the agent pod, including the agent's service account token. In the manifest Portainer publishes, that service account is bound to `cluster-admin`, so the token gives control of the whole cluster.\r\n\r\nDocker environments connected directly to the Docker socket or API are not exposed, because only the agent serves these routes. The flaw is present in both Community Edition and Business Edition. In Business Edition the default Standard User role is blocked from the unversioned host browser on Docker environments, but not from the `/v1` volume browser, and enabling the volume browser setting turned that volume grant into host access. Business Edition on Kubernetes environments is not blocked by default.\r\n\r\n## Severity\r\n\r\n**High**\r\n\r\nExploitation is a single authenticated network request with no user interaction, by a non-administrator who holds access to one agent-managed environment (low attack complexity, low privileges required). The impact is on the vulnerable system: read, write and delete access to files the agent can reach, which is the host filesystem on a Docker environment with the documented deployment, and the agent's own credentials on a Kubernetes environment. No environment security setting prevents it. The rating tracks the same impact chain as other bypasses of the Docker proxy's controls. See Responsibility and intended use below for how responsibility for this issue is split.\r\n\r\n## Responsibility and intended use\r\n\r\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding which users hold access to which environments, and for how the Portainer Agent is deployed and privileged on them (for example which host paths it mounts and which role its Kubernetes service account is bound to).\r\n\r\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\r\n\r\n## Affected Versions\r\n\r\nThe agent has served its file browser under the unversioned and `/v1` paths since its first releases, and Portainer's proxies have applied the restriction only to the `/v2` path since 2.0.0. We read the Docker proxy of every release from 2.0.0 and the Docker and Kubernetes proxies of every release from 2.21.4, and found no release that restricts the other paths. Every release from 2.0.0 with an agent-managed environment is therefore affected.\r\n\r\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition only.\r\n\r\n| Branch                              | First vulnerable | Fixed in                                  |\r\n|-------------------------------------|------------------|-------------------------------------------|\r\n| 3.1.x (STS)                         | 3.1.0            | **3.2.0** (Business Edition)              |\r\n| 3.0.x (STS)                         | 3.0.0            | none, end of life                         |\r\n| 2.45.x (LTS)                        | 2.45.0           | **2.45.5**                                |\r\n| 2.40.x–2.44.x (STS)                 | 2.40.0           | none, end of life                         |\r\n| 2.39.x (LTS)                        | 2.39.0           | none, end of life (2.39.9 is affected)    |\r\n| 2.0.x–2.38.x (LTS and STS lines)    | 2.0.0            | none, end of life                         |\r\n\r\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\r\n\r\nRelease lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release. The fix is in the Portainer server. An agent that was not upgraded is protected by the upgraded server.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot upgrade immediately can reduce exposure by:\r\n\r\n- **Limiting agent environment access to administrators.** Removing non-administrator users and teams from Docker, Swarm and Kubernetes environments that use the Portainer Agent or the Edge Agent removes the ability to reach the unchecked paths, at the cost of user self-service on those environments.\r\n- **Reducing what the agent can reach.** Where host management features are not needed, deploy the agent without the host root mount. On Kubernetes, review which role the agent's service account is bound to.\r\n- **Auditing for exposure.** Review agent hosts for unexpected file changes (cron entries, SSH keys, startup scripts), and rotate the agent service account token on Kubernetes clusters where non-administrators had access.\r\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\r\n\r\nNone of these replace the fix.\r\n\r\n## Fix\r\n\r\nThe Docker proxy now applies one decision to every spelling of the agent's file browser: with no volume named, only administrators may use it, and with a volume named, the volume's access controls apply, including the volume browser setting. The agent's Edge key route is administrator-only. On Kubernetes environments, the agent and Edge proxies now let non-administrators reach only the Kubernetes API proxy and the Docker Hub status check, and refuse every other agent route, including paths with dot or empty segments. The agent itself no longer serves its file browser when it runs on Kubernetes, as a second layer.\r\n\r\nAfter upgrading, requests to the file browser without a volume, and to the other restricted agent routes, from non-administrators are refused with a permission error. In Business Edition, environment administrators also lose access to these routes; only Portainer administrators and Edge administrators keep it. The routes Portainer's own interface uses for non-administrators are unchanged.\r\n\r\n## Impact\r\n\r\n- **Host compromise on Docker environments.** A non-administrator could read and write files across the host filesystem as root, which allows disclosure of every secret on the host, tampering with other workloads, and code execution on the host (for example through scheduled tasks or SSH keys).\r\n- **Cluster compromise on Kubernetes environments.** A namespace-restricted user could obtain the agent's service account token and, with the published manifest, act as cluster administrator: read every namespace's Secrets and create privileged workloads.\r\n- **Bypass of resource controls.** Volume ownership checks and the volume browser setting did not apply on the unversioned and `/v1` paths, so any user could read and write volumes they had no access to.\r\n\r\n## Credit\r\n\r\nReported by **zer0d4y5**, who found that the unversioned file browser path skips the administrator check on Docker environments. The same flaw was reported independently by **zribe**, **superbot-helper**, **sting8k**, **Vertey**, **tommitelman-orca**, **justinsunyt** (with **capyai**) and **fizzbeom**. **reactivezero** also showed it on Edge Agent environments and on the Kubernetes proxy, and **oz9un** independently showed the Kubernetes path exposes the agent's cluster-admin service account token.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.0.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-26fw-3r96-m725"
+    }
+  ]
+}

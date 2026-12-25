@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T01:43:25Z",
+  "published": "2026-12-10T01:43:25Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-qr4m-3xqq-6v53",
+  "details": "## Summary\n\nPortainer proxies Docker API requests to each Docker, Swarm and Podman environment and decides which per-user access checks to run from the first path segment after the API version. Podman serves a second, native API under `/libpod/` that covers the same container operations as its Docker-compatible API, and that segment had no checks attached, so Portainer forwarded every such request to the Podman socket unchecked. The environment security settings (bind mounts, privileged mode, host namespaces, device mappings, capabilities) and the per-container ownership checks therefore never ran on this path. Any authenticated non-administrator with access to a Podman environment could use it.\n\nThe same fall-through was reachable through two other forms of the path. The Portainer agent's own `/v1/` and `/v2/` API prefixes were passed to the engine without checks for anything the agent does not serve itself, and Podman reads `v1` and `v2` as API versions. Podman also accepts version segments that Docker rejects (for example a letter or a suffix after the number), which Portainer did not recognise as versions, so the normal checks were skipped for those too. Docker environments were not exposed, because Docker rejects these paths.\n\nA request that Portainer refuses on the Docker-compatible path (for example creating a privileged container, or one that bind-mounts the host filesystem) was accepted on the native path. The flaw is present in both Community Edition and Business Edition, and applies to Podman environments connected directly, through the Portainer Agent, or through the Edge Agent.\n\n## Severity\n\n**High**\n\nExploitation is a single authenticated network request with no user interaction, by a non-administrator who holds access to one Podman environment (low attack complexity, low privileges required). The impact is on the vulnerable system: the attacker's container runs without the restrictions that Portainer enforces for non-administrators, and on a rootful Podman installation a privileged container with the host filesystem mounted is root on the Podman host. The rating tracks the same impact chain as other bypasses of the Docker proxy's capability controls. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding which users hold access to which environments, and for how the container engine itself is installed and privileged (for example rootful or rootless Podman).\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nPodman environments have been supported since 2.22.0, and the Docker proxy has never applied checks to the native Podman API in any release we assessed, so every release from 2.22.0 that has a Podman environment is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition only.\n\n| Branch                              | First vulnerable | Fixed in                                  |\n|-------------------------------------|------------------|-------------------------------------------|\n| 3.1.x (STS)                         | 3.1.0            | **3.2.0** (Business Edition)              |\n| 3.0.x (STS)                         | 3.0.0            | none, end of life                         |\n| 2.45.x (LTS)                        | 2.45.0           | **2.45.5**                                |\n| 2.40.x–2.44.x (STS)                 | 2.40.0           | none, end of life                         |\n| 2.39.x (LTS)                        | 2.39.0           | none, end of life (2.39.9 is affected)    |\n| 2.22.x–2.38.x (LTS and STS lines)   | 2.22.0           | none, end of life                         |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.22.0 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot upgrade immediately can reduce exposure by:\n\n- **Limiting Podman environment access to administrators.** Removing non-administrator users and teams from Podman environments removes the ability to reach the unchecked path, at the cost of user self-service on those environments.\n- **Running Podman rootless.** A rootless Podman service limits what a container started through this path can reach to the privileges of the user running the service, rather than root on the host.\n- **Auditing containers on Podman environments.** Review containers created by non-administrators for privileged mode, host namespaces, added devices or capabilities, and bind mounts of host paths, as possible exploitation.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nThe Docker proxy now treats Podman's native API as administrator-only, and applies its normal checks to every path form that Docker or Podman accepts as an API version, including the agent's `/v1/` and `/v2/` prefixes for anything the agent does not serve itself. Portainer does not use the native API itself, and the agent routes that Portainer uses (browse, Docker Hub, host information and the like) are unchanged. The fix is in the Portainer server only: nothing needs to change on the agent, the Edge Agent or the Podman host, and the behaviour is the same in Community Edition and Business Edition.\n\nAfter upgrading, requests to these paths from non-administrators are refused with a permission error. In Business Edition, environment administrators also lose access to these paths; only Portainer administrators and Edge administrators keep it.\n\n## Impact\n\n- **Bypass of the environment security settings on Podman.** A non-administrator can create and start containers that Portainer would refuse on the Docker-compatible path, including privileged containers, host namespaces, added devices and capabilities, and bind mounts of host paths.\n- **Host compromise.** On a rootful Podman installation, a privileged container that mounts the host filesystem gives root on the Podman host, with read and write access to host files and the other workloads running there.\n- **Cross-user access.** The native API also covers containers, pods, images and volumes that belong to other users or to administrators, because the per-resource ownership checks are skipped on this path.\n\n## Credit\n\nReported by **oz9un**, who found the unchecked native API path on Podman environments and showed it leads to root on the host.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.22.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-qr4m-3xqq-6v53"
+    }
+  ]
+}

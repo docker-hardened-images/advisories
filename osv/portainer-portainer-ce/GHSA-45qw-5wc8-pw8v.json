@@ -1,0 +1,63 @@
+{
+  "modified": "2026-11-19T03:35:13Z",
+  "published": "2026-11-19T03:35:13Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-45qw-5wc8-pw8v",
+  "details": "## Summary\r\n\r\nPortainer can integrate with Amazon Elastic Container Registry (ECR). For an ECR registry, Portainer caches a short-lived registry authorization token on the registry record and refreshes it when needed. The cached token is a working docker-login credential for the registry, valid for about 12 hours.\r\n\r\nTwo read endpoints that return registry records to standard users removed the stored password but not this cached token: the environment registry list (`GET /api/endpoints/{id}/registries`) and the registry inspection endpoint (`GET /api/registries/{id}`). Any authenticated standard user who could read a registry through either endpoint received the token and its expiry time in the response.\r\n\r\n## Severity\r\n\r\n**High**\r\n\r\nThe issue is exploitable over the network with a single request. It needs a valid low-privilege account, no user interaction, and an ECR registry that holds a cached token. The impact is the loss of confidentiality of a credential held by Portainer, so confidentiality impact on the vulnerable system is high. Impact on subsequent systems is not scored: the credential authenticates to the customer's ECR registry, but what it can do there depends on the AWS IAM principal that Portainer uses for the registry, which the deployer chooses. Pushing images and availability effects were not demonstrated and are not scored.\r\n\r\n## Affected Versions\r\n\r\nThe cached token has been returned in these responses since Portainer gained ECR registry support.\r\n\r\nPortainer Community Edition and Portainer Business Edition are both affected on the 2.45.x line. Portainer Business Edition 3.0.0 and later contain the fix; Community Edition is not part of the 3.x line.\r\n\r\nFixes are included in the following releases:\r\n\r\n| Branch       | First vulnerable | Fixed in   |\r\n|--------------|------------------|------------|\r\n| 2.39.x (LTS) | 2.39.0           | **2.39.9** |\r\n| 2.45.x (LTS) | 2.45.0           | **2.45.4** |\r\n\r\nPortainer releases prior to 2.39.0 are end-of-life and will not receive a fix. Users on EOL versions should upgrade to a supported LTS branch.\r\n\r\n## Workarounds\r\n\r\nAdministrators who cannot immediately upgrade can reduce exposure by:\r\n\r\n- **Limit what the ECR credential can do.** Use an AWS IAM principal for Portainer that has pull-only access to the specific repositories it needs, so a token obtained from Portainer carries only that scope. Least-privilege IAM is the deployer’s responsibility under Portainer’s shared responsibility security policy and limits what a token can do. Returning the token to standard users was Portainer’s responsibility, and is fixed.\r\n- **Reduce where the registry is assigned.** Remove the ECR registry from environments and namespaces where standard users should not be able to read it, so fewer users can reach it through these endpoints.\r\n- **Rotate if exposure is suspected.** Review ECR access logs (CloudTrail) for pulls or pushes from unexpected addresses, and rotate the access keys Portainer uses for the registry. Tokens also expire on their own after about 12 hours.\r\n\r\nNone of these replace the fix.\r\n\r\n## Affected Code\r\n\r\nBoth response sanitisers for registry records cleared the password and management configuration but left the token fields populated. `hideRegistryFields` in the environment registry list handler (pre-fix, same shape in both editions):\r\n\r\n```go\r\nfunc hideRegistryFields(registry *portainer.Registry, hideAccesses bool) {\r\n\tregistry.Password = \"\"\r\n\tregistry.ManagementConfiguration = nil\r\n\tif hideAccesses {\r\n\t\tregistry.RegistryAccesses = nil\r\n\t}\r\n}\r\n```\r\n\r\n`hideFields` in the registries handler had the same omission. The `AccessToken` field is serialised whenever it is non-empty, so the token went out in the response.\r\n\r\nThe fix clears `AccessToken` in both helpers for every caller, and also clears `AccessTokenExpiry` for standard users. Stored registry records are not changed, so ECR image pulls and namespace pull secrets keep working. Registry creation and update responses were already scrubbed with the same helper.\r\n\r\n## Impact\r\n\r\n- **Disclosure of a registry credential.** A standard user obtains a docker-login credential for the ECR registry that Portainer holds, and can use it outside Portainer while the token is valid, about 12 hours, and again whenever Portainer refreshes it.\r\n- **Reach into the container supply chain.** The token carries the permissions of the AWS IAM principal behind it. Depending on that principal, the holder can pull private images and, if it has push permission, push images that environments may later deploy.\r\n- **Role boundaries.** On Business Edition, a user whose role does not allow image pull, push or delete (such as the read-only role) could use the token to pull, push and delete images directly on the registry, which Portainer denies that role. Community Edition has no such roles, but a standard user with access to the registry also received the token.\r\n- **No effect on other registry types.** Registries that use a username and password were already redacted; this issue concerns the cached ECR token only.\r\n\r\n## Timeline\r\n\r\n- 2026-10-13: Reported via GitHub Security Advisory by **seslo82**.\r\n- 2026-10-13: Fix merged to `develop`.\r\n- 2026-10-22: Fix merged to `release/2.45`.\r\n- 2026-10-29: 3.0.0 released with the fix.\r\n- 2026-11-10: Fix merged to `release/2.39`.\r\n- 2026-11-19: 2.45.4 and 2.39.9 released with the fix.\r\n- 2026-11-19: Advisory published.\r\n\r\n## Credit\r\n\r\n- **seslo82**: reported the cached ECR token disclosure on a standard-user request path and supplied a reproduction against Portainer 2.45.2.\r\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-45qw-5wc8-pw8v"
+    }
+  ]
+}

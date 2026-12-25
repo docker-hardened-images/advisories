@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-10T01:38:15Z",
+  "published": "2026-12-10T01:38:14Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-mfwg-8qwj-fgw3",
+  "details": "## Summary\n\nPortainer lets administrators restrict Docker containers to particular users and teams through resource controls. A non-administrator who has access to an environment can normally see and act on only the containers a resource control makes accessible to them, and the Docker API proxy enforces this on every container request, including inspection.\n\nPortainer also exposes a dedicated endpoint that reports a container's GPU configuration. This endpoint checked only that the caller had access to the environment. It never checked the resource control of the container named in the request, so any authenticated user with access to a Docker environment could read the GPU configuration of a container they are denied access to. The target can be named by full ID, short ID or name, and container identifiers are readily enumerable by any environment user.\n\nThe response is limited to the container's GPU device setting: none, all devices, or a list of device identifiers. It does not include environment variables, mounts or other configuration. A second, smaller effect is that the endpoint answers differently for a container that exists and one that does not, which lets the caller confirm that a container with a given ID or name is present.\n\nContainer recreation had the same class of gap on a different endpoint and is covered by the separate advisory GHSA-jx29-p68r-pvh9.\n\n## Severity\n\n**Medium**\n\nThe endpoint is reachable over the network with low attack complexity and no user interaction. The attacker needs a Standard account with access to a Docker environment, which is the default posture for a regular user, and no special attack requirements are scored because container identifiers and names are enumerable. Impact on Portainer itself is limited to a small loss of confidentiality: the GPU device setting of a container the caller is denied, and confirmation that the container exists. There is no impact on integrity or availability, and no impact on subsequent systems, because the response carries no credentials, secrets or configuration that reaches beyond the container's own device assignment. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for deciding which users can reach which environments.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe GPU inspection endpoint has never checked the container's resource control. It is present from release 2.15.0, and every release since is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. Portainer 3.x is a Business Edition release only.\n\n| Branch                                | First vulnerable | Fixed in                                                       |\n|---------------------------------------|------------------|----------------------------------------------------------------|\n| 3.1.x (STS)                           | 3.1.0            | none, short-term release, no fix planned; upgrade to **3.2.0** |\n| 3.0.x                                 | 3.0.0            | none, end of life; upgrade to **3.2.0**                        |\n| 2.45.x (LTS)                          | 2.45.0           | **2.45.5**                                                     |\n| 2.40.x to 2.44.x (STS)                | 2.40.0           | none, end of life; upgrade to **2.45.5**                       |\n| 2.39.x (LTS)                          | 2.39.0           | none, end of life                                              |\n| 2.15.x to 2.38.x (LTS and STS)        | 2.15.0           | none, end of life                                              |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nPortainer releases before 2.15.0 do not contain the endpoint. Business Edition releases before 2.21.4 were not assessed. Release lines marked end of life, and short-term releases marked no fix planned, will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit access to Docker environments.** The attack needs a user with access to the environment that runs the container. Remove environment access from users and teams who do not need it, at the cost of those users no longer managing the environment.\n- **Treat GPU assignments as visible to environment users.** The exposed data is a device setting, not a secret. If a container's GPU assignment is sensitive in your deployment, place it in an environment that untrusted Standard users cannot reach.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now resolves the container named in a GPU inspection request (by full ID, short ID or name) and checks its resource control, directly or inherited from its stack or service, before returning anything. This is the same rule the Docker API proxy applies to every other container operation. Administrators, and in Business Edition users with environment-wide resource access, proceed; other callers need a resource control that makes the container accessible to them. A denied caller receives `403`, and a container that does not exist returns `404`. Nothing outside the server must change, and no agent upgrade is required.\n\nUsers who relied on reading the GPU configuration of containers they do not own now receive `403`. Grant the user access to the container through its resource control, or have an administrator perform the operation.\n\n## Impact\n\n- **Disclosure of GPU device assignments.** A non-administrator can read whether any container in an environment uses no GPU, all GPUs, or specific GPU devices, including containers restricted to administrators or other teams.\n- **Confirmation that a container exists.** The endpoint answers differently for a container that exists and one that does not, so a caller can confirm that a container with a given ID or name is present in an environment even when the Docker proxy hides it.\n- **Bypass of the resource-control permission model.** Per-container grants are the layer Portainer uses to separate users' resources; this endpoint never consulted that layer, so it gave two authorization answers for the same container depending only on which route carried the request. The data exposed is small: no environment variables, mounts or other configuration are returned.\n\n## Credit\n\n**huynvi** first reported the missing per-container authorization on the GPU inspection endpoint. We also thank **iaohkut-from-NightWolf-Team** and **sprino-bot** for independent reports.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.15.0"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-mfwg-8qwj-fgw3"
+    }
+  ]
+}

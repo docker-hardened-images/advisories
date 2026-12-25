@@ -1,0 +1,87 @@
+{
+  "modified": "2026-12-21T17:49:39Z",
+  "published": "2026-12-10T01:40:16Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-f8hp-hm25-m6cf",
+  "details": "## Summary\n\nPortainer lets users attach an access policy (a resource control) to Docker, Swarm and Kubernetes resources such as containers, stacks, volumes, networks, secrets, configs and custom templates. A resource control can be marked Public, which makes the resource visible and usable by every Portainer user. The update endpoint for resource controls checked whether the caller could use the control in its stored state, then applied the caller's requested values and validated the result. Because a Public control passes both checks, the endpoint did not enforce the documented rule that a non-administrator cannot set a control to non-public. Any authenticated non-administrator could therefore convert a Public resource control into a private one that only they can access.\n\nThe same endpoint serves every resource type that carries a resource control, so the issue is not limited to one feature. Portainer's own access-control rules were meant to prevent this; the check never compared the previous state with the requested one.\n\n## Severity\n\n**High**\n\nThe attack needs only a single authenticated request against the resource control update endpoint, so complexity is low and no special preconditions are needed. The caller needs an ordinary authenticated account with access to the environment; no administrator rights and no user interaction are required. Within Portainer, the attacker gains exclusive control of the target resource's access policy (high integrity impact) and locks every other user and team out of it until an administrator intervenes (high availability impact). The flaw does not expose additional data by itself and does not by itself reach systems beyond Portainer's own access-control model, so no subsequent-system impact is scored. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for network exposure and for deciding which users hold accounts and which resources are shared publicly.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe flawed update logic is long-standing. It is present in every release we assessed, back to 2.21.4, in both editions.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions.\n\n| Branch                       | First vulnerable      | Fixed in                                 |\n|------------------------------|-----------------------|------------------------------------------|\n| 3.1.x and 3.0.x (STS)        | 3.0.0                 | **3.2.0**                                |\n| 2.45.x (LTS)                 | 2.45.0                | **2.45.5**                               |\n| 2.40.x to 2.44.x (STS)       | 2.40.0                | none, end of life                        |\n| 2.39.x (LTS)                 | 2.39.0                | none, end of life                        |\n| 2.21.x to 2.38.x (LTS and STS) | 2.21.4 (earliest assessed) | none, end of life                  |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.21.4 were not assessed. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit who can use shared resources.** Avoid marking resources Public where other users hold standard accounts, since only Public controls are exposed to this conversion.\n- **Audit access policies.** Review resources whose ownership changed unexpectedly, and restore their access policy as an administrator.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nPortainer now allows only administrators to change a Public resource control to a non-public one. The check compares the stored state of the control with the requested state, and the read, check and update run as a single transaction so concurrent requests cannot bypass it. The fix applies to both editions, and nothing outside the server (agents, configuration, redeployment) needs to change.\n\nAfter upgrading, a non-administrator who made a resource Public can no longer revert it to private or team-only access; the request is refused with a permission-denied error and an administrator must make the change. Non-administrators can still update controls that are not Public.\n\n## Impact\n\n- **Loss of access for other users.** Every other user and team, including the resource's original owner, is locked out of the resource until an administrator restores access.\n- **Exclusive control of resources inside Portainer.** The attacker alone can then rename, update, redeploy or delete the affected resource through Portainer, including shared stacks and services.\n- **Scale.** The attacker can repeat the request for every Public resource they can enumerate, across resource types, so a single account can take over a whole environment's shared resources.\n- **No self-service recovery.** Owners cannot revert the change themselves; an administrator must intervene.\n\n## Credit\n\n**j0hndo** first reported that a non-administrator can convert a Public resource control into a private one. We also thank **ICTIronByte** (Michael Stochl, ICT IronByte) for an independent report.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.21.4"
+            },
+            {
+              "fixed": "2.45.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.45.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-f8hp-hm25-m6cf"
+    }
+  ]
+}

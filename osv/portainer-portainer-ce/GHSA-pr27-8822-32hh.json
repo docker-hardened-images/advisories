@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-10T02:22:30Z",
+  "published": "2026-12-10T02:22:30Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-pr27-8822-32hh",
+  "details": "## Summary\n\nPortainer's login page accepts a `returnUrl` query parameter and, once the user has logged in (or straight away when a session already exists), navigates the browser to it. The check only required the target to share Portainer's origin, so any path was accepted, including the rest of `/api/`. Because Portainer's own page starts that navigation, the browser treats it as a same-site request and sends the session cookie with it.\n\nPortainer's Kubernetes proxy forwards the `proxy` subresource of services and pods (and nodes) to the cluster and returns the workload's own response on the Portainer origin. A standard user who can deploy a workload and a Service (or a pod) in one namespace of a Kubernetes environment can therefore serve an HTML page with script that, when an administrator follows a crafted link to the real Portainer host, runs on the Portainer origin with the administrator's session. In the reporter's test the script created a new Portainer administrator and started a privileged pod in `kube-system`, which gave root on the node.\n\nThe same exposure applied to the exec, attach and port-forward subresources and to WebSocket upgrades on the environment proxy routes, because any page that can make the browser send the session cookie could open them as the signed-in user. The flaw is present in both Community Edition and Business Edition, and applies to local, Agent and Edge Agent Kubernetes environments.\n\n## Severity\n\n**Critical**\n\nExploitation needs only network access to the Portainer host and a standard user who can deploy a workload in one namespace (low attack complexity, low privileges required). It also needs one deliberate action from an administrator: following a crafted link to the real Portainer host. Once they do, no further interaction is needed. The impact on Portainer is high on all three properties: script running as the administrator can read and change anything the administrator can, including creating further administrators. The subsequent-system impact is also high: Portainer connects to the Kubernetes cluster with cluster-administrator rights, so the same script can start privileged workloads and reach the node. See Responsibility and intended use below for how responsibility for this issue is split.\n\n## Responsibility and intended use\n\nPortainer follows a shared-responsibility model (https://docs.portainer.io/advanced/security). Portainer is responsible for its security controls working as documented: content that a standard user controls must not run with an administrator's session, and a request that should be refused but is accepted is a Portainer defect, and this advisory covers one. In our application of that model, the operator is responsible for deciding which users may deploy workloads to which namespaces, and for who can reach the Portainer instance.\n\nPortainer Community Edition is intended for homelabs and other non-production use. It is provided as-is and receives security fixes on the latest release only (see the \"Intended use\" section of the Community Edition README, https://github.com/portainer/portainer#intended-use, and the Security Policy, https://github.com/portainer/portainer/security/policy). For any deployment where security posture matters, use Portainer Business Edition on a supported release line (see the Portainer release lifecycle). This advisory covers both editions because they share the affected code.\n\n## Affected Versions\n\nThe post-login `returnUrl` flow was introduced in 2.44.0, and every release from 2.44.0 up to the fixed versions below is affected.\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions, except that the 3.x lines are Business Edition only.\n\n| Branch       | First vulnerable | Fixed in                                  |\n|--------------|------------------|-------------------------------------------|\n| 3.1.x (STS)  | 3.1.0            | **3.2.0** (Business Edition)              |\n| 3.0.x (STS)  | 3.0.0            | none, end of life                         |\n| 2.45.x (LTS) | 2.45.0           | **2.45.5**                                |\n| 2.44.x (STS) | 2.44.0           | none, end of life                         |\n\nPortainer Community Edition receives security fixes on the latest release only; Community Edition users on any earlier release should upgrade to the latest release.\n\nVersions before 2.44.0 do not contain the `returnUrl` flow and were not assessed for this issue. Release lines marked end of life will not receive a fix; users on those lines should upgrade to a supported release.\n\n## Workarounds\n\nAdministrators who cannot upgrade immediately can reduce exposure by:\n\n- **Limiting who can deploy workloads.** Remove standard users and teams from Kubernetes environments, or from the namespaces they can deploy into, and enable the setting that restricts access to the `default` namespace. Without a workload the user controls, the link has nothing to serve.\n- **Blocking the two halves at a reverse proxy.** Refuse requests whose `returnUrl` query parameter points under `/api/`, and refuse requests to the Kubernetes `services`, `pods` and `nodes` `proxy` paths that carry the Portainer session cookie. Use `kubectl proxy` or an API key for legitimate access to workloads instead.\n- **Auditing for compromise.** Review recently created Portainer users with the administrator role, privileged or `hostPath` pods in system namespaces, and Services and pods created by non-administrators that serve web content.\n- **Prefer a supported edition.** Where security posture matters, run Portainer Business Edition on a supported release line; Community Edition is intended for non-production use and is patched on the latest release only.\n\nNone of these replace the fix.\n\n## Fix\n\nA `returnUrl` may now only lead back to the Portainer application, to an installed add-on, or (Business Edition) to the OIDC provider's sign-in; any other path is ignored and the user lands on the home page. This is enforced everywhere a `returnUrl` is stored or followed, and it respects a base path when Portainer is served from a sub-path.\n\nSeparately, the server now refuses any request that carries the Portainer session cookie and either opens a WebSocket or targets the `proxy`, `exec`, `attach` or `port-forward` subresource of a workload (or the `proxy` subresource of a node) on every environment proxy route. This closes the exposure whatever way the browser is made to send the cookie. Access with a Portainer-issued kubeconfig or an API key is unchanged. The Portainer UI's own consoles and kubectl shell use a different path and are unaffected. The fix is in the Portainer server only: nothing needs to change on the agent, the Edge Agent or the cluster, and the behaviour is the same in Community Edition and Business Edition.\n\nAfter upgrading, a script that logs in with a session cookie and then reaches a workload through the environment proxy, even if it also sends a bearer token, is refused with a 403. Such scripts should drop the cookie and use an API key or a kubeconfig.\n\n## Impact\n\n- **Administrator takeover of Portainer.** Script served by a standard user's workload runs with the administrator's session and can create administrators, read credentials and secrets that Portainer stores, and change any setting.\n- **Cluster compromise.** Portainer reaches the cluster with cluster-administrator rights for administrators, so the script can start privileged pods that mount the node filesystem, which gives root on the node and onward reach to every workload and Secret on the cluster.\n- **Privilege escalation across users.** A user who is limited to one namespace obtains the rights of any administrator who follows the link, on every environment that administrator manages.\n- **Shell and stream access.** Without the fix, any page that can make the browser send the session cookie could also open exec, attach, port-forward and watch streams as the signed-in user.\n\n## Credit\n\nReported by **oz9un**, who found that the `returnUrl` flow carries the administrator's session to a workload served through the Kubernetes proxy, and demonstrated the path from a standard user to root on the node.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.44.0"
+            },
+            {
+              "fixed": "2.45.5"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.2.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-pr27-8822-32hh"
+    }
+  ]
+}

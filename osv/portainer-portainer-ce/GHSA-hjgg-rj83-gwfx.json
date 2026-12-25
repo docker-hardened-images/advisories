@@ -1,0 +1,87 @@
+{
+  "modified": "2026-11-19T03:23:40Z",
+  "published": "2026-11-19T03:23:40Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-hjgg-rj83-gwfx",
+  "details": "## Summary\n\nPortainer lets administrators restrict Docker resources, including Swarm services, to particular users and teams through resource controls. A non-administrator who has access to an environment can normally act only on the services a resource control makes accessible to them, and the Docker API proxy enforces this on every service request.\n\nPortainer also exposes a dedicated endpoint, `PUT /api/endpoints/{id}/forceupdateservice`, that force-updates a Swarm service and optionally re-pulls its image. This endpoint checked only that the caller had access to the environment. It never checked the resource control of the service named in the request, so any authenticated user with access to a Swarm environment could force-update a service they are denied access to.\n\nPortainer operates a [shared-responsibility security model](https://docs.portainer.io/advanced/security): administrators decide who may access each environment and each resource, and Portainer is responsible for enforcing those decisions as configured. This issue is on Portainer's side of that line — a resource control set by an administrator was not applied on this endpoint.\n\nBoth Portainer Community Edition and Portainer Business Edition are affected. In Business Edition the role-based access check limits the endpoint to roles that may force-update services at all, but that is a check on the role, not on the individual service, and does not mitigate the issue for Standard users.\n\n## Severity\n\n**Medium**\n\nThe endpoint is reachable over the network with low attack complexity and no user interaction. The attacker needs a Standard account with access to a Docker Swarm environment. The service is identified by name or ID; Swarm service names follow the predictable `\u003cstack\u003e_\u003cservice\u003e` form, so no special attack requirements are scored. There is no confidentiality impact: the request discloses nothing beyond whether a service exists. Integrity impact is low: with `pullImage` set, a service pinned to an image digest is re-resolved against its tag, so the service may start running a different image, but the attacker does not choose that image through Portainer. Availability impact is low: the tasks of the targeted service are recreated, which interrupts that service for the duration of the rolling update and can be repeated, but does not take the environment down. Impact on subsequent systems is not scored.\n\n## Affected Versions\n\nPortainer Community Edition and Portainer Business Edition share release version numbering; the table below applies to both editions. Portainer 3.x is a Business Edition release only.\n\n| Branch        | First vulnerable | Fixed in |\n|---------------|------------------|----------|\n| 2.39.x (LTS)  | 2.39.0           | 2.39.9   |\n| 2.45.x (LTS)  | 2.45.0           | 2.45.4   |\n| 3.0.x         | 3.0.0            | 3.1.0    |\n\nPortainer 3.0.x reaches end of life on 2026-11-19 and receives no backport; users on 3.0.x should upgrade to 3.1.0.\n\nPortainer 2.40.x through 2.44.x are also affected and have reached end of life; users on those releases should upgrade to a supported LTS branch. Portainer releases prior to 2.39.0 are end-of-life and will not receive a fix.\n\n## Workarounds\n\nAdministrators who cannot immediately upgrade can reduce exposure by:\n\n- **Limit Standard-user access to Swarm environments.** Remove environment access from users and teams who do not need it. The attack needs access to the environment that runs the service.\n- **Use a role without service update rights (Business Edition).** The Helpdesk and Read-only User roles cannot call this endpoint.\n\nDocker standalone environments are not affected, as the endpoint acts only on Swarm services. None of these replace the fix.\n\n## Affected Code\n\nThe handler, `endpointForceUpdateService` in `api/http/handler/endpoints/endpoint_force_update_service.go`, authorized the environment and then updated whichever service the request body named.\n\n```go\n// api/http/handler/endpoints/endpoint_force_update_service.go — before the fix\nerr = handler.requestBouncer.AuthorizedEndpointOperation(r, endpoint) // environment access only\n// ...\nservice, _, err := dockerClient.ServiceInspectWithRaw(ctx, payload.ServiceID, ...)\nservice.Spec.TaskTemplate.ForceUpdate++\nif payload.PullImage {\n    // drops the digest, leaving the mutable tag\n    service.Spec.TaskTemplate.ContainerSpec.Image = strings.Split(image, \"@sha\")[0]\n}\nnewService, err := dockerClient.ServiceUpdate(ctx, payload.ServiceID, service.Version, service.Spec, ...)\n```\n\nThe equivalent request through the Docker API proxy, `POST /api/endpoints/{id}/docker/services/{serviceID}/update`, is checked against the service's resource control and returns `403` for the same caller.\n\nThe fix loads the resource control of the inspected service and applies the same access rule as the Docker proxy: administrators and environment administrators proceed, and other users need a resource control that makes the service accessible to them, whether set directly, through a team, as public, or inherited from the service's stack. A caller who is denied receives the same `404 service not found` response as for a missing service, so the endpoint does not reveal whether a service exists. The update uses the resolved service ID, not the name or ID supplied in the request, so a name or short-ID alias cannot bypass the check. It ships in 2.39.9, 2.45.4 and 3.1.0.\n\n## Impact\n\n- **Unauthorized restart of Swarm services.** A Standard user can force the tasks of any service on an environment they can access to be recreated, including services restricted to administrators or to other teams.\n- **Loss of image digest pinning.** With `pullImage` set, a service pinned to `image@sha256:…` is updated to the mutable tag and re-resolved against the registry, so it runs whatever that tag points to at the time.\n- **Service existence disclosure.** The response distinguished an existing service from a missing one.\n\nThe endpoint does not return the service's configuration, environment variables or secrets, and does not let the caller change the service specification beyond the two effects above.\n\n## Timeline\n\n- 2026-09-25: Reported via GitHub Security Advisory by **tao0845**.\n- 2026-10-05: Duplicate report received via GitHub Security Advisory by **huynvi**; merged into this advisory with credit.\n- 2026-10-23: Duplicate report received via GitHub Security Advisory by **manus-pi**; merged into this advisory with credit.\n- 2026-10-27: Duplicate report received via GitHub Security Advisory by **iaohkut-from-NightWolf-Team**; merged into this advisory with credit.\n- 2026-11-09: Duplicate report received via GitHub Security Advisory by **tsurutanmen**; merged into this advisory with credit.\n- 2026-11-17: Fix merged to `develop`, and backports merged to the 2.45 and 2.39 release branches.\n- 2026-11-19: Fixed releases 3.1.0, 2.45.4 and 2.39.9 published.\n- 2026-11-19: Advisory published.\n\n## Credit\n\n- **tao0845** — discovered and reported the missing per-service authorization on the force-update endpoint.\n- **huynvi** — independently reported the same gap, with a proof of concept on Portainer CE 2.45.1.\n- **manus-pi** — independently reported the same gap, including the image digest stripping and the service existence oracle.\n- **iaohkut-from-NightWolf-Team** — independently reported the same gap, with a proof of concept on Portainer CE 2.45.2, re-verified on 2.45.3.\n- **tsurutanmen** — independently reported the same gap, with a static analysis of the handler.\n",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.39.0"
+            },
+            {
+              "fixed": "2.39.9"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "2.40.0"
+            },
+            {
+              "fixed": "2.45.4"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "portainer-portainer-ce",
+        "purl": "pkg:dhi/portainer-portainer-ce"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "3.0.0"
+            },
+            {
+              "fixed": "3.1.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/portainer/portainer"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/portainer/portainer/security/advisories/GHSA-hjgg-rj83-gwfx"
+    }
+  ]
+}
