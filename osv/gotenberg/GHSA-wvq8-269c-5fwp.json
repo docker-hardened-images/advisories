@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-26T12:15:53Z",
+  "published": "2026-12-26T12:15:53Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-wvq8-269c-5fwp",
+  "details": "\u003e **Maintainer's note:** Gotenberg allows every outbound destination by default. This matters only to those who restrict them, with `--chromium-deny-private-ips` or an allow or deny list.\n\n### Summary\n\nGotenberg configures Chromium with --proxy-server and the pinning proxy but sets no --force-webrtc-ip-handling-policy / WebRtcIPHandlingPolicy and no --disable-webrtc. A rendered page can create an RTCPeerConnection and make Chromium send STUN/ICE requests over UDP to an arbitrary IP:port. That traffic is not a fetch, not a WebSocket handshake and not a CONNECT tunnel, so it never reaches DecideOutbound, IsPublicIP or the deny/allow lists.\n\n### Details\n\npkg/modules/chromium/browser.go:447-584 (chromiumSwitches) contains no force-webrtc-ip-handling-policy, no webrtc-ip-handling-policy and no disable-webrtc; chromiumDisableFeatures (browser.go:56) lists no WebRTC feature; build/chromium-policies/ only holds distrusted-cas.json (no WebRtcIPHandlingPolicy). The only outbound layers are --proxy-server (browser.go:544) and the pinning proxy, which speaks TCP HTTP/CONNECT only (pkg/gotenberg/proxy.go:237-243 routes CONNECT to handleConnect, everything else to handleForward), plus CDP interception (chromium/events.go:200 fetch.EventRequestPaused, :89 network.EventWebSocketCreated).\n\nContrast: the same blind spot was explicitly closed for WebSockets — browser.go:547-566 sets proxy-bypass-list=\u003c-loopback\u003e with a comment explaining that a WebSocket handshake is never surfaced as a fetch.EventRequestPaused and that the pinning proxy is the only layer that sees it; events.go:105-142 and browser.go:1006 wire decideTunnel into the WS listener. No equivalent exists for UDP: no switch, no policy, no interception.\n\nDedup: none of the 51 published GHSAs cover WebRTC/ICE. The closest (GHSA-xpq6-ff62-h26h, GHSA-73vq-mh8c-27wg, GHSA-pr34-75c7-f9h3, GHSA-8g49-v2h4-f554) concern TCP handshakes routed to the proxy; this is a different transport no layer sees.\n\n### Proof of concept\n\nPOST /forms/chromium/convert/html with index.html:\n\u003cscript\u003e\nconst pc = new RTCPeerConnection({iceServers:[{urls:'stun:10.0.0.5:6379'}]});\npc.createDataChannel('x');\npc.onicecandidate = e =\u003e { if (!e.candidate) window.done = true; };\npc.createOffer().then(o =\u003e pc.setLocalDescription(o));\n\u003c/script\u003e\nand waitForExpression=window.done===true.\n\nPresence/timing of srflx candidates reveals whether the internal UDP port answers; host candidates reveal the container's local addresses.\n\n### Impact\n\nBlind UDP SSRF (scanning internal UDP ports) and disclosure of the container's internal addresses from unauthenticated content on a default instance (JS enabled), bypassing precisely the --chromium-deny-private-ips flag documented as the SSRF mitigation. No application-level response read. Conditional on documented Chromium behaviour (ICE does not go through the HTTP proxy, which is why --force-webrtc-ip-handling-policy=disable_non_proxied_udp exists); the absence of any guard in the code is certain.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "9.17.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-wvq8-269c-5fwp"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-26T12:15:43Z",
+  "published": "2026-12-26T12:15:43Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6hrp-q6q4-cg5p",
+  "details": "### Summary\n\nPOST /forms/libreoffice/convert accepts nativePages and pagesPerExport without any upper bound. selectedPages() expands every comma-separated part into an []int without limiting the number of parts or the total length, so a ~700 KB form field produces 200 million ints (1.6 GB, up to ~3.2 GB during append growth) inside the Gotenberg Go process. With pagesPerExport=1 the same selection then materialises one string per page and triggers one full LibreOffice export per part.\n\n### Details\n\nRoot cause: pkg/modules/libreoffice/api/pages.go:41-46 — the loop appends every page of every range part to []int and never checks ctx.Err(); each part is clamped to [0, count-1] (pages.go:102-124) but neither the part count nor len(pages) is bounded. Inputs: pkg/modules/libreoffice/routes.go:55 (String(\"nativePages\", \u0026options.PageRanges), identity parser) and routes.go:99 (Int(\"pagesPerExport\", \u0026options.PagesPerExport, api.Min(0)) with no Max). Call chain: routes.go:32 -\u003e routes.go:192 libreOffice.Pdf -\u003e api/api.go:752 a.convert -\u003e api/api.go:773 a.parts -\u003e api/api.go:906 selectedPages. Then api/api.go:911-925 builds parts []string with one string per chunk of size pages, and api/api.go:802-816 runs a supervised LibreOffice export per part.\n\nContrast: the sibling pdf module was hardened for this exact class — pkg/modules/pdf/executor.go:620-624 clamps every := min(*s.Every, pageCount) with a comment referencing GHSA-5w6x-29mm-wm9w (\"appended page numbers until memory ran out\"), and splitGroups (executor.go:617-647) yields one group at a time with a ctx.Err() check between parts (executor.go:598). parts() instead expands the whole selection eagerly. The module also bounds layout memory elsewhere (maxLayoutPixels, api/api.go:933).\n\nMitigations do not cover it: --libreoffice-max-memory and WatchContainerMemory only watch the lok process tree (libreoffice/api/libreoffice.go:611-625); hardTimeoutMiddleware does not stop the handler goroutine (api/middlewares.go:636-649); --api-body-limit defaults to 0. A plain .txt of a few MB is enough (non-zip, so picturePixels returns false at api/api.go:945 and the one-export early return at api/api.go:880-887 does not apply).\n\n### Proof of concept\n\npython3 -c \"print('line\\n'*1200000)\" \u003e big.txt          # ~2000 pages\npython3 -c \"open('expr.txt','w').write('1-2000,'*250000)\" # ~1.75 MB\ncurl -F files=@big.txt -F pagesPerExport=1 -F nativePages=\"$(cat expr.txt)\" http://gotenberg:3000/forms/libreoffice/convert\n\n# Smaller variants that already hurt:\n# '1-2000,'*10000 (70 KB)  -\u003e 20M ints (160 MB)\n# '1-2000,'*100000 (700 KB) -\u003e 200M ints (1.6 GB)\n\n### Impact\n\nUnauthenticated denial of service by OOM of the Gotenberg process itself (not lok), from a few hundred KB of form data on a default route. The same field is also an unbounded CPU/disk multiplier (one full export per page when pagesPerExport=1).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.15.0"
+            },
+            {
+              "fixed": "9.17.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-6hrp-q6q4-cg5p"
+    }
+  ]
+}
