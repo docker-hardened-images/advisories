@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-26T12:15:34Z",
+  "published": "2026-12-26T12:15:34Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-c776-35ch-2xqj",
+  "details": "### Summary\n\ndownscaleImagesTo is a form field with no upper bound. With downscaleImagesTo=1 every JPEG/PNG in an OOXML/ODF package is rewritten: a PNG up to 100 Mpx (maxPicturePixels, per image only) is fully decoded with image.Decode and copied into a new image.NewRGBA inside the Gotenberg Go process, before any LibreOffice concurrency slot. A ~400 KB monochrome PNG allocates ~800 MB, about 2000x amplification.\n\n### Details\n\npkg/modules/libreoffice/routes.go:98 Int(\"downscaleImagesTo\", \u0026options.DownscaleImagesTo, api.Min(0)) (no Max). api/api.go:748-750 calls downscaledInput before a.convert; api/api.go:1151-1168 -\u003e api/pictures.go:49-94 -\u003e isLargerPicture pictures.go:165-193 (only bound: max(cfg.Width, cfg.Height) \u003e edge \u0026\u0026 width*height \u003c= maxPicturePixels = 100_000_000 at pictures.go:40,192) -\u003e downscaleEntry pictures.go:266-286 reads up to 4*maxPicturePixels+1 encoded bytes (:277) -\u003e downscalePicture pictures.go:292-311 image.Decode (:293) allocates the full bitmap and image.NewRGBA (:308) allocates a second one for the RGBA copy.\n\nThe decode runs in the Gotenberg process before any concurrency slot: api/api.go:752 calls a.convert, which only enters a.supervised/a.supervisor.Run afterwards (api/api.go:772-816). The memory guard (pkg/gotenberg/memory.go:176-203) watches only the lok process tree; if the Go process is the largest consumer, held*2 \u003c anon (memory.go:197) is true and nothing is killed.\n\nContrast: the layout path never decodes (placeholderEntry reads at most placeholderHeaderBytes = 1 MiB, pictures.go:606,695) and maxLayoutPixels caps the total at 16 Mpx (api/api.go:933). downscalePictures has only a per-image bound, no aggregate bound and no concurrency limit.\n\n### Proof of concept\n\n# word/media/a.png : uniform PNG 10000x10000 (~400 KB compressed)\ncurl -F files=@bomb.docx -F downscaleImagesTo=1 http://gotenberg:3000/forms/libreoffice/convert\n\nN concurrent requests (no global API limit) allocate N x ~800 MB. The document does not need to be convertible: the allocation happens before the LibreOffice call.\n\n### Impact\n\nUnauthenticated DoS by OOM of the Gotenberg process, ~800 MB allocated for ~400 KB sent, outside any concurrency slot. Requires downscaleImagesTo \u003e 0 (client field, no operator option). Honest caveat: the real peak depends on GC, so the kill is reliable when the container memory limit is a few GB.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.14.0"
+            },
+            {
+              "fixed": "9.17.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-c776-35ch-2xqj"
+    }
+  ]
+}

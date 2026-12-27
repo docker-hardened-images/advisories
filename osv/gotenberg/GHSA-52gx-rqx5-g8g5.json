@@ -1,0 +1,39 @@
+{
+  "modified": "2026-12-26T12:15:56Z",
+  "published": "2026-12-26T12:15:56Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-52gx-rqx5-g8g5",
+  "details": "### Summary\n\nmayRequest() decides whether a LibreOffice conversion may emit outbound requests solely from strings.ToLower(filepath.Ext(inputPath)). inputPath is \u003crequest dir\u003e/\u003cuuid\u003e\u003cext\u003e where \u003cext\u003e is the extension of the client-supplied upload filename (safeExt), not the format LibreOffice loads. A DOCX renamed .html passes the check while the same bytes named .docx are refused, so a document with no reason to make requests (e.g. an OOXML w:altChunk) can still reach internal services.\n\n### Details\n\npkg/modules/libreoffice/api/proxy.go:125-136 — mayRequest(inputPath, enableMacros) returns true for .htm/.html/.xhtml (or enableMacros). proxy.go:111-120 refuse() returns nil (allow) whenever the active conversion has mayRequest true, leaving only the module allow/deny lists (empty by default, libreoffice/api/api.go:460-461) and IP checks (disabled by default, api/api.go:495-498). proxy.go:94-106 stores the flag for the whole conversion; libreoffice.go:573 calls proxy.attach(ctx, logger, mayRequest(inputPath, p.arguments.enableMacros)).\n\nOrigin of the extension: pkg/modules/api/context.go:700 SanitizeFilename(fh.Filename) then context.go:715-719 and :1027-1034 (writeToDisk -\u003e safeExt) produce the on-disk name from the uploaded filename. So the decision is driven by attacker-controlled metadata, not content.\n\nContrast: the same document under its real extension is blocked — integration scenario test/integration/features/libreoffice_convert.feature:1666-1679 (\"Canary in a DOCX's embedded HTML never leaves\") uses test/integration/scenario/altchunk.go:13-69. The repo itself documents that LibreOffice detects OOXML from content (libreoffice_convert.feature:21-23), which invalidates the extension-equals-format assumption behind the guard.\n\nDedup: GHSA-f6qc-32f9-m9cq describes the same effect; this is a bypass of that fix via the data that drives the decision (mayRequest). Not GHSA-3v3v-7mvv-p8cw (signed documents) nor GHSA-f47w-2mr6-4rwm (HTTPS path deny-list).\n\n### Proof of concept\n\nSend the DOCX from test/integration/scenario/altchunk.go under the name altchunk.html:\ncurl -F files=@altchunk.html -F Gotenberg-Output-Filename=foo http://gotenberg:3000/forms/libreoffice/convert\n\nword/chunk.html references \u003clink rel=\"stylesheet\" href=\"http://INTERNAL/...\"\u003e and \u003cimg src=\"http://INTERNAL/...\"\u003e.\n\n### Impact\n\nBypasses the guard that a document with no reason to emit requests emits none (fix for GHSA-f6qc-32f9-m9cq). On a default instance soffice issues GETs to internal services and the \u003cimg\u003e response is rendered into the returned PDF, so the response is exfiltrated, not just blind. Conditional on LibreOffice importing a renamed OOXML as Writer (content-based detection); the Gotenberg side decision on filepath.Ext of a client filename is certain (proxy.go:130).",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "gotenberg",
+        "purl": "pkg:dhi/gotenberg"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "9.13.0"
+            },
+            {
+              "fixed": "9.17.0"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "go",
+        "source_package": "github.com/gotenberg/gotenberg/v9"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/gotenberg/gotenberg/security/advisories/GHSA-52gx-rqx5-g8g5"
+    }
+  ]
+}
