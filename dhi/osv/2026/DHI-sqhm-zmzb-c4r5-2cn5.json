@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-sqhm-zmzb-c4r5-2cn5",
+  "modified": "2026-12-28T11:49:52Z",
+  "published": "2026-12-28T11:49:52Z",
+  "upstream": [
+    "CVE-2026-151658"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\r\n\r\nWhen an imfile wildcard input follows symbolic links, rsyslogd can crash (segmentation fault) on a rename in a directory that imfile watches because of such a link. A local user who may create entries in a watched log directory, or rename files in the directory a followed link points into, can trigger the crash at will and repeat it after every restart. All inputs and outputs of the daemon stop.\r\n\r\n### Impact\r\n\r\nLocal denial of service of the whole rsyslogd process. The attacker needs a local account with write access to one of the directories described under \"Who is affected\"; no network position helps. While rsyslogd is down, nothing is logged, so the crash can be used to suppress logging. Severity: Low.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** rsyslogd terminates; with automatic restart (e.g. systemd `Restart=on-failure`) the attacker can crash it again after each restart, so logging stays interrupted as long as they keep doing it.\r\n- **Checked and ruled out:** The fault is a read through a NULL pointer at a small fixed offset; no memory is written (AddressSanitizer build, both triggers). We see no path to code execution or to disclosure of memory.\r\n- **Not checked:** Platforms other than Linux (imfile's inotify mode is Linux-only; polling mode was only partly checked, see below).\r\n\r\n### Who is affected\r\n\r\n- **Default configuration:** not affected. imfile is not loaded in the default configuration of rsyslog or of the major distributions.\r\n- **Required for exposure:** imfile in inotify mode (the default `mode` on Linux) with a wildcard `File=` pattern whose directory contains symlinks, and one of:\r\n  1. a less trusted user can create entries (for example a symlink) in the watched directory, or\r\n  2. a followed symlink points into a directory where a less trusted user can rename files, and another imfile input names a file in the parent directory of the wildcard's directory, declared after the wildcard input.\r\n  Without a less trusted user, case 2 still crashes rsyslogd on ordinary log rotation (bug report rsyslog#8174, e.g. Kubernetes `/var/log/containers/*.log`).\r\n- **Settings that do NOT protect:** SELinux or AppArmor confinement of rsyslogd does not help: the crash is caused by file system events that rsyslogd is allowed to receive. Running rsyslogd as an unprivileged user does not help either.\r\n- **Not affected:** imfile inputs without wildcards; wildcard directories that only root (or the log-writing service itself) can write to; systems without imfile.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **Make watched directories and link targets root-writable only.**\r\n  *Why it works:* both triggers need a less trusted user to create entries or rename files there.\r\n  *Limit:* does not stop the crash on ordinary rotation in case 2 (a reliability bug, not an attack).\r\n  *Checked:* tested by us.\r\n- **Use `module(load=\"imfile\" mode=\"polling\")`.**\r\n  *Why it works:* the crash happens in the inotify event handler.\r\n  *Limit:* polling has higher latency and CPU cost; checked only for case 2.\r\n  *Checked:* case 2 by the issue reporter; case 1 not tested.\r\n- **Declare plain file inputs before wildcard inputs in the same directory tree.**\r\n  *Why it works:* avoids case 2 only.\r\n  *Limit:* case 1 stays open.\r\n  *Checked:* reported by the issue reporter.\r\n\r\n### Patches\r\n\r\nFixed in rsyslog#8221 (first in daily stable 8.2612.10, built 2026-12-10). Affected: all releases before 8.2612.10 that have imfile symlink support.\r\n\r\n### References\r\n\r\n- https://github.com/rsyslog/rsyslog/issues/8174\r\n- https://github.com/rsyslog/rsyslog/pull/8221\r\n\r\n### Credits\r\n\r\n- Rainer Gerhards of Adiscon with a Claude agent (imfile audit), 2026-11-16\r\n- Anthropic (Claude OSS Scan, ANT-2026-R7273BS7), 2026-11-23\r\n- xiandu568 (public report rsyslog#8174), 2026-12-03 (AI use: not yet stated)\r\n- Robson Pereira (fix for case 2, rsyslog#8197), 2026-12-07 (AI use: not yet stated)",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:H"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-sqhm-zmzb-c4r5-2cn5"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-cc95-63cx-9c9v"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://security-tracker.debian.org/tracker/CVE-2026-151658"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-151658"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://ubuntu.com/security/CVE-2026-151658"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "http://people.ubuntu.com/~ubuntu-security/cve/CVE-2026-151658"
+    }
+  ]
+}
