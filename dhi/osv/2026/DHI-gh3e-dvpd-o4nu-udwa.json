@@ -1,13 +1,13 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-gh3e-dvpd-o4nu-udwa",
-  "modified": "2026-12-28T19:01:16Z",
+  "modified": "2026-12-28T20:55:50Z",
   "published": "2026-12-28T19:01:16Z",
   "upstream": [
     "CVE-2026-159115"
   ],
-  "summary": "### Summary",
-  "details": "### Summary\nnode-forge verified the signature of a certificate over a new DER encoding of the parsed certificate instead of the received bytes. Without any key, an attacker could change the encoding of a certificate, including its `serialNumber`, while the signature still verified. Fixed in node-forge 1.5.0.\n\n### Details\n`cert.verify()` and `pki.verifyCertificateChain()` converted the parsed TBSCertificate to DER and hashed the result. For example, a serial number that was changed from 05 to 0005 was converted back to 05, so the signature was valid, but `cert.serialNumber` was '0005'. Lengths that are not minimal had no effect on the hash either.\n\nIn addition, the `signatureAlgorithm` field, which is not signed, was not compared with the signed `signature` field. RFC 5280, section 4.1.1.2, requires that they are the same.\n\nWith the fix, the received bytes are hashed, and a certificate with different algorithm fields fails to verify. The same applies to the encoding of certification requests (CSRs).\n\n### Patches\nFixed in node-forge 1.5.0.\n\n### Workarounds\nCompare certificates by issuer and numeric serial number, without leading zeros, instead of the `serialNumber` string or a fingerprint.\n### Impact\nApplications that look up certificates by `serialNumber` string or by fingerprint, for example in a list of revoked certificates, are affected. The holder of such a certificate could change it so that it isn't found and still verifies. The names, public key, validity and extension values can't be changed. node-forge itself doesn't check revocation.",
+  "summary": "Forge, also called node-forge, is a native implementation of Transport Layer Security in JavaScript. Prior to 1.5.0…",
+  "details": "Forge, also called node-forge, is a native implementation of Transport Layer Security in JavaScript. Prior to 1.5.0, cert.verify() and pki.verifyCertificateChain() hash a newly encoded TBSCertificate instead of the received signed bytes, and certificate signatureAlgorithm fields are not required to match. An attacker can alter non-canonical encodings, including the serialNumber representation, while the original signature still verifies, which can bypass string-based serial-number or fingerprint lookups such as application-level revocation checks without changing names, keys, validity periods, or extension values. The same reconstructed-byte problem affects certification requests. This issue is fixed in version 1.5.0.",
   "severity": [
     {
       "type": "CVSS_V3",
@@ -762,7 +762,8 @@
         "9.5.7-1",
         "9.5.7-2",
         "9.5.7-3",
-        "9.5.7-5"
+        "9.5.7-5",
+        "9.5.8-0"
       ],
       "database_specific": {
         "owner_kind": "HSP"
@@ -786,7 +787,8 @@
       ],
       "versions": [
         "9.6.0-0",
-        "9.6.0-2"
+        "9.6.0-2",
+        "9.6.0-3"
       ],
       "database_specific": {
         "owner_kind": "HSP"
@@ -1187,6 +1189,10 @@
     {
       "type": "ADVISORY",
       "url": "https://scout.docker.com/v/DHI-gh3e-dvpd-o4nu-udwa"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-159115"
     },
     {
       "type": "ADVISORY",
