@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-24T19:45:21Z",
-  "last_updated": "2026-12-28T23:51:42Z",
-  "version": 184,
+  "last_updated": "2026-12-29T00:23:53Z",
+  "version": 185,
   "statements": [
     {
       "vulnerability": {
@@ -163796,18 +163796,6 @@
         },
         {
           "@id": "pkg:deb/dhi/langfuse-worker-4@4.54.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.0-3?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-1?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/libnvidia-container1@1.20.0-2?distro=dhi-13"
@@ -387801,6 +387789,106 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
       "impact_statement": "CVE-2026-78667 (GO-2026-6609): when parsing a Range header that contains a large number of small ranges, the file-serving functions of the Go standard library's net/http package (FileServer and FileServerFS, ServeContent, and ServeFile and ServeFileFS) can consume an excessive amount of CPU. The Go vulnerability database (https://pkg.go.dev/vuln/GO-2026-6609) gives Go before 1.26.9 and 1.27.0 to 1.27.1 as affected and lists ServeContent, ServeFile, ServeFileFS, fileHandler.ServeHTTP, fileTransport.RoundTrip and parseRange; see also https://go.dev/issue/81858 and https://go.dev/cl/847309. The Go 1.27 fix, https://github.com/golang/go/commit/ababc3cd873d8acce1777268aa7a817e6b672028 (in go1.27.2), makes parseRange in src/net/http/fs.go ignore a Range header with more than 200 ranges; the new GODEBUG setting httpservecontentmaxranges changes that limit, and httpservecontentmaxranges=0 removes it. The Debian tracker lists golang-1.24 as vulnerable in trixie with a no-dsa note (https://security-tracker.debian.org/tracker/CVE-2026-78667); that is Debian declining to fix its own Go package, which says nothing about this owner, so the decision below rests on what this owner ships. This owner does not contain net/http's file-serving code. Scope: every kubeflow-pipelines-apiserver package published in the DHI Debian repository by 2026-12-04, 36 builds (2.17.0-1 to -4, 2.17.1-0 to -2, 2.17.2-0 to -4, 2.17.3-0 and -1, 2.18.0-0 to -17, 2.18.1-0, 2.18.2-0 and -1, and the current 2.18.3-0), each for amd64 and arm64, 72 packages in all, and the 72 kubeflow-pipelines-apiserver-dev packages built from the kubeflow-pipelines-apiserver source at the same versions (no debug-symbol packages are published). We downloaded all 144 packages on 2026-12-04, checked each against its index checksum and unpacked it. Each kubeflow-pipelines-apiserver package holds /usr/bin/apiserver, two JSON configuration files and two sample pipeline YAML files under /usr/share/kubeflow-pipelines-apiserver, and declares a dependency on libc6; each kubeflow-pipelines-apiserver-dev package holds one file, a separately built /usr/bin/apiserver, and declares no dependencies. No package contains any other ELF file, a static archive, a PE or Mach-O file, or a zip, tar or gzip archive. /usr/bin/apiserver is the Kubeflow Pipelines API server, a Go program built for GOOS=linux with go1.26.6 in 2.17.0-1, go1.26.7 in 2.17.0-2 to 2.17.1-0, go1.26.8 in 2.17.1-1 and -2, go1.27.1 in 2.17.2-0 to -2, go1.27.2 in 2.17.2-3, go1.27.3 in 2.17.2-4 to 2.18.0-1, and go1.27.4 in 2.18.0-2 to 2.18.3-0, the same in both packages. Each program was read with go version -m for its Go build information, with go tool nm for the functions it lists, and with a byte search of the whole file; byte counts below are occurrence counts (grep -a -o | wc -l). Every program lists other net/http functions, but none lists net/http.parseRange, net/http.serveContent, net/http.ServeContent, net/http.serveFile, net/http.ServeFile, net/http.ServeFileFS, the method (*fileHandler).ServeHTTP of the handler that FileServer and FileServerFS return, or a method of net/http's fileTransport type, and no program contains the strings serveContent or net/http.(*fileHandler), so neither the file-serving code nor any copy of it inlined into another function is compiled in. Every program contains the string parseRange twice; in the two programs we looked it up in (the kubeflow-pipelines-apiserver 2.17.2-3 amd64 and kubeflow-pipelines-apiserver-dev 2.17.0-1 arm64 packages) it is the name of github.com/jackc/pgx/v5/pgtype.parseRange, the range-type parser of the pgx PostgreSQL driver, and the string net/http.parseRange occurs 0 times. As a positive control, a minimal program that registers handlers calling http.ServeContent, http.ServeFile and http.ServeFileFS with http.HandleFunc and handlers from http.FileServer (over http.Dir) and http.FileServerFS (over os.DirFS) with http.Handle, registers a transport from http.NewFileTransport with (*http.Transport).RegisterProtocol for an http.Client, makes a request with that client (Client.Get on a file:// URL), and starts http.ListenAndServe, built with Go 1.27.1, -trimpath and CGO_ENABLED=0 for linux/amd64 and linux/arm64, lists net/http.parseRange, net/http.serveContent, net/http.ServeContent, net/http.serveFile, net/http.ServeFile, net/http.ServeFileFS, net/http.(*fileHandler).ServeHTTP and net/http.fileTransport.RoundTrip among its functions and contains serveContent 6 times, net/http.(*fileHandler) twice and net/http.parseRange 4 times on each architecture, and the same read finds runtime.main 11 times in it and runtime.main in every kubeflow-pipelines-apiserver program (10 times in each program of 2.17.0-1 to 2.17.1-2 and 11 times in each program from 2.17.2-0 on). The vulnerable code is not present in any of these builds."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-dqlp-hrk3-czoj-2lcu",
+        "aliases": [
+          "CVE-2026-78667"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-11?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-12?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-13?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-14?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.1-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-4?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.2-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.3-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.3-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.3-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/libnvidia-container-tools@1.20.3-3?distro=dhi-13"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The flaw is in Go: https://pkg.go.dev/vuln/GO-2026-6609. Every published build of this package for Debian 13 leaves out Go."
     },
     {
       "vulnerability": {
