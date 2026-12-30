@@ -4,8 +4,8 @@
   "author": "Docker Hardened Images <dhi@docker.com>",
   "role": "Document Creator",
   "timestamp": "2026-11-20T01:49:34Z",
-  "last_updated": "2026-12-30T09:01:43Z",
-  "version": 469,
+  "last_updated": "2026-12-30T09:54:56Z",
+  "version": 470,
   "statements": [
     {
       "vulnerability": {
@@ -2654,21 +2654,6 @@
         },
         {
           "@id": "pkg:deb/dhi/langfuse-4@4.5.0-0?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/linstor-gui-2@2.5.0-1?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/linstor-gui-2@2.5.0-2?distro=dhi-13"
-        },
-        {
-          "@id": "pkg:deb/dhi/linstor-gui-2@2.6.0-0?distro=dhi-13"
         },
         {
           "@id": "pkg:deb/dhi/liquibase-4@4.33.0-0?distro=dhi-13"
@@ -31198,6 +31183,73 @@
       "status": "not_affected",
       "justification": "component_not_present",
       "impact_statement": "CVE-2026-5450 (GLIBC-SA-2026-0009, glibc bug 34008): in the GNU C Library (glibc) 2.7 to 2.43, calling a scanf-family function with a %mc conversion whose explicit width is greater than 1024 can write one byte past a heap buffer, because __vfscanf_internal grows the buffer for that conversion one byte too small. Upstream fixed it in commit 839898777226a3ed88c0859f25ffe712519b4ead, which changes stdio-common/vfscanf-internal.c and adds a test, and Debian fixed it for trixie in glibc 2.41-12+deb13u4: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0009, https://sourceware.org/bugzilla/show_bug.cgi?id=34008, https://sourceware.org/git/?p=glibc.git;a=commit;h=839898777226a3ed88c0859f25ffe712519b4ead, https://security-tracker.debian.org/tracker/CVE-2026-5450. This owner does not contain glibc's scanf code. Checked the contents of all 30 kubeflow-pipelines-metadata-writer packages published in the DHI Debian repository on 2026-12-07, 30 revisions from 2.17.0-0 to the current 2.18.3-0, for amd64 only (none is published for arm64, no debug-symbol packages are published for this package, and no other binary package is built from its source); each package was checked against its index checksum and unpacked. Each holds the Kubeflow Pipelines metadata writer under /usr/lib/kubeflow-pipelines-metadata-writer in a Python virtual environment whose python3.11 link points to /usr/bin/python3.11, which this package does not ship. Its ELF files are x86-64 Python extension modules, 10 in each package from 2.17.0-0 to 2.18.0-8 and 18 in each package from 2.18.1-0 to 2.18.3-0, all shared objects with libc.so.6 in NEEDED and no program interpreter. The packages from 2.17.0-0 to 2.18.0-8 also carry python-dateutil's dateutil-zoneinfo.tar.gz, whose 354 regular-file entries are 353 time zone files and one metadata file, with no ELF, PE, zip or static archive file among them. No package contains a static archive, a PE or Mach-O file, a zip, wheel or jar, any other compressed or archive file, a setuid or setgid file, or a file named like libc.so.6, the dynamic loader, ldd, ldconfig or libc.a. No extension module defines a C function whose name contains scanf in the symbol tables it carries (only the dynamic one for the grpcio module, and from 2.18.1-0 also for the pydantic-core and yarl modules, which have no full symbol table). Four modules import scanf-family functions from libc.so.6 (readelf -sW and -VW): in every package grpcio's cygrpc module imports sscanf (GLIBC_2.2.5) and ml-metadata's metadata_store_extension.so imports sscanf (GLIBC_2.2.5) and __isoc99_sscanf (GLIBC_2.7), and in the packages from 2.17.0-0 to 2.18.0-8 cffi's _cffi_backend module imports sscanf and cryptography's _rust.abi3.so imports __isoc99_sscanf. Those calls run the scanf code of the system C library from the separate libc6 package, not code in this owner. A byte search of every file, the archive's entries included, finds vfscanf, _IO_vfscanf, __vfscanf_internal and __isoc23_ 0 times in every package, and finds 'GNU C Library' only in python-dateutil's dateutil/tz/tz.py, 2 occurrences per package (grep -a -o -F | wc -l), where a docstring links to glibc's manual page on the TZ variable. As a control, the same search finds vfscanf 6 times, _IO_vfscanf once, __vfscanf_internal once, __isoc23_ 32 times and 'GNU C Library' once (occurrences, grep -a -o -F | wc -l) in libc.so.6 of the DHI rebuild of Debian's libc6 2.41-12+deb13u5 for amd64, whose dynamic symbol table defines sscanf, __isoc99_sscanf, __isoc23_sscanf and vfscanf. For the file names above, the DHI rebuild of Debian glibc 2.41-12+deb13u5 for amd64 ships libc.so.6 and the dynamic loader ld-linux-x86-64.so.2 in libc6, ldd and ldconfig in libc-bin, and libc.a, libc_nonshared.a, crti.o and crtn.o in libc6-dev. Each extension module has the .init and .fini sections of the small crti.o and crtn.o startup objects of the glibc it was linked against, and metadata_store_extension.so also defines the stat64, fstat64 and lstat64 wrappers from glibc's libc_nonshared.a; the stripped pydantic-core module in the packages from 2.18.1-0 to 2.18.3-0 carries that archive's stat64 and fstat64 wrappers too (small functions that jump to __xstat64 and __fxstat64, which it imports); none of that is scanf code. glibc's shared C library and dynamic loader reach an image through the separate libc6 package, and other glibc code ships in other packages built from the glibc source, such as libc-bin and libc6-dev; none of those packages is part of this owner, and they are assessed on their own."
+    },
+    {
+      "vulnerability": {
+        "name": "DHI-dape-zc5r-nnsb-cixx",
+        "aliases": [
+          "CVE-2026-5450"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-10?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-5?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-6?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-7?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-8?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-1@1.9.10-9?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.5.0-1?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.5.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.6.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.6.0-2?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.6.0-3?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.7.0-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.7.1-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.7.2-0?distro=dhi-13"
+        },
+        {
+          "@id": "pkg:deb/dhi/linstor-gui-2@2.7.3-0?distro=dhi-13"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "component_not_present",
+      "impact_statement": "The flaw is in the GNU C Library: https://sourceware.org/pipermail/libc-alpha/2026-April/176841.html. Every published build of this package for Debian 13 leaves out the GNU C Library."
     },
     {
       "vulnerability": {
