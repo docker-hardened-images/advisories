@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-29T14:01:03Z",
+  "published": "2026-12-29T14:01:03Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-6j75-chcv-fv6f",
+  "details": "### Summary\r\n\r\nIf a message could not be parsed before the rate-limit decision, rsyslog dropped it without freeing its memory. The memory of rsyslogd then grows with every such message.\r\n\r\n### Impact\r\n\r\nRemote senders without login can use up the memory of rsyslogd through network inputs such as `imudp` and `imtcp` when the reduction of repeated messages is on. In a test, 10 MB of input left about 625 MB of memory in use. A local user can do the same through the system log socket, also in the default configuration.\r\n\r\nSeverity: Moderate. The CVSS 3.1 base score is 7.5 (High). The conditions are not rare: a log server with the Ubuntu default configuration is affected as soon as it receives syslog over the network. We rate the issue lower than the score because such inputs are normally reachable only from internal networks, no log data is disclosed or changed, and a restart of rsyslogd frees the memory.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** denial of service. rsyslogd uses more and more memory until the system ends it or runs short of memory.\r\n- **Checked and ruled out:** the error does not write outside of allocated memory (valgrind).\r\n- **Not checked:** every input module. `imuxsock`, `imtcp`, `imudp`, `imrelp` and `imfile` were tested; other modules that use the common rate limiter can share the flaw.\r\n\r\n### Who is affected\r\n\r\n- **Default configuration:** affected since 8.2612.0 where rsyslog reads the local log socket itself (`imuxsock`). Systems that read the systemd journal with `imjournal` instead are not affected this way.\r\n- **Required for exposure:** over the network: an input such as `imudp`, `imtcp`, `imptcp` or `imrelp` (with a rate limit), together with `$RepeatedMsgReduction on` or a rate limit with a `severity` threshold. The Ubuntu default configuration turns the reduction on, but does not open a network input. Local: access to the log socket, or to a file that `imfile` reads with `needParse=\"on\"` and the same settings.\r\n- **Settings that do NOT protect:** `ratelimit.interval` and `ratelimit.burst`. Lists of permitted senders do not protect against permitted senders, and UDP source addresses can be forged.\r\n- **Not affected:** network inputs without the reduction of repeated messages and without a severity threshold.\r\n- **How to check:** search the configuration for `RepeatedMsgReduction`, for `ratelimit(` objects with `severity`, for network inputs and for `imuxsock`.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **Set `$RepeatedMsgReduction off` where rsyslog receives messages from the network.**\r\n  *Why it works:* network messages are then not parsed early.\r\n  *Limit:* does not protect the local log socket, and not a rate limit with a severity threshold.\r\n  *Side effect:* repeated messages are written individually.\r\n  *Checked:* by code reading.\r\n- **Limit the memory of the service**, for example with `MemoryMax=` in systemd.\r\n  *Why it works:* it protects the rest of the system.\r\n  *Limit:* rsyslogd itself is still ended and restarted.\r\n  *Side effect:* messages in memory can be lost.\r\n  *Checked:* by code reading.\r\n\r\n### Exploitation status\r\n\r\n- **Known exploited:** No.\r\n- **Publicly disclosed before the fix:** No.\r\n- **Found by:** our own audit, scanner and two external reports.\r\n\r\n### Detection\r\n\r\nWatch the memory use of rsyslogd. It grows steadily and does not go down.\r\n\r\n### Patches\r\n\r\nFixed in the daily stable 8.2612.30. The fix is in the public source code since the publication of this advisory. The first packages that contain it come after the publication; we expect them on 2026-12-30. Until you can install one, use the workarounds above.\r\n\r\n### References / Credits\r\n\r\n- Rainer Gerhards of Adiscon, with Claude Code (Claude Opus 5.5), 2026-11-07.\r\n- Anthropic (Claude OSS Scan, ANT-2026-C6J6UK95), 2026-11-23.\r\n- VVolFYe, with Claude Code 2.1.358 (Claude Opus 5.6), 2026-12-26.\r\n- Hyeonseok-Good, with Claude Code 2.1.358 (Claude Opus 5.6), 2026-12-27.\r\n\r\n### Revision history\r\n\r\n- 2026-12-29: Initial publication.\r\n\r\n### Contact\r\n\r\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "7.4.0"
+            },
+            {
+              "fixed": "8.2612.30"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "7.4.0"
+            },
+            {
+              "fixed": "8.2612.30"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "c",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-6j75-chcv-fv6f"
+    }
+  ]
+}

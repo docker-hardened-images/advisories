@@ -1,0 +1,63 @@
+{
+  "modified": "2026-12-29T14:01:10Z",
+  "published": "2026-12-29T14:01:10Z",
+  "schema_version": "1.5.0",
+  "id": "GHSA-wff6-g33m-whhp",
+  "details": "### Summary\r\n\r\nWhen a DTLS peer closed its session, the imdtls input kept the session open internally until the session timeout. If one more datagram arrived for that session, the input thread checked the same session again and again without waiting and used a full CPU core until the timeout expired (30 minutes by default). Closed sessions also counted towards the limit of 1024 sessions per input.\r\n\r\n### Impact\r\n\r\nA host that can complete a DTLS handshake with an imdtls listener can make rsyslog use one CPU core per affected input for up to the session timeout, and can repeat this. It can also open and close 1024 sessions; new clients then cannot connect until sessions time out. Messages from clients that are already connected are still processed. With `tls.AuthMode=\"anon\"` no certificate is needed.\r\n\r\nSeverity: Moderate. The CVSS 3.1 base score is 7.5 (High). This is formally correct, but in practice the issue rarely applies: imdtls is an optional module that few installations use, and its inputs are normally reachable only from internal networks. Where it applies, the attack is easy, but connected clients keep working and a restart of rsyslogd ends the effect.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** one CPU core per imdtls input is used permanently as long as the attacker repeats the attack, and new clients cannot connect during this time.\r\n- **Checked and ruled out:** Reception from DTLS clients that were already connected continued in our tests. No crash and no memory corruption were seen.\r\n- **Not checked:** Effect on very small systems with a single CPU core.\r\n\r\n### Who is affected\r\n\r\n- **Default configuration:** not affected. imdtls is not loaded by default.\r\n- **Required for exposure:** the imdtls module with a listener reachable by the attacker.\r\n- **Settings that do NOT protect:** A shorter `timeout` only shortens the effect. `ratelimit` settings do not help, because no messages are produced.\r\n- **Not affected:** all other inputs, including imtcp with TLS.\r\n- **How to check:** `grep -rn imdtls /etc/rsyslog.conf /etc/rsyslog.d/`: any active imdtls input is exposed.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **Restrict who can connect.** Allow only known log senders to reach the DTLS port with a firewall.\r\n  *Why it works:* other hosts cannot open a session.\r\n  *Limit:* a permitted sender can still trigger the problem; UDP source addresses can be forged, but a forged sender cannot complete the handshake.\r\n  *Side effect:* new senders must be added.\r\n  *Checked:* not tested.\r\n- **Require client certificates.** Use `tls.AuthMode=\"x509/name\"` with a permitted-peer list.\r\n  *Why it works:* sessions of other peers are closed after the certificate check.\r\n  *Limit:* a permitted peer can still trigger the problem.\r\n  *Side effect:* every sender needs a certificate.\r\n  *Checked:* not tested.\r\n\r\n### Exploitation status\r\n\r\n- **Known exploited:** No.\r\n- **Publicly disclosed before the fix:** No.\r\n- **Found by:** scanner and external reports.\r\n\r\n### Detection\r\n\r\nAn rsyslogd thread uses 100% of a CPU core although few messages arrive, and this ends after the session timeout. New DTLS clients cannot connect although the input is running.\r\n\r\n### Patches\r\n\r\nFixed in the daily stable 8.2612.30. The fix is in the public source code since the publication of this advisory. The first packages that contain it come after the publication; we expect them on 2026-12-30. Until you can install one, use the workarounds above.\r\n\r\nThe defect is present since imdtls was added in 8.2402.0.\r\n\r\nAfter the update, imdtls releases a session as soon as the peer closes it.\r\n\r\n### References / Credits\r\n\r\nFound independently by:\r\n\r\n- Anthropic (Claude OSS Scan, ANT-2026-0ALO632L), 2026-11-23: noted that closed sessions keep their place\r\n- shoppeeeofshoppeee-png using Antigravity (gemini-4-neon-xhigh) and DeepSeek (deepseek-v4.1-flash-1214), 2026-12-20\r\n- VVolFYe using Claude Code 2.1.358 (claude-opus-5-6), 2026-12-26\r\n\r\nAnalysis: Rainer Gerhards of Adiscon.\r\n\r\n### Revision history\r\n\r\n- 2026-12-29: Initial publication.\r\n\r\n### Contact\r\n\r\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "DHI",
+        "name": "ascender",
+        "purl": "pkg:dhi/ascender"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.2402.0"
+            },
+            {
+              "fixed": "8.2612.30"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "rsyslog"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "dhi",
+        "name": "rsyslog",
+        "purl": "pkg:dhi/rsyslog"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "8.2402.0"
+            },
+            {
+              "fixed": "8.2612.30"
+            }
+          ]
+        }
+      ],
+      "database_specific": {
+        "source_ecosystem": "",
+        "source_package": "rsyslog"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "WEB",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-wff6-g33m-whhp"
+    }
+  ]
+}
