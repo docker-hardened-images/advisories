@@ -1,0 +1,2436 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-xyg3-hcnw-2wo7-su4n",
+  "modified": "2026-12-30T00:52:16Z",
+  "published": "2026-12-30T00:52:16Z",
+  "upstream": [
+    "CVE-2026-162102"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\n\nThe README says that the parser reads archives in the same way as GNU tar and bsdtar, \"Thus an archive cannot show different entries to this package than to GNU tar or bsdtar\" (README.md, \"What extract() does\"). There is one exception in the code. When the parser refuses a header as TAR_ENTRY_INVALID (\"linkpath forbidden\" or \"linkpath required\"), it moves on by one 512-byte block. The size in that header is not used to skip the body, so the body is read as more headers. The pending PAX and GNU long name fields of the refused header are also not cleared, so they apply to the next header that is valid.\n\nGNU tar 1.35, bsdtar 3.7.2 and Python tarfile all read these headers as normal entries. On the same archives, list(), extract() and extractSync() of tar 8.0.2 show and write other entries. That includes an entry that the three other programs do not list. tar 7.5.15 does the same on every row.\n\n### Classification\n\n- Type: interpretation conflict between tar readers. The parser frames the archive differently from GNU tar and bsdtar after a header that it refuses.\n- Package: tar (npm), all readers that use Parser: list(), entries(), extract(), extractSync(), and the commands that read an archive.\n- Boundary crossed: the README statement above. A review of an archive with GNU tar, bsdtar or Python tarfile does not show what tar extracts.\n- Who can do it: the publisher of an archive. No options are needed. The default extract() is affected.\n\n### Details\n\n### Root cause\n\nCode at tag v8.0.2:\n\n- src/parser.ts:338-360, in #consumeHeader: the checks for a bad checksum, an empty path, a link with no linkpath (\"linkpath required\") and a non-link with a linkpath (\"linkpath forbidden\") each warn and return. They return before line 362, where `#remain` and `#blockRemain` are set from `header.size`, so the parser stays in the HEADER state and reads the next block of the declared body as a header.\n- The same returns come before src/parser.ts:380, which clears `#ex`, `#longPath` and `#longLinkpath`. A PAX `x` header or a GNU long name header that came before the refused header is therefore applied to the next valid header.\n- \"linkpath forbidden\" (src/parser.ts:352-360) refuses a regular file, a contiguous file, a directory, and a GNU `L`, `K` or `X` header that has a non-empty ustar linkname field. GNU tar, bsdtar and tarfile ignore that field for these types.\n- \"linkpath required\" (src/parser.ts:348-351) reads `header.linkpath`, which src/header.ts:153 sets from the raw ustar field after the PAX fields are applied at src/header.ts:133-134. A symbolic link whose target is only in a PAX `linkpath` record or in a GNU `K` header therefore counts as having no linkpath. The other three programs use that target.\n- The project's tests of these warnings (test/parser.test.ts:689-729, \"is a warning, and the next entry is read\") use headers of size 0 with no pending PAX header, so they do not cover either effect.\n- The same branch is in tar 7.5.24 (src/parse.ts:209-217).\n\nThe bad checksum case (src/parser.ts:338-340) is listed for completeness only. There the other programs do not agree with each other (row R6 below).\n\n### Proof of concept\n\n### Steps\n\nLocal setup: tar 8.0.2 and tar 7.5.15 from npm (installed with --ignore-scripts), GNU tar 1.35, bsdtar 3.7.2 (libarchive 3.7.2), Python 3.12 tarfile, Node.js 22.23.4, Linux.\n\n1. Build the archives byte by byte. The attached build_archives.py writes one file per row. For example, row R1 is a typeflag `0` header `a` with the ustar linkname `x` and a 1024-byte body, followed by a file `b`. The first block of the body is a valid header for a file `h` of 512 bytes, and the second block is the content of `h`. Row R3 is a PAX header with `path=P`, then a typeflag `0` header `f` of size 0 with the linkname `x`, then a file `q` with the content `Q`.\n\n```\npython3 build_archives.py archives/\n```\n\n2. List each archive with the other programs:\n\n```\ntar --numeric-owner -tvf archives/R1.tar\nbsdtar --numeric-owner -tvf archives/R1.tar\npython3 -c \"import tarfile; print([(m.name, m.size) for m in tarfile.open('archives/R1.tar')])\"\n```\n\n3. List and extract the same archive with tar 8.0.2, with default options:\n\n```js\nconst tar = require('tar')\nawait tar.list({ file: 'archives/R1.tar', onEntry: e => console.log(e.path, e.type, e.size), onwarn: console.log })\nawait tar.extract({ file: 'archives/R1.tar', cwd: 'out-async', onwarn: console.log })\ntar.extractSync({ file: 'archives/R1.tar', cwd: 'out-sync', onwarn: console.log })\n```\n\nThe attached run.py runs all the rows and the two controls and writes the table below (`python3 run.py <dir> r2` for every row, including R8, R9, R11 and the chunked input runs).\n\n### Results\n\nEach row lists path:type:size. f is a file, d is a directory, l is a symbolic link. The node-tar column is the same for list(), extract() and extractSync(), and the same on tar 7.5.15.\n\n| row | archive | GNU tar, bsdtar, tarfile | tar 8.0.2 | result |\n| --- | --- | --- | --- | --- |\n| C0 | valid archive: PAX path, GNU long name, symlink, hard link, file | 5 entries | the same 5 entries | PASS (control) |\n| C+ | PAX size=2048 before a GNU L header (the GHSA-vmf3 shape) | longname.txt:f:2048 | 8.0.2: longname.txt:f:2048; 7.5.15: no entry | control: 7.5.15 differs, 8.0.2 agrees |\n| R1 | typeflag 0 + linkname, 1024-byte body that holds a header | a:f:1024, b:f:1 | h:f:512, b:f:1 | FAIL |\n| R2a | as R1 with typeflag 7 | a:f:1024, b:f:1 | h:f:512, b:f:1 | FAIL |\n| R2b | directory d/ + linkname, then b | d:d, b:f:1 | b:f:1 | FAIL |\n| R3 | PAX path=P; file f of size 0 + linkname; file q | P:f:0, q:f:1 | P:f:1 (the content of q) | FAIL |\n| R4 | PAX path=P linkpath=T; symlink with an empty ustar linkname; file q | P:l (-> T in GNU tar and tarfile), q:f:1 | P:f:1 (the content of q) | FAIL |\n| R5 | GNU L header (long/name) + linkname; file f | long/name:f:1 | f:f:1 | FAIL |\n| R8 | PAX path=P; GNU K header with the target T; symlink with an empty ustar linkname; file q | P:l (-> T in GNU tar and tarfile), q:f:1 | P:f:1 (the content of q) | FAIL |\n| R9 | PAX path=P; directory d + linkname; file P/child; file q | P:d, P/child:f:1, q:f:1 | P:f:1 (the content of P/child), q:f:1 | FAIL |\n| R11 | as R3, extracted into a directory where P already exists | GNU tar -xf leaves P empty | extract() and extractSync() leave P with the content of q | FAIL |\n| R6 | PAX path=P; a block with a bad checksum; file q | GNU tar: q:f:1 (exit 2); bsdtar and tarfile: error | P:f:1 | not counted |\n\nThe only warnings tar gives are \"TAR_ENTRY_INVALID: linkpath forbidden\" or \"linkpath required\" (and \"checksum failure\" in R5 and R6). Extraction continues and writes the entries in the tar 8.0.2 column. In every row, nothing was written outside the extraction directory.\n\nThe result does not depend on how the input arrives: extract() with `input` as an async iterable of chunks of 1, 511 and 513 bytes wrote the same files as extract() with `file` for R1 and R3 (6 of 6 runs). A second run of all rows gave the same table.\n\n### Fix\n\nWhen a header is refused but its size is known (the linkpath checks, and the empty path check), skip its body by its size, as for an ignored entry, and clear the pending `#ex`, `#longPath` and `#longLinkpath`, because they describe the refused header. To match GNU tar and bsdtar, the parser could also ignore the ustar linkname of a type that is not a link instead of refusing the header, and read the linkpath of a link after the PAX and GNU K values are applied. A sketch against src/parser.ts at v8.0.2:\n\n```ts\n// in #consumeHeader, for a header that is refused after the checksum is valid\nconst refuse = (message: string) => {\n  this.warn('TAR_ENTRY_INVALID', message, { header })\n  // the PAX and GNU long name fields described this header\n  this.#ex = this.#longPath = this.#longLinkpath = undefined\n  const size = header.size ?? 0\n  this.#remain = size\n  this.#blockRemain = 512 * Math.ceil(size / 512)\n  if (size) this.#state = IGNORE\n}\n```\n\n### Verification of the fix\n\nThe rows above can be rerun with the attached driver against a patched build. With the fix, rows R1 to R5, R8, R9 and R11 are expected to give the same entries as the other three programs.\n\n### Impact\n\nAn archive can make tar extract entries that GNU tar, bsdtar and Python tarfile do not list, and leave out entries that they do list. A tool or person that checks an archive with one of those programs, or with a library that frames archives the same way, before tar extracts it does not see what is written. In rows R1 and R2a, tar writes a file (`h`) that no other program shows. In rows R3, R4, R8 and R9, tar writes the content of one entry under the path of another. In row R11, a file that already exists in the extraction directory ends up with different bytes than GNU tar leaves for the same archive. The containment checks of tar still apply to every entry, so nothing is written outside the extraction directory. This was also measured for the case where the pending fields carry an absolute link target into the next header: with tar 8.0.2 and 7.5.15 the root is removed from that target and a write through the link is refused, as for any symbolic link with an absolute target.\n\n### Affected versions\n\ntar 8.0.2 (latest) and 7.5.15 were tested. The same branch is in 7.5.24 by reading.\n\n### Credit\n\nRizwan Bedekar, https://github.com/r-bedekar",
+  "severity": [
+    {
+      "type": "CVSS_V4",
+      "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "calico-whisker-3.32",
+        "purl": "pkg:apk/dhi/calico-whisker-3.32"
+      },
+      "versions": [
+        "3.32.3-r0",
+        "3.32.3-r1",
+        "3.32.3-r2",
+        "3.32.4-r0",
+        "3.32.4-r1",
+        "3.32.4-r2",
+        "3.32.4-r3",
+        "3.32.4-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "calico-whisker-3.32",
+        "purl": "pkg:apk/dhi/calico-whisker-3.32"
+      },
+      "versions": [
+        "3.32.3-r0",
+        "3.32.3-r1",
+        "3.32.3-r2",
+        "3.32.4-r0",
+        "3.32.4-r1",
+        "3.32.4-r2",
+        "3.32.4-r3",
+        "3.32.4-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "calico-whisker-3.33",
+        "purl": "pkg:apk/dhi/calico-whisker-3.33"
+      },
+      "versions": [
+        "3.33.0-r0",
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.1-r0",
+        "3.33.1-r1",
+        "3.33.1-r2",
+        "3.33.1-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "calico-whisker-3.33",
+        "purl": "pkg:apk/dhi/calico-whisker-3.33"
+      },
+      "versions": [
+        "3.33.0-r0",
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.1-r0",
+        "3.33.1-r1",
+        "3.33.1-r2",
+        "3.33.1-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "calico-whisker-fips-3.32",
+        "purl": "pkg:apk/dhi/calico-whisker-fips-3.32"
+      },
+      "versions": [
+        "3.32.3-r0",
+        "3.32.3-r1",
+        "3.32.3-r2",
+        "3.32.4-r0",
+        "3.32.4-r1",
+        "3.32.4-r2",
+        "3.32.4-r3",
+        "3.32.4-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "calico-whisker-fips-3.32",
+        "purl": "pkg:apk/dhi/calico-whisker-fips-3.32"
+      },
+      "versions": [
+        "3.32.3-r0",
+        "3.32.3-r1",
+        "3.32.3-r2",
+        "3.32.4-r0",
+        "3.32.4-r1",
+        "3.32.4-r2",
+        "3.32.4-r3",
+        "3.32.4-r4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "calico-whisker-fips-3.33",
+        "purl": "pkg:apk/dhi/calico-whisker-fips-3.33"
+      },
+      "versions": [
+        "3.33.0-r0",
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.1-r0",
+        "3.33.1-r1",
+        "3.33.1-r2",
+        "3.33.1-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "calico-whisker-fips-3.33",
+        "purl": "pkg:apk/dhi/calico-whisker-fips-3.33"
+      },
+      "versions": [
+        "3.33.0-r0",
+        "3.33.0-r1",
+        "3.33.0-r2",
+        "3.33.0-r3",
+        "3.33.1-r0",
+        "3.33.1-r1",
+        "3.33.1-r2",
+        "3.33.1-r3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "directus-12",
+        "purl": "pkg:apk/dhi/directus-12"
+      },
+      "versions": [
+        "12.4.1-r0",
+        "12.4.1-r1",
+        "12.4.1-r2",
+        "12.4.1-r3",
+        "12.5.0-r0",
+        "12.5.1-r0",
+        "12.5.1-r1",
+        "12.6.0-r0",
+        "12.6.0-r1",
+        "12.6.0-r2",
+        "12.6.0-r3",
+        "12.6.0-r4",
+        "12.6.0-r5",
+        "12.6.1-r0",
+        "12.6.1-r1",
+        "12.6.1-r2",
+        "12.6.1-r3",
+        "12.6.1-r4",
+        "12.6.1-r5",
+        "12.6.1-r6",
+        "12.7.0-r0",
+        "12.7.0-r1",
+        "12.7.0-r10",
+        "12.7.0-r11",
+        "12.7.0-r12",
+        "12.7.0-r13",
+        "12.7.0-r2",
+        "12.7.0-r3",
+        "12.7.0-r4",
+        "12.7.0-r5",
+        "12.7.0-r6",
+        "12.7.0-r7",
+        "12.7.0-r8",
+        "12.7.0-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "directus-12",
+        "purl": "pkg:apk/dhi/directus-12"
+      },
+      "versions": [
+        "12.4.1-r0",
+        "12.4.1-r1",
+        "12.4.1-r2",
+        "12.4.1-r3",
+        "12.5.0-r0",
+        "12.5.1-r0",
+        "12.5.1-r1",
+        "12.6.0-r0",
+        "12.6.0-r1",
+        "12.6.0-r2",
+        "12.6.0-r3",
+        "12.6.0-r4",
+        "12.6.0-r5",
+        "12.6.1-r0",
+        "12.6.1-r1",
+        "12.6.1-r2",
+        "12.6.1-r3",
+        "12.6.1-r4",
+        "12.6.1-r5",
+        "12.6.1-r6",
+        "12.7.0-r0",
+        "12.7.0-r1",
+        "12.7.0-r10",
+        "12.7.0-r11",
+        "12.7.0-r12",
+        "12.7.0-r13",
+        "12.7.0-r2",
+        "12.7.0-r3",
+        "12.7.0-r4",
+        "12.7.0-r5",
+        "12.7.0-r6",
+        "12.7.0-r7",
+        "12.7.0-r8",
+        "12.7.0-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "kubeflow-volumes-web-app-1",
+        "purl": "pkg:apk/dhi/kubeflow-volumes-web-app-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.11.1-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.11.1-r0",
+        "1.11.1-r1",
+        "1.11.1-r10",
+        "1.11.1-r11",
+        "1.11.1-r12",
+        "1.11.1-r13",
+        "1.11.1-r14",
+        "1.11.1-r15",
+        "1.11.1-r16",
+        "1.11.1-r17",
+        "1.11.1-r18",
+        "1.11.1-r19",
+        "1.11.1-r2",
+        "1.11.1-r3",
+        "1.11.1-r4",
+        "1.11.1-r5",
+        "1.11.1-r6",
+        "1.11.1-r7",
+        "1.11.1-r8",
+        "1.11.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "kubeflow-volumes-web-app-1",
+        "purl": "pkg:apk/dhi/kubeflow-volumes-web-app-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.11.1-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.11.1-r0",
+        "1.11.1-r1",
+        "1.11.1-r10",
+        "1.11.1-r11",
+        "1.11.1-r12",
+        "1.11.1-r13",
+        "1.11.1-r14",
+        "1.11.1-r15",
+        "1.11.1-r16",
+        "1.11.1-r17",
+        "1.11.1-r18",
+        "1.11.1-r19",
+        "1.11.1-r2",
+        "1.11.1-r3",
+        "1.11.1-r4",
+        "1.11.1-r5",
+        "1.11.1-r6",
+        "1.11.1-r7",
+        "1.11.1-r8",
+        "1.11.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "kyverno-policy-reporter-ui-dev",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-dev"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "kyverno-policy-reporter-ui-dev",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-dev"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "kyverno-policy-reporter-ui-fips-dev",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-fips-dev"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "kyverno-policy-reporter-ui-fips-dev",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-fips-dev"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "kyverno-policy-reporter-ui-fips",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-fips"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "kyverno-policy-reporter-ui-fips",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui-fips"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "kyverno-policy-reporter-ui",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "kyverno-policy-reporter-ui",
+        "purl": "pkg:apk/dhi/kyverno-policy-reporter-ui"
+      },
+      "versions": [
+        "2.6.1-r0",
+        "2.7.0-r0",
+        "2.7.0-r1",
+        "2.7.0-r2",
+        "2.7.1-r0",
+        "2.7.1-r1",
+        "2.7.1-r2",
+        "2.7.2-r0",
+        "2.7.2-r1",
+        "2.7.3-r0",
+        "2.8.1-r0",
+        "2.8.1-r1",
+        "2.8.1-r2",
+        "2.8.1-r3",
+        "2.8.1-r4",
+        "2.8.1-r5",
+        "2.9.0-r1",
+        "2.9.1-r0",
+        "2.9.1-r1",
+        "2.9.1-r2",
+        "2.9.1-r3",
+        "2.9.1-r4",
+        "2.9.1-r5",
+        "2.9.1-r6",
+        "2.9.1-r7",
+        "2.9.1-r8",
+        "2.9.1-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "llama-cpp-0",
+        "purl": "pkg:apk/dhi/llama-cpp-0"
+      },
+      "versions": [
+        "0.7.0-r1",
+        "0.7.0-r2",
+        "0.7.0-r3",
+        "0.7.0-r4",
+        "0.7.0-r5",
+        "0.7.0-r6",
+        "0.7.0-r7",
+        "0.8.0-r0",
+        "0.8.0-r1",
+        "0.9.0-r0",
+        "0.9.0-r1",
+        "0.9.0-r2",
+        "0.9.0-r3",
+        "0.9.0-r4",
+        "0.9.0-r5",
+        "0.9.0-r6",
+        "0.9.0-r7"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "llama-cpp-0",
+        "purl": "pkg:apk/dhi/llama-cpp-0"
+      },
+      "versions": [
+        "0.7.0-r1",
+        "0.7.0-r2",
+        "0.7.0-r3",
+        "0.7.0-r4",
+        "0.7.0-r5",
+        "0.7.0-r6",
+        "0.7.0-r7",
+        "0.8.0-r0",
+        "0.8.0-r1",
+        "0.9.0-r0",
+        "0.9.0-r1",
+        "0.9.0-r2",
+        "0.9.0-r3",
+        "0.9.0-r4",
+        "0.9.0-r5",
+        "0.9.0-r6",
+        "0.9.0-r7"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "llama-cpp-1",
+        "purl": "pkg:apk/dhi/llama-cpp-1"
+      },
+      "versions": [
+        "1.0.0-r0",
+        "1.0.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "llama-cpp-1",
+        "purl": "pkg:apk/dhi/llama-cpp-1"
+      },
+      "versions": [
+        "1.0.0-r0",
+        "1.0.0-r1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "logto-1",
+        "purl": "pkg:apk/dhi/logto-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.45.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.45.0-r0",
+        "1.45.0-r1",
+        "1.45.0-r2",
+        "1.45.0-r3",
+        "1.45.0-r4",
+        "1.46.0-r0",
+        "1.46.0-r1",
+        "1.46.0-r2",
+        "1.46.0-r3",
+        "1.46.0-r4",
+        "1.46.0-r5",
+        "1.46.0-r6",
+        "1.46.0-r7",
+        "1.46.0-r8",
+        "1.46.0-r9",
+        "1.47.0-r0",
+        "1.47.0-r1",
+        "1.47.0-r10",
+        "1.47.0-r11",
+        "1.47.0-r12",
+        "1.47.0-r13",
+        "1.47.0-r2",
+        "1.47.0-r3",
+        "1.47.0-r4",
+        "1.47.0-r5",
+        "1.47.0-r6",
+        "1.47.0-r7",
+        "1.47.0-r8",
+        "1.47.0-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "logto-1",
+        "purl": "pkg:apk/dhi/logto-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.45.0-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.45.0-r0",
+        "1.45.0-r1",
+        "1.45.0-r2",
+        "1.45.0-r3",
+        "1.45.0-r4",
+        "1.46.0-r0",
+        "1.46.0-r1",
+        "1.46.0-r2",
+        "1.46.0-r3",
+        "1.46.0-r4",
+        "1.46.0-r5",
+        "1.46.0-r6",
+        "1.46.0-r7",
+        "1.46.0-r8",
+        "1.46.0-r9",
+        "1.47.0-r0",
+        "1.47.0-r1",
+        "1.47.0-r10",
+        "1.47.0-r11",
+        "1.47.0-r12",
+        "1.47.0-r13",
+        "1.47.0-r2",
+        "1.47.0-r3",
+        "1.47.0-r4",
+        "1.47.0-r5",
+        "1.47.0-r6",
+        "1.47.0-r7",
+        "1.47.0-r8",
+        "1.47.0-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "npm-12",
+        "purl": "pkg:apk/dhi/npm-12"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "12.2.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "12.2.2-r0",
+        "12.2.2-r1",
+        "12.2.2-r2",
+        "12.2.3-r0",
+        "12.2.3-r1",
+        "12.2.3-r2",
+        "12.2.3-r3",
+        "12.2.3-r4",
+        "12.2.3-r5",
+        "12.2.3-r6",
+        "12.2.3-r7",
+        "12.2.3-r8"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "npm-12",
+        "purl": "pkg:apk/dhi/npm-12"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "12.2.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "12.2.2-r0",
+        "12.2.2-r1",
+        "12.2.2-r2",
+        "12.2.3-r0",
+        "12.2.3-r1",
+        "12.2.3-r2",
+        "12.2.3-r3",
+        "12.2.3-r4",
+        "12.2.3-r5",
+        "12.2.3-r6",
+        "12.2.3-r7",
+        "12.2.3-r8"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "npm",
+        "purl": "pkg:apk/dhi/npm"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "11.21.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "11.21.2-r0",
+        "11.21.2-r1",
+        "11.21.2-r2",
+        "11.21.3-r0",
+        "11.21.3-r1",
+        "11.21.3-r2",
+        "11.21.3-r3",
+        "11.21.3-r4",
+        "11.21.3-r5",
+        "11.21.3-r6",
+        "11.21.3-r7",
+        "11.21.3-r8",
+        "12.0.2-r0",
+        "12.1.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "npm",
+        "purl": "pkg:apk/dhi/npm"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "11.21.2-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "11.21.2-r0",
+        "11.21.2-r1",
+        "11.21.2-r2",
+        "11.21.3-r0",
+        "11.21.3-r1",
+        "11.21.3-r2",
+        "11.21.3-r3",
+        "11.21.3-r4",
+        "11.21.3-r5",
+        "11.21.3-r6",
+        "11.21.3-r7",
+        "11.21.3-r8",
+        "12.0.2-r0",
+        "12.1.0-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "renovate-44",
+        "purl": "pkg:apk/dhi/renovate-44"
+      },
+      "versions": [
+        "44.190.0-r0",
+        "44.190.0-r1",
+        "44.206.0-r0",
+        "44.218.0-r0",
+        "44.224.1-r0",
+        "44.224.2-r0",
+        "44.225.1-r0",
+        "44.225.2-r0",
+        "44.226.2-r0",
+        "44.227.2-r0",
+        "44.227.4-r0",
+        "44.230.1-r0",
+        "44.235.1-r0",
+        "44.235.4-r0",
+        "44.236.4-r0",
+        "44.237.3-r0",
+        "44.239.0-r0",
+        "44.239.1-r0",
+        "44.241.0-r0",
+        "44.242.0-r0",
+        "44.247.1-r0",
+        "44.247.2-r0",
+        "44.249.3-r0",
+        "44.251.0-r0",
+        "44.252.2-r0",
+        "44.252.8-r0",
+        "44.253.4-r0",
+        "44.255.2-r0",
+        "44.256.1-r0",
+        "44.257.0-r0",
+        "44.257.5-r0",
+        "44.257.6-r0",
+        "44.257.9-r0",
+        "44.259.0-r0",
+        "44.260.1-r0",
+        "44.261.1-r0",
+        "44.262.1-r0",
+        "44.262.2-r0",
+        "44.263.2-r0",
+        "44.263.5-r0",
+        "44.263.5-r1",
+        "44.264.1-r0",
+        "44.264.1-r1",
+        "44.264.1-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "renovate-44",
+        "purl": "pkg:apk/dhi/renovate-44"
+      },
+      "versions": [
+        "44.190.0-r0",
+        "44.190.0-r1",
+        "44.206.0-r0",
+        "44.218.0-r0",
+        "44.224.1-r0",
+        "44.224.2-r0",
+        "44.225.1-r0",
+        "44.225.2-r0",
+        "44.226.2-r0",
+        "44.227.2-r0",
+        "44.227.4-r0",
+        "44.230.1-r0",
+        "44.235.1-r0",
+        "44.235.4-r0",
+        "44.236.4-r0",
+        "44.237.3-r0",
+        "44.239.0-r0",
+        "44.239.1-r0",
+        "44.241.0-r0",
+        "44.242.0-r0",
+        "44.247.1-r0",
+        "44.247.2-r0",
+        "44.249.3-r0",
+        "44.251.0-r0",
+        "44.252.2-r0",
+        "44.252.8-r0",
+        "44.253.4-r0",
+        "44.255.2-r0",
+        "44.256.1-r0",
+        "44.257.0-r0",
+        "44.257.5-r0",
+        "44.257.6-r0",
+        "44.257.9-r0",
+        "44.259.0-r0",
+        "44.260.1-r0",
+        "44.261.1-r0",
+        "44.262.1-r0",
+        "44.262.2-r0",
+        "44.263.2-r0",
+        "44.263.5-r0",
+        "44.263.5-r1",
+        "44.264.1-r0",
+        "44.264.1-r1",
+        "44.264.1-r2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "trigger-dev-4",
+        "purl": "pkg:apk/dhi/trigger-dev-4"
+      },
+      "versions": [
+        "4.8.5-r0",
+        "4.9.3-r0",
+        "4.9.3-r1",
+        "4.9.4-r0",
+        "4.9.5-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "trigger-dev-4",
+        "purl": "pkg:apk/dhi/trigger-dev-4"
+      },
+      "versions": [
+        "4.8.5-r0",
+        "4.9.3-r0",
+        "4.9.3-r1",
+        "4.9.4-r0",
+        "4.9.5-r0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "actions-runner",
+        "purl": "pkg:deb/dhi/actions-runner"
+      },
+      "versions": [
+        "2.338.1-0",
+        "2.338.2-0",
+        "2.338.2-1",
+        "2.338.2-2",
+        "2.338.2-3",
+        "2.338.2-4",
+        "2.338.2-5",
+        "2.338.2-6"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "calico-whisker-3.32",
+        "purl": "pkg:deb/dhi/calico-whisker-3.32"
+      },
+      "versions": [
+        "3.32.3-0",
+        "3.32.3-1",
+        "3.32.3-2",
+        "3.32.4-0",
+        "3.32.4-1",
+        "3.32.4-2",
+        "3.32.4-3",
+        "3.32.4-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "calico-whisker-3.33",
+        "purl": "pkg:deb/dhi/calico-whisker-3.33"
+      },
+      "versions": [
+        "3.33.0-0",
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.1-0",
+        "3.33.1-1",
+        "3.33.1-2",
+        "3.33.1-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "calico-whisker-fips-3.32",
+        "purl": "pkg:deb/dhi/calico-whisker-fips-3.32"
+      },
+      "versions": [
+        "3.32.3-0",
+        "3.32.3-1",
+        "3.32.3-2",
+        "3.32.4-0",
+        "3.32.4-1",
+        "3.32.4-2",
+        "3.32.4-3",
+        "3.32.4-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "calico-whisker-fips-3.33",
+        "purl": "pkg:deb/dhi/calico-whisker-fips-3.33"
+      },
+      "versions": [
+        "3.33.0-0",
+        "3.33.0-1",
+        "3.33.0-2",
+        "3.33.0-3",
+        "3.33.1-0",
+        "3.33.1-1",
+        "3.33.1-2",
+        "3.33.1-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datahub-ingestion",
+        "purl": "pkg:deb/dhi/datahub-ingestion"
+      },
+      "versions": [
+        "1.5.0.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "directus-12",
+        "purl": "pkg:deb/dhi/directus-12"
+      },
+      "versions": [
+        "12.4.1-0",
+        "12.4.1-1",
+        "12.4.1-2",
+        "12.5.0-0",
+        "12.5.0-1",
+        "12.5.0-2",
+        "12.5.1-0",
+        "12.5.1-1",
+        "12.5.1-2",
+        "12.5.1-3",
+        "12.6.0-0",
+        "12.6.0-1",
+        "12.6.0-2",
+        "12.6.0-3",
+        "12.6.0-4",
+        "12.6.0-5",
+        "12.6.0-6",
+        "12.6.1-0",
+        "12.6.1-1",
+        "12.6.1-2",
+        "12.6.1-3",
+        "12.6.1-4",
+        "12.6.1-5",
+        "12.7.0-0",
+        "12.7.0-1",
+        "12.7.0-10",
+        "12.7.0-11",
+        "12.7.0-2",
+        "12.7.0-3",
+        "12.7.0-4",
+        "12.7.0-5",
+        "12.7.0-6",
+        "12.7.0-7",
+        "12.7.0-8",
+        "12.7.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "grist",
+        "purl": "pkg:deb/dhi/grist"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.7.21-1"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.7.21-1",
+        "1.7.21-2",
+        "1.7.21-3",
+        "1.7.21-4",
+        "1.7.21-5",
+        "1.7.21-6",
+        "1.7.21-7",
+        "1.7.21-8",
+        "1.7.21-9",
+        "1.7.22-1",
+        "1.7.22-10",
+        "1.7.22-11",
+        "1.7.22-12",
+        "1.7.22-13",
+        "1.7.22-14",
+        "1.7.22-15",
+        "1.7.22-16",
+        "1.7.22-2",
+        "1.7.22-3",
+        "1.7.22-4",
+        "1.7.22-5",
+        "1.7.22-6",
+        "1.7.22-7",
+        "1.7.22-8",
+        "1.7.22-9",
+        "1.7.23-0",
+        "1.7.23-1",
+        "1.7.23-10",
+        "1.7.23-11",
+        "1.7.23-12",
+        "1.7.23-2",
+        "1.7.23-3",
+        "1.7.23-4",
+        "1.7.23-5",
+        "1.7.23-6",
+        "1.7.23-7",
+        "1.7.23-8",
+        "1.7.23-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "homepage-1",
+        "purl": "pkg:deb/dhi/homepage-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.13.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.13.2-0",
+        "1.13.2-1",
+        "1.13.2-2",
+        "1.13.2-3",
+        "1.13.2-4",
+        "1.13.2-5",
+        "1.13.2-6",
+        "1.13.2-7"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "homepage",
+        "purl": "pkg:deb/dhi/homepage"
+      },
+      "versions": [
+        "1.13.2-10",
+        "1.13.2-11",
+        "1.13.2-12",
+        "1.13.2-13",
+        "1.13.2-14",
+        "1.13.2-15",
+        "1.13.2-16",
+        "1.13.2-17",
+        "1.13.2-18",
+        "1.13.2-19",
+        "1.13.2-20",
+        "1.13.2-21",
+        "1.13.2-22",
+        "1.13.2-23",
+        "1.13.2-24",
+        "1.13.2-25",
+        "1.13.2-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-0",
+        "4.4.5-1",
+        "4.4.5-2",
+        "4.4.5-3",
+        "4.4.5-4",
+        "4.4.5-5",
+        "4.4.5-6",
+        "4.4.5-7",
+        "4.4.5-8",
+        "4.5.0-0",
+        "4.5.0-1",
+        "4.5.0-2",
+        "4.5.0-3",
+        "4.5.0-4",
+        "4.5.0-5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-0",
+        "4.4.5-1",
+        "4.4.5-2",
+        "4.4.5-3",
+        "4.4.5-4",
+        "4.4.5-5",
+        "4.4.5-6",
+        "4.4.5-7",
+        "4.4.5-8",
+        "4.5.0-0",
+        "4.5.0-1",
+        "4.5.0-2",
+        "4.5.0-3",
+        "4.5.0-4",
+        "4.5.0-5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kibana-9.4",
+        "purl": "pkg:deb/dhi/kibana-9.4"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.4.8-3"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.4.10-0",
+        "9.4.10-1",
+        "9.4.10-2",
+        "9.4.10-3",
+        "9.4.10-5",
+        "9.4.10-6",
+        "9.4.8-11",
+        "9.4.8-12",
+        "9.4.8-13",
+        "9.4.8-14",
+        "9.4.8-3",
+        "9.4.8-4",
+        "9.4.8-5",
+        "9.4.8-6",
+        "9.4.8-7",
+        "9.4.8-8",
+        "9.4.8-9",
+        "9.4.9-0",
+        "9.4.9-1",
+        "9.4.9-2",
+        "9.4.9-3",
+        "9.4.9-4"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kibana-9.5",
+        "purl": "pkg:deb/dhi/kibana-9.5"
+      },
+      "versions": [
+        "9.5.5-1",
+        "9.5.5-10",
+        "9.5.5-11",
+        "9.5.5-12",
+        "9.5.5-2",
+        "9.5.5-3",
+        "9.5.5-4",
+        "9.5.5-5",
+        "9.5.5-6",
+        "9.5.5-7",
+        "9.5.5-9",
+        "9.5.6-0",
+        "9.5.6-1",
+        "9.5.6-2",
+        "9.5.6-3",
+        "9.5.7-0",
+        "9.5.7-1",
+        "9.5.7-2",
+        "9.5.7-3",
+        "9.5.7-5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kibana-9.6",
+        "purl": "pkg:deb/dhi/kibana-9.6"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "9.6.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "9.6.0-0",
+        "9.6.0-2",
+        "9.6.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kubeflow-codeserver-python-1",
+        "purl": "pkg:deb/dhi/kubeflow-codeserver-python-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.11.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.11.1-0",
+        "1.11.1-1",
+        "1.11.1-10",
+        "1.11.1-11",
+        "1.11.1-12",
+        "1.11.1-13",
+        "1.11.1-14",
+        "1.11.1-15",
+        "1.11.1-16",
+        "1.11.1-17",
+        "1.11.1-2",
+        "1.11.1-3",
+        "1.11.1-4",
+        "1.11.1-5",
+        "1.11.1-6",
+        "1.11.1-7",
+        "1.11.1-8",
+        "1.11.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kubeflow-volumes-web-app-1",
+        "purl": "pkg:deb/dhi/kubeflow-volumes-web-app-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.11.1-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.11.1-0",
+        "1.11.1-1",
+        "1.11.1-10",
+        "1.11.1-11",
+        "1.11.1-12",
+        "1.11.1-13",
+        "1.11.1-14",
+        "1.11.1-15",
+        "1.11.1-16",
+        "1.11.1-17",
+        "1.11.1-18",
+        "1.11.1-19",
+        "1.11.1-2",
+        "1.11.1-20",
+        "1.11.1-21",
+        "1.11.1-22",
+        "1.11.1-23",
+        "1.11.1-3",
+        "1.11.1-4",
+        "1.11.1-5",
+        "1.11.1-6",
+        "1.11.1-7",
+        "1.11.1-8",
+        "1.11.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kyverno-policy-reporter-ui-dev",
+        "purl": "pkg:deb/dhi/kyverno-policy-reporter-ui-dev"
+      },
+      "versions": [
+        "2.6.1-0",
+        "2.7.0-0",
+        "2.7.0-1",
+        "2.7.0-2",
+        "2.7.1-0",
+        "2.7.1-1",
+        "2.7.1-2",
+        "2.7.2-0",
+        "2.7.2-1",
+        "2.7.3-0",
+        "2.8.1-0",
+        "2.8.1-1",
+        "2.8.1-2",
+        "2.8.1-3",
+        "2.8.1-4",
+        "2.8.1-5",
+        "2.9.0-1",
+        "2.9.1-0",
+        "2.9.1-1",
+        "2.9.1-2",
+        "2.9.1-3",
+        "2.9.1-4",
+        "2.9.1-5",
+        "2.9.1-6",
+        "2.9.1-7",
+        "2.9.1-8",
+        "2.9.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kyverno-policy-reporter-ui-fips-dev",
+        "purl": "pkg:deb/dhi/kyverno-policy-reporter-ui-fips-dev"
+      },
+      "versions": [
+        "2.6.1-0",
+        "2.7.0-0",
+        "2.7.0-1",
+        "2.7.0-2",
+        "2.7.1-0",
+        "2.7.1-1",
+        "2.7.1-2",
+        "2.7.2-0",
+        "2.7.2-1",
+        "2.7.3-0",
+        "2.8.1-0",
+        "2.8.1-1",
+        "2.8.1-2",
+        "2.8.1-3",
+        "2.8.1-4",
+        "2.8.1-5",
+        "2.9.0-1",
+        "2.9.1-0",
+        "2.9.1-1",
+        "2.9.1-2",
+        "2.9.1-3",
+        "2.9.1-4",
+        "2.9.1-5",
+        "2.9.1-6",
+        "2.9.1-7",
+        "2.9.1-8",
+        "2.9.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kyverno-policy-reporter-ui-fips",
+        "purl": "pkg:deb/dhi/kyverno-policy-reporter-ui-fips"
+      },
+      "versions": [
+        "2.6.1-0",
+        "2.7.0-0",
+        "2.7.0-1",
+        "2.7.0-2",
+        "2.7.1-0",
+        "2.7.1-1",
+        "2.7.1-2",
+        "2.7.2-0",
+        "2.7.2-1",
+        "2.7.3-0",
+        "2.8.1-0",
+        "2.8.1-1",
+        "2.8.1-2",
+        "2.8.1-3",
+        "2.8.1-4",
+        "2.8.1-5",
+        "2.9.0-1",
+        "2.9.1-0",
+        "2.9.1-1",
+        "2.9.1-2",
+        "2.9.1-3",
+        "2.9.1-4",
+        "2.9.1-5",
+        "2.9.1-6",
+        "2.9.1-7",
+        "2.9.1-8",
+        "2.9.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kyverno-policy-reporter-ui",
+        "purl": "pkg:deb/dhi/kyverno-policy-reporter-ui"
+      },
+      "versions": [
+        "2.6.1-0",
+        "2.7.0-0",
+        "2.7.0-1",
+        "2.7.0-2",
+        "2.7.1-0",
+        "2.7.1-1",
+        "2.7.1-2",
+        "2.7.2-0",
+        "2.7.2-1",
+        "2.7.3-0",
+        "2.8.1-0",
+        "2.8.1-1",
+        "2.8.1-2",
+        "2.8.1-3",
+        "2.8.1-4",
+        "2.8.1-5",
+        "2.9.0-1",
+        "2.9.1-0",
+        "2.9.1-1",
+        "2.9.1-2",
+        "2.9.1-3",
+        "2.9.1-4",
+        "2.9.1-5",
+        "2.9.1-6",
+        "2.9.1-7",
+        "2.9.1-8",
+        "2.9.1-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "litellm",
+        "purl": "pkg:deb/dhi/litellm"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.95.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.100.0-0",
+        "1.100.1-0",
+        "1.101.0-0",
+        "1.101.0-1",
+        "1.102.0-0",
+        "1.103.0-0",
+        "1.103.0-1",
+        "1.103.2-0",
+        "1.103.3-0",
+        "1.104.1-0",
+        "1.104.2-0",
+        "1.104.3-0",
+        "1.105.1-0",
+        "1.106.0-0",
+        "1.106.0-1",
+        "1.106.0-2",
+        "1.106.0-3",
+        "1.106.0-4",
+        "1.106.0-5",
+        "1.106.0-6",
+        "1.106.0-7",
+        "1.106.0-8",
+        "1.106.0-9",
+        "1.108.0-0",
+        "1.108.0-1",
+        "1.108.1-0",
+        "1.108.1-1",
+        "1.108.3-0",
+        "1.108.3-1",
+        "1.108.4-0",
+        "1.108.4-1",
+        "1.108.4-2",
+        "1.109.0-0",
+        "1.109.1-0",
+        "1.109.1-1",
+        "1.110.0-0",
+        "1.110.0-1",
+        "1.110.1-0",
+        "1.110.2-0",
+        "1.110.2-1",
+        "1.110.2-2",
+        "1.110.3-0",
+        "1.110.3-1",
+        "1.111.0-0",
+        "1.111.1-0",
+        "1.112.0-0",
+        "1.112.0-1",
+        "1.112.1-0",
+        "1.112.1-1",
+        "1.112.2-0",
+        "1.112.3-0",
+        "1.112.3-1",
+        "1.113.1-0",
+        "1.113.2-0",
+        "1.113.3-0",
+        "1.113.4-0",
+        "1.113.4-1",
+        "1.113.4-2",
+        "1.113.5-0",
+        "1.113.5-1",
+        "1.114.0-0",
+        "1.114.1-0",
+        "1.114.2-0",
+        "1.115.0-0",
+        "1.115.0-1",
+        "1.115.1-0",
+        "1.95.0-0",
+        "1.95.0-1",
+        "1.96.0-0",
+        "1.96.2-0",
+        "1.96.2-1",
+        "1.97.0-0",
+        "1.98.0-0",
+        "1.99.0-0",
+        "1.99.1-0",
+        "1.99.1-1",
+        "1.99.1-2"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "llama-cpp-0",
+        "purl": "pkg:deb/dhi/llama-cpp-0"
+      },
+      "versions": [
+        "0.6.0-0",
+        "0.7.0-0",
+        "0.7.0-1",
+        "0.7.0-2",
+        "0.7.0-3",
+        "0.7.0-4",
+        "0.7.0-5",
+        "0.7.0-6",
+        "0.7.0-7",
+        "0.8.0-0",
+        "0.8.0-1",
+        "0.9.0-0",
+        "0.9.0-1",
+        "0.9.0-2",
+        "0.9.0-3",
+        "0.9.0-4",
+        "0.9.0-5",
+        "0.9.0-6",
+        "0.9.0-7",
+        "0.9.0-8",
+        "0.9.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "llama-cpp-1",
+        "purl": "pkg:deb/dhi/llama-cpp-1"
+      },
+      "versions": [
+        "1.0.0-0",
+        "1.0.0-1",
+        "1.0.0-2",
+        "1.0.0-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "logto-1",
+        "purl": "pkg:deb/dhi/logto-1"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "1.45.0-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "1.45.0-0",
+        "1.45.0-1",
+        "1.45.0-2",
+        "1.45.0-3",
+        "1.45.0-4",
+        "1.46.0-0",
+        "1.46.0-1",
+        "1.46.0-2",
+        "1.46.0-3",
+        "1.46.0-4",
+        "1.46.0-5",
+        "1.46.0-6",
+        "1.46.0-7",
+        "1.46.0-8",
+        "1.46.0-9",
+        "1.47.0-0",
+        "1.47.0-1",
+        "1.47.0-10",
+        "1.47.0-11",
+        "1.47.0-12",
+        "1.47.0-13",
+        "1.47.0-2",
+        "1.47.0-3",
+        "1.47.0-4",
+        "1.47.0-5",
+        "1.47.0-6",
+        "1.47.0-7",
+        "1.47.0-8",
+        "1.47.0-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "npm-12",
+        "purl": "pkg:deb/dhi/npm-12"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "12.2.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "12.2.2-0",
+        "12.2.2-1",
+        "12.2.3-0",
+        "12.2.3-1",
+        "12.2.3-10",
+        "12.2.3-11",
+        "12.2.3-2",
+        "12.2.3-3",
+        "12.2.3-4",
+        "12.2.3-5",
+        "12.2.3-6",
+        "12.2.3-7",
+        "12.2.3-8",
+        "12.2.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "npm",
+        "purl": "pkg:deb/dhi/npm"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "11.21.2-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "11.21.2-0",
+        "11.21.2-1",
+        "11.21.3-0",
+        "11.21.3-1",
+        "11.21.3-10",
+        "11.21.3-11",
+        "11.21.3-2",
+        "11.21.3-3",
+        "11.21.3-4",
+        "11.21.3-5",
+        "11.21.3-6",
+        "11.21.3-7",
+        "11.21.3-8",
+        "11.21.3-9",
+        "12.0.2-0",
+        "12.1.0-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "opensearch-dashboards",
+        "purl": "pkg:deb/dhi/opensearch-dashboards"
+      },
+      "versions": [
+        "3.10.0-0",
+        "3.10.0-1",
+        "3.10.0-2",
+        "3.10.0-3",
+        "3.10.0-4",
+        "3.10.0-5",
+        "3.10.0-6",
+        "3.10.0-7",
+        "3.10.0-8",
+        "3.9.0-0",
+        "3.9.0-1",
+        "3.9.0-2",
+        "3.9.0-3",
+        "3.9.0-4",
+        "3.9.0-5",
+        "3.9.0-6"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "renovate-44",
+        "purl": "pkg:deb/dhi/renovate-44"
+      },
+      "versions": [
+        "44.190.0-0",
+        "44.190.0-1",
+        "44.212.0-0",
+        "44.219.0-0",
+        "44.224.2-0",
+        "44.225.1-0",
+        "44.225.2-0",
+        "44.226.2-0",
+        "44.227.2-0",
+        "44.227.4-0",
+        "44.230.1-0",
+        "44.235.1-0",
+        "44.235.4-0",
+        "44.236.4-0",
+        "44.237.3-0",
+        "44.239.0-0",
+        "44.239.1-0",
+        "44.242.0-0",
+        "44.247.1-0",
+        "44.247.2-0",
+        "44.249.3-0",
+        "44.251.0-0",
+        "44.252.2-0",
+        "44.252.8-0",
+        "44.253.4-0",
+        "44.255.2-0",
+        "44.256.1-0",
+        "44.257.0-0",
+        "44.257.5-0",
+        "44.257.6-0",
+        "44.257.9-0",
+        "44.259.0-0",
+        "44.260.1-0",
+        "44.261.1-0",
+        "44.262.1-0",
+        "44.262.2-0",
+        "44.263.2-0",
+        "44.263.5-0",
+        "44.263.5-1",
+        "44.264.1-0",
+        "44.264.1-1",
+        "44.264.1-2",
+        "44.264.1-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "trigger-dev-4",
+        "purl": "pkg:deb/dhi/trigger-dev-4"
+      },
+      "versions": [
+        "4.8.5-0",
+        "4.9.3-0",
+        "4.9.3-1",
+        "4.9.4-0",
+        "4.9.5-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "uptime-kuma-1",
+        "purl": "pkg:deb/dhi/uptime-kuma-1"
+      },
+      "versions": [
+        "1.23.17-11",
+        "1.23.17-12",
+        "1.23.17-6",
+        "1.23.17-7",
+        "1.23.17-8",
+        "1.23.17-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "uptime-kuma-2",
+        "purl": "pkg:deb/dhi/uptime-kuma-2"
+      },
+      "versions": [
+        "2.5.10-0",
+        "2.5.11-0",
+        "2.5.11-1",
+        "2.5.11-2",
+        "2.5.11-3",
+        "2.5.12-0",
+        "2.5.13-0",
+        "2.5.13-1",
+        "2.5.7-0",
+        "2.5.7-1",
+        "2.5.9-0",
+        "2.5.9-1"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-xyg3-hcnw-2wo7-su4n"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/advisories/GHSA-qm2x-gh7j-rqqf"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-162102"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/isaacs/node-tar/security/advisories/GHSA-qm2x-gh7j-rqqf"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/isaacs/node-tar/commit/816f9468c7e38f81a9d3a6542c751366f236bd3a"
+    },
+    {
+      "type": "WEB",
+      "url": "https://github.com/isaacs/node-tar/releases/tag/v8.0.3"
+    }
+  ],
+  "database_specific": {
+    "coverage": "partial",
+    "coverage_exclusions": [
+      "legacy_package_image_owner"
+    ]
+  }
+}
