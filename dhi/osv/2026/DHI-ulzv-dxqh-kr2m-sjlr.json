@@ -1,0 +1,532 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-ulzv-dxqh-kr2m-sjlr",
+  "modified": "2026-12-30T00:51:44Z",
+  "published": "2026-12-30T00:51:44Z",
+  "upstream": [
+    "GHSA-g75f-g53v-794x"
+  ],
+  "summary": "## Summary",
+  "details": "## Summary\nBleach 6.3.0 exposes a documented email-linkification path through `bleach.linkify(..., parse_email=True)`. The implementation scans attacker-controlled text with `EMAIL_RE.finditer()` over the full character token and has no length, timeout, or linear prefilter before applying the dot-atom email regex. A non-email payload around 30 KB causes multi-second CPU consumption per request/call, creating a direct availability risk for applications that enable email linkification on user-submitted text.\n\n## Affected Product\n- Package: `bleach`\n- Ecosystem: pip\n- Affected versions: verified in `6.3.0`; exact first affected version not established\n- Patched versions: none known at finalization time\n- Tested version: `6.3.0`\n- Audit commit/tag: `v6.3.0` / `5546d5dbce60d08ccb99d981778d74044d646d4e`\n- PyPI sdist SHA256: `6f3b91b1c0a02bb9a78b5a454c92506aa0fdf197e1d5e114d2e00c6f64306d22`\n\n## Vulnerability Details\n- CWE: CWE-1333: Inefficient Regular Expression Complexity; related availability impact maps to CWE-400\n- Component: `bleach/linkifier.py`, `build_email_re()`, `LinkifyFilter.handle_email_addresses()`\n- Root cause: `handle_email_addresses()` calls `self.email_re.finditer(text)` on attacker-controlled text. `EMAIL_RE` includes a repeated dot-atom local-part pattern, so non-email strings such as repeated `a.` segments with no `@` force repeated long failing scans.\n- Security boundary violated: user-submitted text processed by a documented safe linkification helper should not allow an attacker to impose superlinear CPU cost through non-email text.\n- Direct impact: per-request CPU exhaustion / denial-of-service risk in applications that enable `parse_email=True` on attacker-controlled text.\n- Chain impact, if any: one proof run observed an unrelated `/health` request delayed during a concurrent attack request, but this was not reliable across reviewer retests. Treat cross-request service degradation as environment-dependent supporting evidence, not the primary impact.\n- Severity estimate: Medium / availability-only. The feature is opt-in and deployment body limits/timeouts affect practical severity.\n\nRelevant code path:\n- `bleach/__init__.py:85-125`: public `linkify(text, ..., parse_email=False)` constructs `Linker(..., parse_email=parse_email)` and calls `linker.linkify(text)`.\n- `bleach/linkifier.py:77-88`: `EMAIL_RE` is compiled from the dot-atom email pattern.\n- `bleach/linkifier.py:292-301`: `handle_email_addresses()` applies `self.email_re.finditer(text)` to each character token.\n- `bleach/linkifier.py:620-623`: character tokens are routed into email handling only when `parse_email` is true.\n- `docs/goals.rst:30-40`: Bleach documents user comments, profile bios, and descriptions as target untrusted text use cases.\n- `docs/linkify.rst:300-305`: `parse_email=True` is the documented option for creating `mailto:` links.\n\n## Attack Preconditions\n- The consuming application enables the documented `parse_email=True` option, for example `bleach.linkify(user_text, parse_email=True)` or `Linker(parse_email=True).linkify(user_text)`.\n- The attacker can submit text that reaches that linkification path. Authentication depends on the host application; a public comment form would make this unauthenticated, while account-only text fields require user privileges.\n- The application allows roughly 20-30 KB of text to reach Bleach and lacks a strict timeout or input cap before linkification.\n- No custom bounded `email_re` is supplied.\n\n## Reproduction\nMinimal API trigger:\n\n```python\nimport bleach\npayload = (\"a.\" * 15000) + \"a\"\nbleach.linkify(payload, parse_email=True)\n```\n\nThe saved HTTP proof uses a local harness with `POST /preview` calling `bleach.linkify(request_body, parse_email=True)` and a control endpoint using `parse_email=False` on the same payload. The exploit sends baseline/control/attack requests over HTTP to `127.0.0.1`.\n\n## Proof Evidence\nThe proof ran against Bleach `6.3.0` installed from the audited local checkout in an isolated temporary venv. It used Python `3.12.3` on Linux.\n\nMeasured HTTP proof results:\n- Payload: `(\"a.\" * 15000) + \"a\"` (`30001` bytes)\n- Normal baseline `/preview` mean: `0.001425` seconds\n- Same 30 KB payload with `parse_email=False`: `0.048349` seconds\n- Attack payload with `parse_email=True`: `8.719818` seconds\n- Slowdown versus the larger baseline/control mean: `180.35x`\n- Requests sent by proof: `20`\n\nEvidence files:\n[poc.py](https://github.com/user-attachments/files/27129729/poc.py)\n[poc_results.json](https://github.com/user-attachments/files/27129737/poc_results.json)\n[exploit_proof.py](https://github.com/user-attachments/files/27129751/exploit_proof.py)\n[exploit_results.json](https://github.com/user-attachments/files/27129752/exploit_results.json)\n\n## Scope and Limitations\n- This report does not claim XSS, authentication bypass, data disclosure, remote code execution, persistent crash, or persistent service outage.\n- `parse_email=True` is not the default. The affected path is a documented opt-in feature.\n- The exact first affected version is not established.\n- Practical impact depends on host application input limits, worker model, request timeout policy, and whether untrusted users can submit text to an email-linkification path.\n- A reviewer reproduced the direct CPU cost but did not reproduce the proof harness’s `/health` delay. The direct impact claim is therefore limited to per-request CPU exhaustion.\n- Bleach is marked deprecated in `README.rst`, and `SECURITY.md` has stale supported-version text, but the package still has a 2025 PyPI release and published Mozilla security reporting routes.",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:L"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:apk/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-r0",
+        "4.4.5-r1",
+        "4.4.5-r2",
+        "4.4.5-r3",
+        "4.4.5-r4",
+        "4.4.5-r5",
+        "4.4.5-r6",
+        "4.4.5-r7",
+        "4.4.5-r8",
+        "4.4.5-r9",
+        "4.5.0-r0",
+        "4.5.0-r1",
+        "4.5.0-r2",
+        "4.5.0-r3",
+        "4.5.0-r4",
+        "4.5.0-r5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.23",
+        "name": "zscaler-mcp",
+        "purl": "pkg:apk/dhi/zscaler-mcp"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.13.1-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.13.1-r0",
+        "0.13.3-r0",
+        "0.13.4-r0",
+        "0.14.0-r0",
+        "0.14.0-r1",
+        "0.14.0-r2",
+        "0.15.0-r0",
+        "0.15.0-r1",
+        "0.15.2-r0",
+        "0.15.2-r1",
+        "0.15.3-r0",
+        "0.15.4-r0",
+        "0.15.4-r1",
+        "0.15.4-r10",
+        "0.15.4-r11",
+        "0.15.4-r12",
+        "0.15.4-r13",
+        "0.15.4-r14",
+        "0.15.4-r15",
+        "0.15.4-r16",
+        "0.15.4-r17",
+        "0.15.4-r18",
+        "0.15.4-r19",
+        "0.15.4-r2",
+        "0.15.4-r20",
+        "0.15.4-r21",
+        "0.15.4-r22",
+        "0.15.4-r3",
+        "0.15.4-r4",
+        "0.15.4-r5",
+        "0.15.4-r6",
+        "0.15.4-r7",
+        "0.15.4-r8",
+        "0.15.4-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Alpine:3.24",
+        "name": "zscaler-mcp",
+        "purl": "pkg:apk/dhi/zscaler-mcp"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.13.1-r0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.13.1-r0",
+        "0.13.3-r0",
+        "0.13.4-r0",
+        "0.14.0-r0",
+        "0.14.0-r1",
+        "0.14.0-r2",
+        "0.15.0-r0",
+        "0.15.0-r1",
+        "0.15.2-r0",
+        "0.15.2-r1",
+        "0.15.3-r0",
+        "0.15.4-r0",
+        "0.15.4-r1",
+        "0.15.4-r10",
+        "0.15.4-r11",
+        "0.15.4-r12",
+        "0.15.4-r13",
+        "0.15.4-r14",
+        "0.15.4-r15",
+        "0.15.4-r16",
+        "0.15.4-r17",
+        "0.15.4-r18",
+        "0.15.4-r19",
+        "0.15.4-r2",
+        "0.15.4-r20",
+        "0.15.4-r21",
+        "0.15.4-r22",
+        "0.15.4-r3",
+        "0.15.4-r4",
+        "0.15.4-r5",
+        "0.15.4-r6",
+        "0.15.4-r7",
+        "0.15.4-r8",
+        "0.15.4-r9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datahub-ingestion",
+        "purl": "pkg:deb/dhi/datahub-ingestion"
+      },
+      "versions": [
+        "1.5.0.7-0"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "datascience-notebook",
+        "purl": "pkg:deb/dhi/datascience-notebook"
+      },
+      "versions": [
+        "2026.07.28-0",
+        "2026.07.28-1",
+        "2026.07.28-10",
+        "2026.07.28-11",
+        "2026.07.28-12",
+        "2026.07.28-13",
+        "2026.07.28-14",
+        "2026.07.28-15",
+        "2026.07.28-16",
+        "2026.07.28-17",
+        "2026.07.28-18",
+        "2026.07.28-19",
+        "2026.07.28-2",
+        "2026.07.28-20",
+        "2026.07.28-21",
+        "2026.07.28-22",
+        "2026.07.28-23",
+        "2026.07.28-24",
+        "2026.07.28-25",
+        "2026.07.28-26",
+        "2026.07.28-27",
+        "2026.07.28-3",
+        "2026.07.28-4",
+        "2026.07.28-5",
+        "2026.07.28-6",
+        "2026.07.28-7",
+        "2026.07.28-8",
+        "2026.07.28-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jupyterhub-k8s-singleuser-sample-fips",
+        "purl": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample-fips"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-0",
+        "4.4.5-1",
+        "4.4.5-2",
+        "4.4.5-3",
+        "4.4.5-4",
+        "4.4.5-5",
+        "4.4.5-6",
+        "4.4.5-7",
+        "4.4.5-8",
+        "4.5.0-0",
+        "4.5.0-1",
+        "4.5.0-2",
+        "4.5.0-3",
+        "4.5.0-4",
+        "4.5.0-5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "jupyterhub-k8s-singleuser-sample",
+        "purl": "pkg:deb/dhi/jupyterhub-k8s-singleuser-sample"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "4.4.5-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "4.4.5-0",
+        "4.4.5-1",
+        "4.4.5-2",
+        "4.4.5-3",
+        "4.4.5-4",
+        "4.4.5-5",
+        "4.4.5-6",
+        "4.4.5-7",
+        "4.4.5-8",
+        "4.5.0-0",
+        "4.5.0-1",
+        "4.5.0-2",
+        "4.5.0-3",
+        "4.5.0-4",
+        "4.5.0-5"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kubeflow-pipelines-visualization-server-2.17",
+        "purl": "pkg:deb/dhi/kubeflow-pipelines-visualization-server-2.17"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.17.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.17.3-0",
+        "2.17.3-1",
+        "2.17.3-2",
+        "2.17.3-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "kubeflow-pipelines-visualization-server-2.18",
+        "purl": "pkg:deb/dhi/kubeflow-pipelines-visualization-server-2.18"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "2.18.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "2.18.3-0",
+        "2.18.3-1",
+        "2.18.3-2",
+        "2.18.3-3"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    },
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "zscaler-mcp",
+        "purl": "pkg:deb/dhi/zscaler-mcp"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0.14.0-2"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "0.14.0-2",
+        "0.15.0-0",
+        "0.15.0-1",
+        "0.15.2-0",
+        "0.15.2-1",
+        "0.15.3-0",
+        "0.15.4-0",
+        "0.15.4-1",
+        "0.15.4-10",
+        "0.15.4-11",
+        "0.15.4-12",
+        "0.15.4-13",
+        "0.15.4-14",
+        "0.15.4-15",
+        "0.15.4-16",
+        "0.15.4-17",
+        "0.15.4-18",
+        "0.15.4-19",
+        "0.15.4-2",
+        "0.15.4-20",
+        "0.15.4-21",
+        "0.15.4-22",
+        "0.15.4-23",
+        "0.15.4-3",
+        "0.15.4-4",
+        "0.15.4-5",
+        "0.15.4-6",
+        "0.15.4-7",
+        "0.15.4-8",
+        "0.15.4-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-ulzv-dxqh-kr2m-sjlr"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/advisories/GHSA-g75f-g53v-794x"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/mozilla/bleach/security/advisories/GHSA-g75f-g53v-794x"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/mozilla/bleach/blob/v6.4.0/CHANGES"
+    }
+  ]
+}
