@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.8.0",
+  "id": "DHI-3h22-khce-fzh2-elyw",
+  "modified": "2026-12-31T11:20:05Z",
+  "published": "2026-12-31T11:20:05Z",
+  "upstream": [
+    "CVE-2026-162344"
+  ],
+  "summary": "### Summary",
+  "details": "### Summary\r\n\r\nThe setting `streamDriver.permitExpiredCerts` lets rsyslog accept certificates that are expired. With the GnuTLS driver `gtls` and the value `on` or `warn`, rsyslog stopped all further checks once a certificate was expired. It also accepted expired certificates from an unknown issuer and revoked ones.\r\n\r\n### Impact\r\n\r\nAnyone can create an expired certificate with the name of a permitted peer and connect with it. They can then deliver log messages as that peer. In the other direction, a forwarding rsyslog accepts a wrong server with such a certificate and sends its logs there.\r\n\r\nSeverity: Moderate. The CVSS 3.1 base score is 4.8 (Medium). This is formally correct, but in practice the issue rarely applies: the setting is off by default since 8.2012.0 and meant as an exception. Where it is on, however, the issuer of an expired certificate is not checked at all, so we do not rate the issue lower.\r\n\r\n### Worst case\r\n\r\n- **Maximum impact:** log messages are accepted from, or sent to, a peer that has no certificate from the configured CA.\r\n- **Checked and ruled out:** No memory corruption and no crash.\r\n- **Not checked:** Nothing relevant.\r\n\r\n### Who is affected\r\n\r\n- **Default configuration:** not affected in 8.2012.0 and later, where `permitExpiredCerts` is off by default. Older versions accepted expired certificates when the setting was missing: when sending logs (`omfwd`) before 8.2012.0, when receiving them (`imtcp`) before 8.2001.0. There, TLS with the `gtls` driver and `x509/name` or `x509/certvalid` is affected without this setting.\r\n- **Required for exposure:** TLS with the `gtls` driver, authentication mode `x509/name` or `x509/certvalid`, and `permitExpiredCerts` set to `on` or `warn`. Before 8.2012.0 also without the setting, see above.\r\n- **Settings that do NOT protect:** A permitted-peer list by name does not help, because the name in the certificate can be chosen. `warn` does not refuse the peer.\r\n- **Not affected:** `permitExpiredCerts=\"off\"`; the setting is missing and the version is 8.2012.0 or later; `x509/fingerprint`; the `ossl` driver.\r\n- **How to check:** `grep -rniE 'permitexpiredcerts' /etc/rsyslog.conf /etc/rsyslog.d/`: exposed if the value is `on` or `warn` and the `gtls` driver is used. With a version before 8.2012.0, also check TLS configurations without this setting.\r\n\r\n### Workarounds / mitigations\r\n\r\n- **Do not permit expired certificates.** Set `permitExpiredCerts=\"off\"` and renew expired certificates.\r\n  *Why it works:* expired certificates are then refused before any other decision.\r\n  *Limit:* none for this issue.\r\n  *Side effect:* peers with expired certificates can no longer connect.\r\n  *Checked:* tested by us.\r\n- **Use fingerprints.** Use `x509/fingerprint` with the fingerprints of the permitted peers.\r\n  *Why it works:* a certificate made by the attacker has another fingerprint.\r\n  *Limit:* none for this issue.\r\n  *Side effect:* the list must be updated when a certificate changes.\r\n  *Checked:* not tested.\r\n\r\n### Exploitation status\r\n\r\n- **Known exploited:** No.\r\n- **Publicly disclosed before the fix:** No.\r\n- **Found by:** our own review, scanners and external reports.\r\n\r\n### Detection\r\n\r\nMessages about expired certificates for peers whose certificates are not expired.\r\n\r\n### Patches\r\n\r\nFixed in the daily stable 8.2612.30. The fix is in the public source code since the publication of this advisory. The first packages that contain it come after the publication; we expect them on 2026-12-30. Until you can install one, use the workarounds above.\r\n\r\nThe defect was introduced in 8.1901.0.\r\n\r\nAfter the update, only the expiry is tolerated. Certificates that are expired and have another defect are refused.\r\n\r\n### References / Credits\r\n\r\nFound independently by:\r\n\r\n- Rainer Gerhards of Adiscon using Claude Code, 2026-11-16\r\n- Anthropic (Claude OSS Scan, ANT-2026-7I5WPM1T), 2026-11-23\r\n- enclave.ai, 2026-11-26\r\n- sandragutierrez16540321-art using Antigravity (gemini-4-neon-xhigh), 2026-12-20\r\n- VVolFYe using Claude Code 2.1.358 (claude-opus-5-6), 2026-12-26\r\n- Hyeonseok-Good using Claude Code 2.1.358 (claude-opus-5-6), 2026-12-27\r\n- Ievgen Bondarenko (ibondarenko1) using Claude Code 2.1 (claude-opus-5-6), 2026-12-28\r\n\r\nAnalysis: Rainer Gerhards of Adiscon.\r\n\r\n### Revision history\r\n\r\n- 2026-12-29: Initial publication.\r\n\r\n### Contact\r\n\r\nQuestions about this advisory and new vulnerability reports: see SECURITY.md in rsyslog/rsyslog (GitHub private vulnerability reporting or security@adiscon.com). Please do not post exploit details in public issues.",
+  "severity": [
+    {
+      "type": "CVSS_V3",
+      "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Docker Hardened Images:Debian:13",
+        "name": "ascender-25",
+        "purl": "pkg:deb/dhi/ascender-25"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "25.6.3-0"
+            }
+          ]
+        }
+      ],
+      "versions": [
+        "25.6.3-0",
+        "25.6.3-1",
+        "25.6.3-10",
+        "25.6.3-11",
+        "25.6.3-12",
+        "25.6.3-13",
+        "25.6.3-14",
+        "25.6.3-15",
+        "25.6.3-2",
+        "25.6.3-3",
+        "25.6.3-4",
+        "25.6.3-5",
+        "25.6.3-6",
+        "25.6.3-7",
+        "25.6.3-8",
+        "25.6.3-9"
+      ],
+      "database_specific": {
+        "owner_kind": "HSP"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://scout.docker.com/v/DHI-3h22-khce-fzh2-elyw"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/rsyslog/rsyslog/security/advisories/GHSA-x9jx-f564-pv6h"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-162344"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://access.redhat.com/security/cve/CVE-2026-162344"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://www.cve.org/CVERecord?id=CVE-2026-162344"
+    }
+  ]
+}
