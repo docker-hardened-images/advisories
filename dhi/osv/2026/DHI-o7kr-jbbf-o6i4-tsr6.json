@@ -1,17 +1,17 @@
 {
   "schema_version": "1.8.0",
   "id": "DHI-o7kr-jbbf-o6i4-tsr6",
-  "modified": "2026-12-31T02:41:47Z",
+  "modified": "2026-12-31T06:35:46Z",
   "published": "2026-12-31T02:41:47Z",
   "upstream": [
     "CVE-2026-162783"
   ],
-  "summary": "### Impact",
-  "details": "### Impact\n\nAn unauthenticated client can cause excessive memory use in a Puma process with an SSL binding, with no limit, until `first_data_timeout` closes the connection.\n\nWhen OpenSSL hits a fatal error while reading a TLS record, Puma's `MiniSSL` C extension checks `SSL_want_read()` before `SSL_get_error()`, so it treats the fatal error as \"need more data\". Puma then keeps passing everything the client sends to OpenSSL's input buffer, which is never read again. \n\nThis is not present on unencrypted (UNIX, TCP) Puma binds. A plaintext listener closes a connection that sends more than 112 KB without a complete request. \n\n#### What configurations are affected\n\nDeployments on MRI where Puma uses `ssl://` or `ssl_bind`:\n\n```ruby\nssl_bind \"0.0.0.0\", \"9292\", cert: \"/path/to/cert.pem\", key: \"/path/to/key.pem\"\n```\n\nThe default configuration, which binds plain TCP, is not affected. JRuby uses a separate TLS implementation.\n\n### Patches\n\nUsers should upgrade to versions 7.2.3, 8.0.4 or 8.1.2.\n\n### Workarounds\n\nTerminate TLS in a reverse proxy or load balancer, and bind Puma to plain TCP or a Unix socket.\n\nA lower `first_data_timeout` reduces how much one connection can send, but does not remove the problem:\n\n```ruby\nfirst_data_timeout 5\n```\n\n### Related\n\n- [`SSL_get_error`](https://docs.openssl.org/master/man3/SSL_get_error/)\n- `ext/puma_http11/mini_ssl.c` (`engine_read`)",
+  "summary": "Puma is a Ruby/Rack web server built for parallelism. Prior to 7.2.3, 8.0.4, and 8.1.2, Puma's MRI MiniSSL extension…",
+  "details": "Puma is a Ruby/Rack web server built for parallelism. Prior to 7.2.3, 8.0.4, and 8.1.2, Puma's MRI MiniSSL extension checks SSL_want_read() before SSL_get_error() after a fatal TLS record error, misclassifying the failure as a request for more data and retaining all subsequent client input in an OpenSSL buffer that is never read again. An unauthenticated client can therefore cause excessive memory consumption on an ssl:// or ssl_bind listener until first_data_timeout closes the connection; plain TCP and Unix binds and JRuby's separate TLS implementation are not affected. This issue is fixed in versions 7.2.3, 8.0.4, and 8.1.2.",
   "severity": [
     {
       "type": "CVSS_V4",
-      "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+      "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X"
     }
   ],
   "affected": [
@@ -238,6 +238,7 @@
         "16.10.0-76",
         "16.10.0-77",
         "16.10.0-78",
+        "16.10.0-79",
         "16.10.0-8",
         "16.10.0-9"
       ],
@@ -332,6 +333,10 @@
     {
       "type": "ADVISORY",
       "url": "https://scout.docker.com/v/DHI-o7kr-jbbf-o6i4-tsr6"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-162783"
     },
     {
       "type": "ADVISORY",
